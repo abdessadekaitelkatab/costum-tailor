@@ -1,0 +1,215 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { errorKey, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { supabaseServer } from '../supabase/server';
+
+export type AdminState = { error?: string; ok?: string } | undefined;
+const L = (fd: FormData): Locale => (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
+const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
+async function ctx(fd: FormData) { const locale = L(fd); return { locale, t: makeT(locale), sb: await supabaseServer() }; }
+const err = (t: ReturnType<typeof makeT>, m?: string) => { const k = errorKey(m); return { error: t(`err.${k.key}` as TKey, { detail: k.detail ?? '' }) }; };
+const done = (t: ReturnType<typeof makeT>, path: string) => { revalidatePath(path); return { ok: t('common.saved') }; };
+const ltext = (fd: FormData, base: string) => Object.fromEntries((['fr', 'ar', 'en'] as const).map((l) => [l, s(fd, `${base}_${l}`)]).filter(([, v]) => v));
+
+// ---------- orders ----------
+export async function transitionOrder(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { error } = await sb.rpc('transition_order', { p_order: s(fd, 'order_id'), p_to: s(fd, 'to'), p_note: s(fd, 'note') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
+}
+export async function assignOrder(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { error } = await sb.rpc('assign_order', { p_order: s(fd, 'order_id'), p_tailor: s(fd, 'tailor'), p_due: s(fd, 'due') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
+}
+export async function recordPayment(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { error } = await sb.rpc('record_payment', { p_order: s(fd, 'order_id'), p_kind: s(fd, 'kind'), p_method: s(fd, 'method'), p_amount: Number(s(fd, 'amount').replace(',', '.')), p_reference: s(fd, 'reference') || null, p_note: s(fd, 'note') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
+}
+export async function issueInvoice(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  await sb?.rpc('issue_invoice', { p_order: s(fd, 'order_id') });
+  revalidatePath(`/${locale}/admin/orders/${s(fd, 'order_id')}`);
+}
+export async function saveOrderNotes(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { error } = await sb.from('orders').update({ internal_notes: s(fd, 'internal_notes') || null, estimated_completion: s(fd, 'estimated_completion') || null }).eq('id', s(fd, 'order_id'));
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
+}
+export async function reviewMeasurements(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const corrections: Record<string, number> = {};
+  for (const [k, v] of fd.entries()) if (k.startsWith('fix_') && String(v).trim()) corrections[k.slice(4)] = Number(String(v).replace(',', '.'));
+  const { error } = await sb.rpc('review_measurements', { p_snapshot: s(fd, 'snapshot_id'), p_status: s(fd, 'status'), p_corrections: Object.keys(corrections).length ? corrections : null, p_note: s(fd, 'note') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
+}
+export async function addProductionNote(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { data: { user } } = await sb.auth.getUser();
+  const kind = ['note', 'issue', 'measurement_issue', 'fitting_result'].includes(s(fd, 'kind')) ? s(fd, 'kind') : 'note';
+  const body = s(fd, 'body'); if (!body) return { error: t('common.required') };
+  const { error } = await sb.from('production_notes').insert({ order_id: s(fd, 'order_id'), author_id: user?.id, kind, body: body.slice(0, 4000) });
+  if (!error && fd.get('as_alteration') === 'on') await sb.from('alterations').insert({ order_id: s(fd, 'order_id'), requested_by: user?.id, source: kind === 'fitting_result' ? 'fitting' : 'workshop', description: body.slice(0, 4000) });
+  return error ? err(t, error.message) : done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
+}
+export async function updateTask(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  if (['todo', 'in_progress', 'blocked', 'done'].includes(s(fd, 'status'))) await sb?.from('production_tasks').update({ status: s(fd, 'status') }).eq('id', s(fd, 'task_id'));
+  revalidatePath(`/${locale}/workshop`, 'layout');
+}
+export async function updateAlteration(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  await sb?.from('alterations').update({ status: s(fd, 'status'), response: s(fd, 'response') || null }).eq('id', s(fd, 'id'));
+  revalidatePath(`/${locale}/admin/orders/${s(fd, 'order_id')}`);
+}
+
+// ---------- catalogue ----------
+export async function saveProduct(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const p = productSchema.safeParse({
+    slug: s(fd, 'slug'), category_id: s(fd, 'category_id'), gender: s(fd, 'gender'), parts: fd.getAll('parts').map(String),
+    name_fr: s(fd, 'name_fr'), name_ar: s(fd, 'name_ar'), name_en: s(fd, 'name_en'), description_fr: s(fd, 'description_fr'), description_ar: s(fd, 'description_ar'), description_en: s(fd, 'description_en'),
+    base_price: s(fd, 'base_price'), production_days: s(fd, 'production_days'), active: fd.get('active') === 'on', featured: fd.get('featured') === 'on',
+  });
+  if (!p.success) return { error: `${t('common.error')} (${p.error.issues.map((i) => i.path.join('.')).join(', ')})` };
+  const row = { slug: p.data.slug, category_id: p.data.category_id, gender: p.data.gender, parts: p.data.parts, base_price: p.data.base_price, production_days: p.data.production_days, active: p.data.active, featured: p.data.featured, name: ltext(fd, 'name'), description: ltext(fd, 'description') };
+  const id = s(fd, 'id');
+  const res = id ? await sb.from('products').update(row).eq('id', id).select('id').single() : await sb.from('products').insert(row).select('id').single();
+  if (res.error) return err(t, res.error.message);
+  const pid = res.data.id as string;
+  const opts = fd.getAll('options').map(String), fabs = fd.getAll('fabrics').map(String);
+  await sb.from('product_customization_options').delete().eq('product_id', pid);
+  if (opts.length) await sb.from('product_customization_options').insert(opts.map((o, i) => ({ product_id: pid, option_id: o, sort: i })));
+  await sb.from('product_fabrics').delete().eq('product_id', pid);
+  if (fabs.length) await sb.from('product_fabrics').insert(fabs.map((f) => ({ product_id: pid, fabric_id: f })));
+  revalidatePath(`/${locale}`, 'layout');
+  if (!id) redirect(`/${locale}/admin/products/${pid}`);
+  return { ok: t('common.saved') };
+}
+export async function addProductImage(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const file = fd.get('file'); const pid = s(fd, 'product_id');
+  if (!(file instanceof File) || !file.size) return { error: t('common.required') };
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8_000_000) return { error: 'JPEG / PNG / WebP < 8 MB' };
+  const path = `products/${pid}/${crypto.randomUUID()}.${file.type.split('/')[1]}`;
+  const up = await sb.storage.from('catalog').upload(path, file, { contentType: file.type });
+  if (up.error) return err(t, up.error.message);
+  const { error } = await sb.from('product_images').insert({ product_id: pid, storage_path: path, alt: ltext(fd, 'alt'), sort: Number(s(fd, 'sort')) || 0 });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/products/${pid}`);
+}
+export async function deleteProductImage(fd: FormData) {
+  const { locale, sb } = await ctx(fd); if (!sb) return;
+  const { data } = await sb.from('product_images').delete().eq('id', s(fd, 'id')).select('storage_path').single();
+  if (data?.storage_path) await sb.storage.from('catalog').remove([data.storage_path]);
+  revalidatePath(`/${locale}/admin/products/${s(fd, 'product_id')}`);
+}
+export async function saveFabric(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const p = fabricSchema.safeParse({ sku: s(fd, 'sku'), name_fr: s(fd, 'name_fr'), name_ar: s(fd, 'name_ar'), name_en: s(fd, 'name_en'), composition: s(fd, 'composition'), weight_gsm: s(fd, 'weight_gsm') || undefined, color_fr: s(fd, 'color_fr'), color_hex: s(fd, 'color_hex'), texture: s(fd, 'texture'), pattern: s(fd, 'pattern'), season: s(fd, 'season'), supplier_id: s(fd, 'supplier_id'), price_supplement: s(fd, 'price_supplement') || 0, meters_in_stock: s(fd, 'meters_in_stock') || undefined, available: fd.get('available') === 'on', active: fd.get('active') === 'on' });
+  if (!p.success) return { error: `${t('common.error')} (${p.error.issues.map((i) => i.path.join('.')).join(', ')})` };
+  const d = p.data;
+  const row = { sku: d.sku, name: ltext(fd, 'name'), composition: d.composition, weight_gsm: d.weight_gsm ?? null, color_name: { fr: d.color_fr ?? '' }, color_hex: d.color_hex || null, texture: d.texture || null, pattern: d.pattern || null, season: d.season || null, supplier_id: d.supplier_id || null, price_supplement: d.price_supplement, available: d.available, active: d.active };
+  const id = s(fd, 'id');
+  const res = id ? await sb.from('fabrics').update(row).eq('id', id).select('id').single() : await sb.from('fabrics').insert(row).select('id').single();
+  if (res.error) return err(t, res.error.message);
+  const file = fd.get('file');
+  if (file instanceof File && file.size && /^image\/(jpeg|png|webp)$/.test(file.type) && file.size < 8_000_000) {
+    const path = `fabrics/${res.data.id}/${crypto.randomUUID()}.${file.type.split('/')[1]}`;
+    const up = await sb.storage.from('catalog').upload(path, file, { contentType: file.type });
+    if (!up.error) await sb.from('fabrics').update({ image_path: path }).eq('id', res.data.id);
+  }
+  if (d.meters_in_stock != null) await sb.from('fabric_inventory').upsert({ fabric_id: res.data.id, meters_in_stock: d.meters_in_stock });
+  revalidatePath(`/${locale}`, 'layout');
+  if (!id) redirect(`/${locale}/admin/fabrics/${res.data.id}`);
+  return { ok: t('common.saved') };
+}
+export async function saveSupplier(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  if (!s(fd, 'name')) return { error: t('common.required') };
+  const { error } = await sb.from('suppliers').insert({ name: s(fd, 'name'), country: s(fd, 'country') || null, email: s(fd, 'email') || null, phone: s(fd, 'phone') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/fabrics`);
+}
+export async function saveOptionValue(fd: FormData) {
+  const { locale, sb } = await ctx(fd); if (!sb) return;
+  const id = s(fd, 'id');
+  const row = { price_supplement: Number(s(fd, 'price_supplement').replace(',', '.')) || 0, active: fd.get('active') === 'on', is_default: fd.get('is_default') === 'on' };
+  if (id) await sb.from('customization_values').update(row).eq('id', id);
+  revalidatePath(`/${locale}/admin/options`);
+}
+export async function addOptionValue(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const code = s(fd, 'code').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+  if (!code || !s(fd, 'name_fr')) return { error: t('common.required') };
+  const { error } = await sb.from('customization_values').insert({ option_id: s(fd, 'option_id'), code, name: ltext(fd, 'name'), price_supplement: Number(s(fd, 'price_supplement')) || 0, sort: 99 });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/options`);
+}
+export async function addOption(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const code = s(fd, 'code').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+  if (!code || !s(fd, 'name_fr')) return { error: t('common.required') };
+  const { error } = await sb.from('customization_options').insert({ code, part: s(fd, 'part'), name: ltext(fd, 'name'), input_type: s(fd, 'input_type') || 'single', required: fd.get('required') === 'on', sort: 200 });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/options`);
+}
+export async function toggleOption(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  await sb?.from('customization_options').update({ active: s(fd, 'active') === 'true', price_supplement: Number(s(fd, 'price_supplement')) || 0 }).eq('id', s(fd, 'id'));
+  revalidatePath(`/${locale}/admin/options`);
+}
+
+// ---------- people ----------
+export async function setRole(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const email = s(fd, 'email').toLowerCase();
+  const { data: p } = await sb.from('profiles').select('id').ilike('email', email).maybeSingle();
+  if (!p) return { error: t('err.not_found') };
+  const { error } = await sb.from('profiles').update({ role: s(fd, 'role') }).eq('id', p.id);
+  if (error) return err(t, error.message);
+  if (s(fd, 'role') !== 'customer') await sb.from('employee_profiles').upsert({ user_id: p.id, job_title: s(fd, 'job_title') || null, active: true });
+  return done(t, `/${locale}/admin/employees`);
+}
+export async function setEmployeeActive(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  await sb?.from('employee_profiles').upsert({ user_id: s(fd, 'user_id'), active: s(fd, 'active') === 'true' });
+  revalidatePath(`/${locale}/admin/employees`);
+}
+export async function verifyProfile(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  await sb?.rpc('verify_measurement_profile', { p_profile: s(fd, 'profile_id') });
+  revalidatePath(`/${locale}/admin/customers/${s(fd, 'customer_id')}`);
+}
+export async function updateAppointment(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  const patch: Record<string, string | null> = { status: s(fd, 'status') };
+  if (s(fd, 'starts_at')) { const st = new Date(s(fd, 'starts_at')); patch.starts_at = st.toISOString(); patch.ends_at = new Date(st.getTime() + 3600_000).toISOString(); }
+  await sb?.from('appointments').update(patch).eq('id', s(fd, 'id'));
+  revalidatePath(`/${locale}/admin/appointments`);
+}
+
+// ---------- settings ----------
+export async function saveSettings(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { data: pm } = await sb.from('settings').select('value').eq('key', 'payment_methods').single();
+  const methods = ((pm?.value ?? []) as { code: string; enabled: boolean; online: boolean; requires_configuration?: boolean }[])
+    .map((m) => ({ ...m, enabled: m.requires_configuration ? m.enabled && fd.get(`pm_${m.code}`) === 'on' : fd.get(`pm_${m.code}`) === 'on' }));
+  const ups = [
+    { key: 'payment_methods', value: methods, is_public: true },
+    { key: 'deposit', value: { percent: Math.min(100, Math.max(0, Number(s(fd, 'deposit')) || 0)) }, is_public: true },
+    { key: 'delivery_fee', value: { amount: Math.max(0, Number(s(fd, 'delivery_fee')) || 0) }, is_public: true },
+    { key: 'contact', value: { email: s(fd, 'c_email'), phone: s(fd, 'c_phone'), whatsapp: s(fd, 'c_whatsapp'), address: s(fd, 'c_address') }, is_public: true },
+    { key: 'bank_details', value: { holder: s(fd, 'b_holder'), bank: s(fd, 'b_bank'), iban: s(fd, 'b_iban') }, is_public: true },
+  ];
+  const { error } = await sb.from('settings').upsert(ups);
+  if (error) return err(t, error.message);
+  for (let d = 0; d < 7; d++) {
+    const o = s(fd, `h_open_${d}`), c = s(fd, `h_close_${d}`);
+    await sb.from('business_hours').update({ opens: o || null, closes: c || null }).eq('weekday', d);
+  }
+  return done(t, `/${locale}/admin/settings`);
+}
+export async function saveStatus(fd: FormData) {
+  const { locale, sb } = await ctx(fd);
+  await sb?.from('order_statuses').update({ notify_customer: fd.get('notify') === 'on', customer_visible: fd.get('visible') === 'on' }).eq('code', s(fd, 'code'));
+  revalidatePath(`/${locale}/admin/settings`);
+}
