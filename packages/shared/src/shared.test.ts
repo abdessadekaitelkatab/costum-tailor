@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest';
+import { checkMeasurement, parseInput, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
+import type { MeasurementDefinition } from './types';
+
+const def = (code: string, genders: ('men'|'women')[], parts: ('jacket'|'trousers'|'waistcoat'|'shirt')[], sort = 0): MeasurementDefinition => ({
+  code, genders, parts, name: { fr: code }, instructions: {}, illustration: null, video_url: null, min_cm: 50, max_cm: 150, typical_min_cm: 70, typical_max_cm: 130, sort, active: true });
+
+describe('measurements', () => {
+  it('validates hard limits and unusual values', () => {
+    expect(checkMeasurement(def('chest', ['men'], ['jacket']), 40)).toBe('invalid');
+    expect(checkMeasurement(def('chest', ['men'], ['jacket']), 60)).toBe('unusual');
+    expect(checkMeasurement(def('chest', ['men'], ['jacket']), 100)).toBe('ok');
+    expect(checkMeasurement(def('chest', ['men'], ['jacket']), null)).toBe('empty');
+  });
+  it('converts inches', () => {
+    expect(parseInput('40', 'in')).toBe(101.6);
+    expect(parseInput('101,5', 'cm')).toBe(101.5);
+    expect(parseInput('', 'cm')).toBeNull();
+    expect(displayValue(101.6, 'in')).toBe('40.0');
+  });
+  it('selects definitions by garment', () => {
+    const defs = [def('chest', ['men'], ['jacket']), def('inseam', ['men','women'], ['trousers']), def('bust', ['women'], ['jacket'])];
+    expect(definitionsFor(defs, 'men', ['jacket']).map((d) => d.code)).toEqual(['chest']);
+    expect(missingFor(defs, 'women', ['jacket', 'trousers'], { bust: 90 })).toEqual(['inseam']);
+  });
+});
+describe('i18n', () => {
+  it('interpolates and has same keys in every language', () => {
+    expect(makeT('en')('measure.progress', { done: 2, total: 5 })).toBe('2 of 5');
+    const keys = (o: object, p = ''): string[] => Object.entries(o).flatMap(([k, v]) => typeof v === 'object' && !Array.isArray(v) ? keys(v, p + k + '.') : [p + k]);
+    expect(keys(dictionaries.ar).sort()).toEqual(keys(dictionaries.fr).sort());
+    expect(keys(dictionaries.en).sort()).toEqual(keys(dictionaries.fr).sort());
+  });
+  it('formats MAD and localized text', () => {
+    expect(formatMoney(4900, 'fr')).toMatch(/4.900 DH/);
+    expect(formatMoney(4900, 'ar')).toContain('درهم');
+    expect(lt({ fr: 'Veste' }, 'ar')).toBe('Veste');
+  });
+});
+describe('errors and status', () => {
+  it('maps rpc errors', () => {
+    expect(errorKey('missing_measurements: chest,waist')).toEqual({ key: 'missing_measurements', detail: 'chest,waist' });
+    expect(errorKey('new row violates row-level security policy').key).toBe('not_allowed');
+    expect(errorKey('boom').key).toBe('generic');
+  });
+  it('progress index', () => { expect(progressIndex('alterations_required')).toBe(progressIndex('fitting')); });
+});
