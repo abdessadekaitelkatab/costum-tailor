@@ -1,0 +1,45 @@
+# Applies database migrations (and the reference seed) to the Supabase project.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_ACCESS_TOKEN  personal access token from supabase.com/dashboard/account/tokens
+#   SUPABASE_DB_PASSWORD   the database password chosen when the project was created
+# and one repository variable:
+#   SUPABASE_PROJECT_REF   e.g. mmfxfzmitonkgiyaavkf
+name: Supabase deploy
+on:
+  workflow_dispatch:
+    inputs:
+      load_demo:
+        description: "Also load the labelled demo catalogue (supabase/demo.sql)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**", "supabase/seed.sql"]
+concurrency: supabase-deploy
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Database tests on a throwaway PostgreSQL
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-16 >/dev/null
+          PGBIN=/usr/lib/postgresql/16/bin bash supabase/tests/run.sh
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Include labelled demo catalogue in the seed
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.load_demo }}
+        run: sed -i 's|sql_paths = \["./seed.sql"\]|sql_paths = ["./seed.sql", "./demo.sql"]|' supabase/config.toml && grep sql_paths supabase/config.toml
+      - name: Push migrations and seed
+        run: supabase db push --include-seed --password "$SUPABASE_DB_PASSWORD"

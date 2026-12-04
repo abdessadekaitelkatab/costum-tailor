@@ -1,0 +1,13 @@
+# Supabase CLI config. Only what the CLI needs to push migrations and seed.
+project_id = "costum-tailor"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
