@@ -1,0 +1,12 @@
+{
+  "name": "costum-tailor",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @ct/web dev",
+    "build": "pnpm --filter @ct/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:test": "bash supabase/tests/run.sh"
+  }
+}

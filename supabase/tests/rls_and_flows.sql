@@ -1,0 +1,278 @@
+-- COSTUM TAILOR · database tests: security (RLS) and core business flows.
+-- Run through tests/run.sh. Any failed assertion aborts with a non-zero exit.
+\set ON_ERROR_STOP 1
+\set c1 '''11111111-1111-4111-8111-111111111111'''
+\set c2 '''22222222-2222-4222-8222-222222222222'''
+\set t1 '''33333333-3333-4333-8333-333333333333'''
+\set t2 '''44444444-4444-4444-8444-444444444444'''
+\set mg '''55555555-5555-4555-8555-555555555555'''
+\set ad '''66666666-6666-4666-8666-666666666666'''
+\set sa '''77777777-7777-4777-8777-777777777777'''
+
+insert into auth.users(id, email, raw_user_meta_data) values
+ (:c1, 'c1@test.local', '{"full_name":"Client One","privacy_consent":true}'),
+ (:c2, 'c2@test.local', '{"full_name":"Client Two"}'),
+ (:t1, 't1@test.local', '{"full_name":"Tailor One"}'),
+ (:t2, 't2@test.local', '{"full_name":"Tailor Two"}'),
+ (:mg, 'mg@test.local', '{"full_name":"Manager"}'),
+ (:ad, 'ad@test.local', '{"full_name":"Admin"}'),
+ (:sa, 'sa@test.local', '{"full_name":"Super"}');
+update public.profiles set role = 'tailor' where id in (:t1, :t2);
+update public.profiles set role = 'workshop_manager' where id = :mg;
+update public.profiles set role = 'admin' where id = :ad;
+update public.profiles set role = 'super_admin' where id = :sa;
+
+create or replace function pg_temp.expect_error(sql text, needle text) returns void language plpgsql as $$
+begin
+  begin
+    execute sql;
+  exception when others then
+    if position(needle in sqlerrm) = 0 and position(needle in sqlstate) = 0 then
+      raise exception 'expected error containing "%", got: % (%)', needle, sqlerrm, sqlstate;
+    end if;
+    return;
+  end;
+  raise exception 'expected error containing "%", but statement succeeded: %', needle, sql;
+end $$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+
+\echo '-- 1. anonymous visitor'
+select set_config('request.jwt.claims', '', false) \g /dev/null
+set role anon;
+do $$
+declare n int; q jsonb; p uuid; f uuid;
+begin
+  select count(*) into n from public.products; assert n = 11, 'anon sees active products: ' || n;
+  select count(*) into n from public.profiles; assert n = 0, 'anon must not see profiles';
+  select count(*) into n from public.orders; assert n = 0, 'anon must not see orders';
+  select count(*) into n from public.fabric_inventory; assert n = 0, 'anon must not see inventory';
+  select count(*) into n from public.order_status_transitions; assert n = 0, 'anon must not see transitions';
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  q := public.price_quote(p, f, '{}'::jsonb);
+  assert (q->>'unit_price')::numeric = 4900 + 600, 'default quote = base + fabric: ' || q::text;
+  insert into public.newsletter_subscribers(email) values ('someone@example.com');
+end $$;
+select pg_temp.expect_error($$select public.place_order('[{}]'::jsonb, 'pickup')$$, 'permission denied') \g /dev/null
+select pg_temp.expect_error($$select count(*) from public.newsletter_subscribers$$, 'permission denied') \g /dev/null
+reset role;
+update public.products set active = false where slug = 'men-shirt';
+set role anon;
+do $$ declare n int; begin select count(*) into n from public.products; assert n = 10, 'inactive product hidden'; end $$;
+reset role;
+update public.products set active = true where slug = 'men-shirt';
+
+\echo '-- 2. customer measurements'
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare mp uuid; n int;
+begin
+  select count(*) into n from public.profiles; assert n = 1, 'customer sees only own profile';
+  insert into public.measurement_profiles(user_id, name, gender, height_cm) values (auth.uid(), 'Moi', 'men', 180) returning id into mp;
+  insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, 'chest', 102), (mp, 'waist', 88);
+  select count(*) into n from public.measurement_history where profile_id = mp; assert n = 2, 'history kept';
+  update public.measurement_values set value_cm = 89 where profile_id = mp and definition_code = 'waist';
+  select count(*) into n from public.measurement_history where profile_id = mp; assert n = 3, 'history on update';
+end $$;
+select pg_temp.expect_error($$insert into public.measurement_profiles(user_id, name, gender, is_verified) values (auth.uid(), 'x', 'men', true)$$, 'permission denied') \g /dev/null
+select pg_temp.expect_error($$update public.measurement_profiles set is_verified = true$$, 'permission denied') \g /dev/null
+select pg_temp.expect_error($$insert into public.measurement_values(profile_id, definition_code, value_cm) select id, 'neck', 300 from public.measurement_profiles limit 1$$, 'out of range') \g /dev/null
+select pg_temp.expect_error($$insert into public.measurement_values(profile_id, definition_code, value_cm) select id, 'bust', 90 from public.measurement_profiles limit 1$$, 'does not apply') \g /dev/null
+select pg_temp.expect_error($$insert into public.measurement_profiles(user_id, name, gender) values ('22222222-2222-4222-8222-222222222222', 'x', 'men')$$, 'row-level security') \g /dev/null
+
+\echo '-- 3. pricing engine'
+do $$
+declare p uuid; p2 uuid; f uuid; fshirt uuid; v_db uuid; v_peak uuid; v_notch uuid; v_cuff uuid; q jsonb;
+begin
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into p2 from public.products where slug = 'men-shirt';
+  select id into f from public.fabrics where sku = 'DEMO-W120-NV';
+  select id into fshirt from public.fabrics where sku = 'DEMO-CT-WH';
+  select v.id into v_db from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'jacket_closure' and v.code = 'double_breasted';
+  select v.id into v_peak from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'lapel' and v.code = 'peak';
+  select v.id into v_notch from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'lapel' and v.code = 'notch';
+  select v.id into v_cuff from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'cuff' and v.code = 'french';
+  q := public.price_quote(p, f, jsonb_build_object('values', jsonb_build_array(v_db, v_peak), 'texts', jsonb_build_object('monogram', 'AK')));
+  assert (q->>'unit_price')::numeric = 4900 + 0 + 300 + 150, 'quote with options: ' || (q->>'unit_price');
+  perform pg_temp.expect_error(format('select public.price_quote(%L, %L, %L)', p, f, jsonb_build_object('values', jsonb_build_array(v_peak, v_notch))), 'too_many_values');
+  perform pg_temp.expect_error(format('select public.price_quote(%L, %L, %L)', p, f, jsonb_build_object('values', jsonb_build_array(v_cuff))), 'invalid_option_value');
+  perform pg_temp.expect_error(format('select public.price_quote(%L, %L, %L)', p, fshirt, '{}'), 'fabric_not_offered');
+  perform pg_temp.expect_error(format('select public.price_quote(%L, %L, %L)', p, f, '{"texts":{"monogram":"TOOLONG"}}'), 'text_too_long');
+  q := public.price_quote(p2, fshirt, jsonb_build_object('values', jsonb_build_array(v_cuff)));
+  assert (q->>'unit_price')::numeric = 900 + 100, 'shirt with french cuff';
+end $$;
+
+\echo '-- 4. placing an order'
+do $$
+declare p uuid; f uuid; mp uuid; r jsonb; n int; o public.orders; d record;
+begin
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  select id into mp from public.measurement_profiles where user_id = auth.uid();
+  perform pg_temp.expect_error(format('select public.place_order(%L, %L)', jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)), 'pickup'), 'missing_measurements');
+  for d in select * from public.required_measurements(p) loop
+    insert into public.measurement_values(profile_id, definition_code, value_cm)
+    values (mp, d.code, coalesce(d.typical_min_cm, d.min_cm) + 1) on conflict do nothing;
+  end loop;
+  perform pg_temp.expect_error(format('select public.place_order(%L, %L, null, %L)', jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)), 'pickup', 'cmi'), 'payment_method_unavailable');
+  perform pg_temp.expect_error(format('select public.place_order(%L, %L)', jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)), 'delivery'), 'invalid_address');
+  r := public.place_order(jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'quantity', 2,
+        'selections', jsonb_build_object('texts', jsonb_build_object('monogram', 'AB')))), 'pickup', null, 'in_store', 'Pour un mariage', 'fr');
+  select * into o from public.orders where id = (r->>'order_id')::uuid;
+  assert o.total = (4900 + 600 + 150) * 2, 'order total server-side: ' || o.total;
+  assert o.deposit_required = o.total / 2, 'deposit 50%';
+  assert o.status = 'received', 'initial status';
+  assert o.order_number like 'CT__-00100_', 'order number format ' || o.order_number;
+  select count(*) into n from public.order_measurement_snapshots s join public.order_items i on i.id = s.order_item_id where i.order_id = o.id and s.status = 'pending';
+  assert n = 1, 'measurement snapshot pending';
+  select count(*) into n from public.order_customizations c join public.order_items i on i.id = c.order_item_id where i.order_id = o.id;
+  assert n > 5, 'customizations recorded incl. defaults: ' || n;
+  select count(*) into n from public.notifications; assert n = 1, 'customer notified on receipt';
+  -- snapshot does not move when profile changes afterwards
+  update public.measurement_values set value_cm = 110 where profile_id = mp and definition_code = 'chest';
+  select count(*) into n from public.order_measurement_snapshots where (values_cm->>'chest')::numeric = 110; assert n = 0, 'snapshot frozen';
+end $$;
+select pg_temp.expect_error($$update public.orders set status = 'delivered'$$, 'permission denied') \g /dev/null
+select pg_temp.expect_error($$update public.orders set total = 1$$, 'permission denied') \g /dev/null
+select pg_temp.expect_error($$insert into public.payments(order_id, kind, method, amount, status) select id, 'full', 'cash', 1, 'succeeded' from public.orders limit 1$$, 'permission denied') \g /dev/null
+select pg_temp.expect_error($$select public.transition_order((select id from public.orders limit 1), 'measurements_pending')$$, 'not_found') \g /dev/null
+select pg_temp.expect_error($$update public.profiles set role = 'admin' where id = auth.uid()$$, 'not_allowed') \g /dev/null
+select pg_temp.expect_error($$select public.admin_stats()$$, 'not_allowed') \g /dev/null
+reset role;
+
+\echo '-- 5. another customer sees nothing of client one'
+select set_config('request.jwt.claims', json_build_object('sub', :c2)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.orders; assert n = 0, 'c2 orders';
+  select count(*) into n from public.order_items; assert n = 0, 'c2 items';
+  select count(*) into n from public.order_measurement_snapshots; assert n = 0, 'c2 snapshots';
+  select count(*) into n from public.measurement_profiles; assert n = 0, 'c2 profiles';
+  select count(*) into n from public.measurement_values; assert n = 0, 'c2 values';
+  select count(*) into n from public.measurement_history; assert n = 0, 'c2 history';
+  select count(*) into n from public.notifications; assert n = 0, 'c2 notifications';
+  select count(*) into n from public.profiles; assert n = 1, 'c2 profiles visible';
+end $$;
+reset role;
+
+\echo '-- 6. workshop access is limited to assigned orders'
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.orders; assert n = 0, 'unassigned tailor sees no order';
+  select count(*) into n from public.measurement_profiles; assert n = 0, 'tailor cannot browse measurement profiles';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :mg)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare oid uuid; n int; begin
+  select id into oid from public.orders limit 1;
+  assert oid is not null, 'manager sees orders';
+  select count(*) into n from public.list_workshop_staff(); assert n >= 3, 'staff list';
+  perform public.assign_order(oid, '33333333-3333-4333-8333-333333333333');
+  perform pg_temp.expect_error(format('select public.assign_order(%L, %L)', oid, '11111111-1111-4111-8111-111111111111'), 'invalid_assignee');
+  perform public.transition_order(oid, 'measurements_pending', null);
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t2)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.orders; assert n = 0, 'other tailor sees nothing';
+  select count(*) into n from public.order_measurement_snapshots; assert n = 0, 'other tailor no snapshots';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare oid uuid; sid uuid; n int; begin
+  select id into oid from public.orders limit 1; assert oid is not null, 'assigned tailor sees order';
+  select s.id into sid from public.order_measurement_snapshots s join public.order_items i on i.id = s.order_item_id where i.order_id = oid;
+  assert sid is not null, 'assigned tailor sees snapshot';
+  select count(*) into n from public.allowed_transitions(oid); assert n = 1, 'tailor allowed transitions';
+  perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', oid, 'measurements_approved'), 'measurements_not_approved');
+  perform pg_temp.expect_error(format('select public.review_measurements(%L, %L, %L)', sid, 'approved', '{"chest": 999}'), 'invalid_measurement');
+  perform public.review_measurements(sid, 'approved', '{"chest": 103.5}', 'Poitrine ajustée après essayage');
+  perform public.transition_order(oid, 'measurements_approved', null);
+  perform public.transition_order(oid, 'fabric_preparation', null);
+  perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', oid, 'cancelled'), 'not_allowed');
+  perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', oid, 'delivered'), 'invalid_transition');
+  insert into public.production_notes(order_id, author_id, kind, body) values (oid, auth.uid(), 'issue', 'Tissu à recommander');
+  update public.production_tasks set status = 'in_progress' where order_id = oid;
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, %L)', oid, 'deposit', 'cash', 100), 'not_allowed');
+end $$;
+reset role;
+
+\echo '-- 7. customer view of progress'
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.notifications; assert n = 4, 'customer notifications: ' || n;
+  select count(*) into n from public.production_status_history; assert n = 4, 'customer history: ' || n;
+  select count(*) into n from public.production_notes; assert n = 0, 'internal notes hidden from customer';
+  select count(*) into n from public.order_measurement_snapshots where corrected_values_cm ? 'chest' and (values_cm->>'chest')::numeric <> 103.5;
+  assert n = 1, 'original measurements kept alongside correction';
+  perform public.request_alteration((select id from public.orders limit 1), 'Raccourcir les manches de 1 cm');
+  update public.notifications set read_at = now();
+end $$;
+reset role;
+
+\echo '-- 8. payments by admin'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare oid uuid; o public.orders; s jsonb; begin
+  select id into oid from public.orders limit 1;
+  perform public.record_payment(oid, 'deposit', 'cash', 1000, 'REC-1', 'Acompte boutique');
+  select * into o from public.orders where id = oid; assert o.amount_paid = 1000, 'amount paid updated';
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, %L)', oid, 'balance', 'cash', o.total), 'amount_exceeds_balance');
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, %L)', oid, 'refund', 'cash', 5000), 'refund_exceeds_paid');
+  perform public.issue_invoice(oid);
+  assert public.issue_invoice(oid) is not null, 'invoice idempotent';
+  s := public.admin_stats();
+  assert (s->>'orders')::int = 1 and (s->>'revenue')::numeric = 1000, 'stats: ' || s::text;
+  perform pg_temp.expect_error($q$update public.profiles set role = 'super_admin' where id = '11111111-1111-4111-8111-111111111111'$q$, 'not_allowed');
+  update public.profiles set role = 'support' where id = '22222222-2222-4222-8222-222222222222';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.payments; assert n = 1, 'customer sees own payment';
+  select count(*) into n from public.invoices; assert n = 1, 'customer sees own invoice';
+end $$;
+reset role;
+
+\echo '-- 9. appointments'
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare d date := current_date + 1; s timestamptz; n int; begin
+  while extract(dow from d) <> 2 loop d := d + 1; end loop;  -- next Tuesday
+  select count(*) into n from public.available_slots(d); assert n = 9, 'slots on a weekday: ' || n;
+  select min(x) into s from public.available_slots(d) x;
+  perform public.book_appointment(s, 'fitting', (select id from public.orders limit 1), null);
+  select count(*) into n from public.available_slots(d); assert n = 8, 'slot taken';
+  perform pg_temp.expect_error(format('select public.book_appointment(%L, %L)', s, 'fitting'), 'slot_unavailable');
+  while extract(dow from d) <> 0 loop d := d + 1; end loop;
+  select count(*) into n from public.available_slots(d); assert n = 0, 'closed on Sunday';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t2)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin select count(*) into n from public.appointments; assert n = 0, 'tailor without perm sees no appointments'; end $$;
+reset role;
+
+\echo '-- 10. roles and storage'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  update public.profiles set role = 'admin' where id = '44444444-4444-4444-8444-444444444444';
+  select count(*) into n from public.audit_logs where table_name = 'profiles'; assert n >= 1, 'role change audited';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+insert into storage.objects(bucket_id, name) values ('private', '11111111-1111-4111-8111-111111111111/ref.jpg');
+select pg_temp.expect_error($$insert into storage.objects(bucket_id, name) values ('private', '22222222-2222-4222-8222-222222222222/x.jpg')$$, 'row-level security') \g /dev/null
+select pg_temp.expect_error($$insert into storage.objects(bucket_id, name) values ('catalog', 'x.jpg')$$, 'row-level security') \g /dev/null
+reset role;
+
+\echo 'tests finished'
