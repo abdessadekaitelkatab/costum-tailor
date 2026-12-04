@@ -1,0 +1,166 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Fabric, Locale, Quote, Selections } from '@ct/shared';
+import { errorKey, formatMoney, lt, makeT, type TKey } from '@ct/shared';
+import type { OptionWithValues, ProductCard } from '@/lib/catalog';
+import { supabaseBrowser } from '@/lib/supabase/client';
+import { bag } from '@/lib/bag';
+import { GarmentArt, type GarmentStyle } from './garment-art';
+import { Swatch } from './ui';
+
+interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections } }
+const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
+
+export function Configurator({ locale, product, fabrics, options, signedIn, initial }: Props) {
+  const t = makeT(locale);
+  const router = useRouter();
+  const avail = fabrics.filter((f) => f.available);
+  const [fabricId, setFabricId] = useState<string>(initial?.fabric_id && avail.some((f) => f.id === initial.fabric_id) ? initial.fabric_id : avail[0]?.id ?? '');
+  const [chosen, setChosen] = useState<Record<string, string[]>>(() => {
+    const m: Record<string, string[]> = {};
+    for (const o of options) {
+      const fromInitial = o.values.filter((v) => initial?.selections?.values?.includes(v.id)).map((v) => v.id);
+      m[o.id] = fromInitial.length ? fromInitial : o.values.filter((v) => v.is_default).slice(0, 1).map((v) => v.id);
+    }
+    return m;
+  });
+  const [texts, setTexts] = useState<Record<string, string>>(initial?.selections?.texts ?? {});
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [qErr, setQErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
+
+  const steps = useMemo(() => ['fabric', ...(['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const).filter((p) => options.some((o) => o.part === p)), 'summary'], [options]);
+  const [step, setStep] = useState('fabric');
+  const selections: Selections = useMemo(() => ({ values: Object.values(chosen).flat(), texts: Object.fromEntries(Object.entries(texts).filter(([, v]) => v.trim())) }), [chosen, texts]);
+
+  useEffect(() => {
+    const sb = supabaseBrowser();
+    if (!sb || !fabricId) return;
+    let live = true;
+    setBusy(true);
+    const h = setTimeout(async () => {
+      const { data, error } = await sb.rpc('price_quote', { p_product: product.id, p_fabric: fabricId, p_selections: selections });
+      if (!live) return;
+      setBusy(false);
+      if (error) { const k = errorKey(error.message); setQErr(t(`err.${k.key}` as TKey, { detail: k.detail ?? '' })); setQuote(null); }
+      else { setQErr(null); setQuote(data as Quote); }
+    }, 250);
+    return () => { live = false; clearTimeout(h); };
+  }, [fabricId, selections, product.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fabric = fabrics.find((f) => f.id === fabricId);
+  const code = (optCode: string) => { const o = options.find((x) => x.code === optCode); const id = o && chosen[o.id]?.[0]; return o?.values.find((v) => v.id === id)?.code; };
+  const style: GarmentStyle = { lapel: code('lapel'), closure: code('jacket_closure'), buttons: code('jacket_buttons'), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
+
+  function pick(o: OptionWithValues, valueId: string) {
+    setChosen((c) => {
+      if (o.input_type === 'multi') { const cur = c[o.id] ?? []; return { ...c, [o.id]: cur.includes(valueId) ? cur.filter((x) => x !== valueId) : [...cur, valueId] }; }
+      return { ...c, [o.id]: [valueId] };
+    });
+  }
+  function addToBag() {
+    if (!quote) return;
+    bag.add({ product_id: product.id, product_slug: product.slug, fabric_id: fabricId, selections, quantity: qty });
+    setMsg(t('config.added'));
+    router.push(`/${locale}/bag`);
+  }
+  async function saveDesign() {
+    const sb = supabaseBrowser();
+    if (!sb) return;
+    if (!signedIn) { router.push(`/${locale}/login?next=/${locale}/customize/${product.slug}`); return; }
+    const { data: { user } } = await sb.auth.getUser();
+    const { error } = await sb.from('designs').insert({ user_id: user!.id, product_id: product.id, fabric_id: fabricId, selections, name: `${lt(product.name, locale)} · ${fabric ? lt(fabric.name, locale) : ''}`.slice(0, 120) });
+    setMsg(error ? t('common.error') : t('config.designSaved'));
+  }
+  const idx = steps.indexOf(step);
+  const partOptions = options.filter((o) => o.part === step);
+
+  return (
+    <div className="grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14">
+      <div className="lg:sticky lg:top-20 self-start bg-[#EFEBE3]">
+        <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} style={style} className="w-full max-h-[78vh]" title={t('config.preview')} />
+      </div>
+      <div>
+        <nav className="flex gap-1 overflow-x-auto border-b hairline" aria-label={t('config.title')}>
+          {steps.map((s, i) => (
+            <button key={s} type="button" onClick={() => setStep(s)} className={`px-3 py-3 text-xs uppercase tracking-widest whitespace-nowrap border-b-2 -mb-px rtl:tracking-normal rtl:text-sm ${s === step ? 'border-ink' : 'border-transparent text-stone hover:text-ink'}`} aria-current={s === step ? 'step' : undefined}>
+              <span className="text-gold me-1">{i + 1}</span>{t(STEP_KEYS[s])}
+            </button>
+          ))}
+        </nav>
+
+        <div className="py-8 min-h-[340px]">
+          {step === 'fabric' && (
+            <ul className="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label={t('config.stepFabric')}>
+              {fabrics.map((f) => (
+                <li key={f.id}>
+                  <button type="button" role="radio" aria-checked={f.id === fabricId} disabled={!f.available} onClick={() => setFabricId(f.id)}
+                    className={`w-full flex gap-3 items-center p-3 text-start border transition ${f.id === fabricId ? 'border-ink bg-white' : 'hairline hover:border-stone'} disabled:opacity-40`}>
+                    <Swatch f={f} size={52} />
+                    <span className="flex-1 text-sm"><span className="block">{lt(f.name, locale)}</span><span className="text-stone text-xs">{f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</span></span>
+                    <span className="text-xs whitespace-nowrap">{!f.available ? t('catalog.unavailable') : Number(f.price_supplement) > 0 ? `+${formatMoney(f.price_supplement, locale)}` : t('config.included')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {partOptions.map((o) => (
+            <fieldset key={o.id} className="mb-8">
+              <legend className="label">{lt(o.name, locale)}{!o.required && ` · ${t('common.optional')}`}</legend>
+              {o.input_type === 'text' ? (
+                <div>
+                  <input className="field max-w-xs uppercase tracking-[0.3em]" maxLength={o.max_length ?? 20} value={texts[o.code] ?? ''} onChange={(e) => setTexts((x) => ({ ...x, [o.code]: e.target.value.toUpperCase() }))} aria-describedby={`h-${o.code}`} />
+                  <p id={`h-${o.code}`} className="text-xs text-stone mt-2">{t('config.monogramHint', { n: o.max_length ?? 4 })}{Number(o.price_supplement) > 0 && ` · +${formatMoney(o.price_supplement, locale)}`}</p>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2" role={o.input_type === 'single' ? 'radiogroup' : 'group'}>
+                  {o.values.map((v) => {
+                    const on = chosen[o.id]?.includes(v.id);
+                    return (
+                      <button key={v.id} type="button" role={o.input_type === 'single' ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(o, v.id)}
+                        className={`px-4 py-2.5 border text-sm min-h-11 ${on ? 'bg-ink text-ivory border-ink' : 'hairline bg-white hover:border-stone'}`}>
+                        {lt(v.name, locale)}{Number(v.price_supplement) > 0 && <span className={`ms-2 text-xs ${on ? 'text-gold' : 'text-stone'}`}>+{formatMoney(v.price_supplement, locale)}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </fieldset>
+          ))}
+          {step === 'summary' && quote && (
+            <div>
+              <ul className="divide-y hairline border-y hairline text-sm">
+                <li className="py-3 flex justify-between gap-4"><span>{t('config.fabric')}: {fabric && lt(fabric.name, locale)}</span><span className="num">{Number(quote.fabric_supplement) ? formatMoney(quote.fabric_supplement, locale) : t('config.included')}</span></li>
+                {quote.options.map((l) => <li key={l.option_code} className="py-3 flex justify-between gap-4"><span><span className="text-stone">{lt(l.option_name, locale)}:</span> {l.text_value ?? lt(l.value_name, locale)}</span><span className="num">{Number(l.price_supplement) ? formatMoney(l.price_supplement, locale) : '—'}</span></li>)}
+              </ul>
+              <label className="label mt-6" htmlFor="qty">{t('common.quantity')}</label>
+              <input id="qty" type="number" min={1} max={20} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} className="field w-28" />
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-ink pt-6">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="label !mb-0">{t('config.summary')}</span>
+            <span className="font-serif text-4xl" aria-live="polite">{busy && !quote ? t('config.quoting') : quote ? formatMoney(quote.unit_price * (step === 'summary' ? qty : 1), locale, quote.currency) : '—'}</span>
+          </div>
+          {quote && <p className="text-xs text-stone mt-2">{t('config.base')} {formatMoney(quote.base_price, locale)} · {t('config.fabric')} {formatMoney(quote.fabric_supplement, locale)} · {t('config.options')} {formatMoney(quote.options_supplement, locale)}</p>}
+          <p className="text-xs text-stone mt-1">{t('config.priceServer')}</p>
+          {qErr && <p className="text-sm text-danger mt-3" role="alert">{qErr}</p>}
+          {!supabaseBrowser() && <p className="text-sm text-gold-dark mt-3">{t('common.notConfigured')}</p>}
+          <div className="mt-6 flex flex-wrap gap-3">
+            {idx > 0 && <button type="button" className="btn btn-ghost" onClick={() => setStep(steps[idx - 1])}>{t('common.previous')}</button>}
+            {step !== 'summary'
+              ? <button type="button" className="btn btn-primary flex-1" onClick={() => setStep(steps[idx + 1])}>{t('common.next')}</button>
+              : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
+            <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>
+          </div>
+          {msg && <p className="text-sm mt-3" role="status">{msg}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

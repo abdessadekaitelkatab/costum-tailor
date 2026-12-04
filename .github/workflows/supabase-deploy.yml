@@ -23,8 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Database tests on a throwaway PostgreSQL
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-16 >/dev/null
-          PGBIN=/usr/lib/postgresql/16/bin bash supabase/tests/run.sh
+          # ubuntu runners ship PostgreSQL; use the newest installed server binaries
+          PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1) bash supabase/tests/run.sh
   deploy:
     needs: test
     runs-on: ubuntu-latest

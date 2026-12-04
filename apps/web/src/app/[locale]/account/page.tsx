@@ -1,0 +1,41 @@
+import Link from 'next/link';
+import { formatDate, formatMoney, lt, type OrderStatus } from '@ct/shared';
+import { i18n } from '@/lib/i18n';
+import { requireViewer } from '@/lib/auth';
+import { supabaseServer } from '@/lib/supabase/server';
+import { Empty } from '@/components/ui';
+
+export default async function AccountHome({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ denied?: string }> }) {
+  const { locale, t } = await i18n(params);
+  const v = await requireViewer(locale);
+  const { denied } = await searchParams;
+  const sb = (await supabaseServer())!;
+  const [{ data: orders }, { data: statuses }, { count: unread }, { count: profiles }] = await Promise.all([
+    sb.from('orders').select('id,order_number,status,total,amount_paid,created_at,estimated_completion').eq('customer_id', v.id).order('created_at', { ascending: false }).limit(5),
+    sb.from('order_statuses').select('*'),
+    sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null),
+    sb.from('measurement_profiles').select('id', { count: 'exact', head: true }),
+  ]);
+  const st = new Map((statuses as OrderStatus[] ?? []).map((s) => [s.code, s]));
+  return (
+    <div>
+      {denied && <p className="mb-6 border border-gold/60 bg-gold/10 px-4 py-3 text-sm">{t('admin.noAccess')}</p>}
+      <h1 className="h-display text-5xl">{t('account.welcome', { name: (v.full_name ?? '').split(' ')[0] || '' })}</h1>
+      <div className="grid sm:grid-cols-3 gap-4 mt-8">
+        <Link href={`/${locale}/account/orders`} className="card p-5"><p className="label">{t('account.orders')}</p><p className="font-serif text-4xl">{orders?.length ?? 0}</p></Link>
+        <Link href={`/${locale}/account/measurements`} className="card p-5"><p className="label">{t('account.measurements')}</p><p className="font-serif text-4xl">{profiles ?? 0}</p></Link>
+        <Link href={`/${locale}/account/notifications`} className="card p-5"><p className="label">{t('account.notifications')}</p><p className="font-serif text-4xl">{unread ?? 0}</p></Link>
+      </div>
+      <h2 className="font-serif text-3xl mt-12 mb-4">{t('account.orders')}</h2>
+      {orders?.length ? (
+        <ul className="divide-y hairline border-y hairline">{orders.map((o) => (
+          <li key={o.id}><Link href={`/${locale}/account/orders/${o.order_number}`} className="flex flex-wrap gap-4 justify-between py-4 hover:bg-ivory px-2">
+            <span><span className="font-medium" dir="ltr">{o.order_number}</span><span className="block text-xs text-stone">{t('account.orderPlaced', { date: formatDate(o.created_at, locale) })}</span></span>
+            <span className="badge self-center">{lt(st.get(o.status)?.name, locale)}</span>
+            <span className="num self-center">{formatMoney(o.total, locale)}</span>
+          </Link></li>
+        ))}</ul>
+      ) : <Empty><p>{t('account.noOrders')}</p><Link href={`/${locale}/collections/men`} className="btn btn-primary mt-6">{t('account.startDesign')}</Link></Empty>}
+    </div>
+  );
+}
