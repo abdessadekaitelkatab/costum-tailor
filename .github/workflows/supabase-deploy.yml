@@ -37,9 +37,9 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: latest }
       - name: Link project
-        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$PROJECT_REF"
       - name: Include labelled demo catalogue in the seed
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.load_demo }}
         run: sed -i 's|sql_paths = \["./seed.sql"\]|sql_paths = ["./seed.sql", "./demo.sql"]|' supabase/config.toml && grep sql_paths supabase/config.toml
       - name: Push migrations and seed
-        run: supabase db push --include-seed --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --remote --include-seed --yes   # password read from SUPABASE_DB_PASSWORD
