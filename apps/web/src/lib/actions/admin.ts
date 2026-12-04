@@ -182,9 +182,16 @@ export async function verifyProfile(fd: FormData) {
 export async function updateAppointment(fd: FormData) {
   const { locale, sb } = await ctx(fd);
   const patch: Record<string, string | null> = { status: s(fd, 'status') };
-  if (s(fd, 'starts_at')) { const st = new Date(s(fd, 'starts_at')); patch.starts_at = st.toISOString(); patch.ends_at = new Date(st.getTime() + 3600_000).toISOString(); }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s(fd, 'starts_at'))) { const st = casablancaToUtc(s(fd, 'starts_at')); patch.starts_at = st.toISOString(); patch.ends_at = new Date(st.getTime() + 3600_000).toISOString(); }
   await sb?.from('appointments').update(patch).eq('id', s(fd, 'id'));
   revalidatePath(`/${locale}/admin/appointments`);
+}
+
+/** A datetime-local value typed in the shop's time zone, converted to a real instant. */
+function casablancaToUtc(local: string) {
+  const guess = new Date(`${local}:00Z`);
+  const shown = new Date(`${guess.toLocaleString('sv-SE', { timeZone: 'Africa/Casablanca' }).replace(' ', 'T')}Z`);
+  return new Date(guess.getTime() - (shown.getTime() - guess.getTime()));
 }
 
 // ---------- settings ----------
@@ -198,6 +205,7 @@ export async function saveSettings(_: AdminState, fd: FormData): Promise<AdminSt
     { key: 'deposit', value: { percent: Math.min(100, Math.max(0, Number(s(fd, 'deposit')) || 0)) }, is_public: true },
     { key: 'delivery_fee', value: { amount: Math.max(0, Number(s(fd, 'delivery_fee')) || 0) }, is_public: true },
     { key: 'contact', value: { email: s(fd, 'c_email'), phone: s(fd, 'c_phone'), whatsapp: s(fd, 'c_whatsapp'), address: s(fd, 'c_address') }, is_public: true },
+    { key: 'company', value: { legal_name: s(fd, 'co_name'), address: s(fd, 'co_address'), ice: s(fd, 'co_ice'), if_number: s(fd, 'co_if'), rc: s(fd, 'co_rc'), patente: s(fd, 'co_patente') }, is_public: true },
     { key: 'bank_details', value: { holder: s(fd, 'b_holder'), bank: s(fd, 'b_bank'), iban: s(fd, 'b_iban') }, is_public: true },
   ];
   const { error } = await sb.from('settings').upsert(ups);

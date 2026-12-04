@@ -1,0 +1,57 @@
+import { displayValue, formatDate, lt, makeT, type Locale, type LText } from '@ct/shared';
+import { supabaseServer } from '@/lib/supabase/server';
+import { getViewer, can } from '@/lib/auth';
+import { loadOrderItems } from '@/components/order-parts';
+import { newDoc, pdfResponse } from '@/lib/pdf';
+
+/** Workshop technical sheet. Access: staff who can see the order (RLS decides which orders are visible). */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response('Not found', { status: 404 });
+  const v = await getViewer();
+  if (!v) return new Response('Unauthorized', { status: 401 });
+  if (!can(v, 'workshop.access') && !can(v, 'orders.view_all')) return new Response('Forbidden', { status: 403 });
+  const sb = (await supabaseServer())!;
+  const { data: o } = await sb.from('orders').select('id,order_number,status,created_at,estimated_completion,customer_notes,delivery_method').eq('id', id).maybeSingle();
+  if (!o) return new Response('Not found', { status: 404 });
+  const q = new URL(req.url).searchParams.get('locale');
+  const locale: Locale = q === 'en' ? 'en' : 'fr'; // standard PDF fonts cannot draw Arabic
+  const t = makeT(locale);
+  const [items, { data: defs }, { data: tasks }, { data: notes }] = await Promise.all([
+    loadOrderItems(sb, o.id),
+    sb.from('measurement_definitions').select('code,name,sort').order('sort'),
+    sb.from('production_tasks').select('due_date,status,assignee:profiles!production_tasks_assigned_to_fkey(full_name)').eq('order_id', o.id),
+    sb.from('production_notes').select('kind,body,created_at').eq('order_id', o.id).order('created_at'),
+  ]);
+  const nm = (c: string) => lt((defs ?? []).find((d) => d.code === c)?.name as LText, locale) || c;
+  const rank = (c: string) => (defs ?? []).findIndex((d) => d.code === c);
+  const w = await newDoc(`${t('admin.techSheet')} ${o.order_number}`);
+  w.header(t('brand.tagline'), o.order_number);
+  w.pairs([
+    [t('admin.placed'), formatDate(o.created_at, locale)], [t('account.estimated'), o.estimated_completion ? formatDate(o.estimated_completion, locale) : '-'],
+    [t('workshop.deadline'), (tasks ?? []).map((k) => k.due_date).filter(Boolean).sort()[0] ?? '-'],
+    [t('admin.assigned'), (tasks as unknown as { assignee: { full_name: string | null } | null }[] ?? []).map((k) => k.assignee?.full_name).filter(Boolean).join(', ') || '-'],
+  ]);
+  for (const it of items) {
+    const p = it.product_snapshot, f = it.fabric_snapshot;
+    w.title(`${lt(p.name, locale)} x${it.quantity}`);
+    w.pairs([[t('workshop.fabric'), `${f.sku} · ${lt(f.name, locale)}`], [t('admin.composition'), `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m2` : ''}`], [t('admin.color'), lt(f.color_name, locale) || f.color_hex || '-'], [t('admin.parts'), p.parts.map((x) => t(`parts.${x}`)).join(' + ')]]);
+    w.title(t('workshop.design'));
+    w.pairs(it.customizations.map((c) => [lt(c.option_name, locale), c.text_value ?? lt(c.value_name, locale)] as [string, string]));
+    if (it.snapshot) {
+      const s = it.snapshot;
+      w.title(`${t('workshop.measurements')} · ${s.profile_name ?? ''} · ${s.status === 'approved' ? t('measure.verified') : t('measure.notVerified')}`);
+      if (s.height_cm || s.fit_preference) w.text(`${s.height_cm ? `${t('measure.height')}: ${s.height_cm}  ` : ''}${s.fit_preference ? `${t('measure.fit')}: ${s.fit_preference}` : ''}`, { color: 'stone', size: 9 });
+      const rows = Object.entries(s.values_cm).sort(([a], [b]) => rank(a) - rank(b)).map(([k, val]) => {
+        const c = s.corrected_values_cm?.[k];
+        return [nm(k), c != null ? `${displayValue(c, 'cm')} cm (${t('workshop.original')}: ${displayValue(val, 'cm')})` : `${displayValue(val, 'cm')} cm`] as [string, string];
+      });
+      w.pairs(rows);
+      if (s.review_note) w.text(s.review_note, { size: 9, color: 'stone' });
+    }
+  }
+  if (o.customer_notes) { w.title(t('admin.customerNotes')); w.text(o.customer_notes); }
+  if (notes?.length) { w.title(t('workshop.notes')); for (const n of notes) w.text(`${formatDate(n.created_at, locale)} [${n.kind}] ${n.body}`, { size: 9 }); }
+  w.footer(`COSTUM TAILOR · ${o.order_number} · ${t('footer.dataNotice')}`);
+  return pdfResponse(await w.bytes(), `${o.order_number}-fiche.pdf`);
+}

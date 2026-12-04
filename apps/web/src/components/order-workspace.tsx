@@ -1,0 +1,225 @@
+import { displayValue, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
+import { makeT } from '@ct/shared';
+import type { Sb } from '@/lib/supabase/server';
+import type { Viewer } from '@/lib/auth';
+import { can } from '@/lib/auth';
+import { ItemDetails, loadOrderItems, Timeline } from './order-parts';
+import { ActionForm } from './forms';
+import { H, StatusBadge } from './admin-bits';
+import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
+
+type Area = 'admin' | 'workshop';
+const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as const;
+const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
+
+/** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
+export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area }) {
+  const t = makeT(locale);
+  const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone)').eq('id', orderId).maybeSingle();
+  if (!o) return null;
+  const seeMoney = can(viewer, 'payments.view') || can(viewer, 'payments.manage');
+  const [items, { data: statuses }, { data: history }, { data: next }, { data: tasks }, { data: staff }, { data: notes }, { data: alterations }, { data: defs }, pay, inv] = await Promise.all([
+    loadOrderItems(sb, o.id),
+    sb.from('order_statuses').select('*').order('sort'),
+    sb.from('production_status_history').select('id,from_status,to_status,note,created_at').eq('order_id', o.id).order('created_at'),
+    sb.rpc('allowed_transitions', { p_order: o.id }),
+    sb.from('production_tasks').select('id,status,due_date,stage,assigned_to,assignee:profiles!production_tasks_assigned_to_fkey(full_name)').eq('order_id', o.id).order('created_at'),
+    can(viewer, 'orders.assign') ? sb.rpc('list_workshop_staff') : Promise.resolve({ data: [] }),
+    sb.from('production_notes').select('id,kind,body,created_at,author:profiles!production_notes_author_id_fkey(full_name)').eq('order_id', o.id).order('created_at', { ascending: false }),
+    sb.from('alterations').select('*').eq('order_id', o.id).order('created_at'),
+    sb.from('measurement_definitions').select('*'),
+    seeMoney ? sb.from('payments').select('*').eq('order_id', o.id).order('created_at') : Promise.resolve({ data: [] }),
+    seeMoney ? sb.from('invoices').select('id,invoice_number,issued_at').eq('order_id', o.id) : Promise.resolve({ data: [] }),
+  ]);
+  const st = (statuses ?? []) as OrderStatus[];
+  const dl = (defs ?? []) as MeasurementDefinition[];
+  const net = o.amount_paid - o.amount_refunded;
+  const canReview = can(viewer, 'measurements.manage') || area === 'workshop';
+  const ctx = <><H locale={locale} /><input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="area" value={area} /></>;
+  const nm = (code: string) => lt(dl.find((d) => d.code === code)?.name, locale) || code;
+  const customer = o.customer as { id: string; full_name: string | null; email: string | null; phone: string | null } | null;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">{area === 'admin' ? t('admin.orders') : t('workshop.title')}</p>
+          <h1 className="h-display text-5xl mt-1" dir="ltr">{o.order_number}</h1>
+          <p className="text-stone mt-2 text-sm">{t('admin.placed')} {formatDate(o.created_at, locale)}{o.estimated_completion && ` · ${t('account.estimated')}: ${formatDate(o.estimated_completion, locale)}`}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 items-center">
+          <StatusBadge code={o.status} statuses={st} locale={locale} />
+          <a href={`/api/orders/${o.id}/sheet?locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.techSheet')}</a>
+        </div>
+      </div>
+
+      <div className="grid xl:grid-cols-[1fr_340px] gap-8 mt-8">
+        <div className="space-y-6 min-w-0">
+          {items.map((it) => (
+            <div key={it.id} className="space-y-3">
+              <ItemDetails item={it} locale={locale} defs={dl} />
+              {it.snapshot && canReview && (
+                <details className="card p-5" open={it.snapshot.status !== 'approved'}>
+                  <summary className="cursor-pointer font-medium">{t('admin.measurementsReview')} · <span className="text-stone">{it.snapshot.profile_name}</span></summary>
+                  <p className="text-xs text-stone mt-2">{t('admin.unitNote')}{it.snapshot.height_cm ? ` · ${t('measure.height')}: ${it.snapshot.height_cm}` : ''}{it.snapshot.fit_preference ? ` · ${t('measure.fit')}: ${it.snapshot.fit_preference}` : ''}</p>
+                  <ActionForm action={reviewMeasurements} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4">
+                    {ctx}<input type="hidden" name="snapshot_id" value={it.snapshot.id} />
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {Object.entries(it.snapshot.values_cm).map(([k, v]) => (
+                        <label key={k} className="text-sm">
+                          <span className="flex justify-between text-stone"><span>{nm(k)}</span><span className="num">{displayValue(v, 'cm')} cm</span></span>
+                          <input name={`fix_${k}`} inputMode="decimal" defaultValue={it.snapshot!.corrected_values_cm?.[k] ?? ''} placeholder={String(v)} className="field !min-h-10 mt-1" />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="grid sm:grid-cols-[200px_1fr] gap-3 mt-4">
+                      <select name="status" defaultValue={it.snapshot.status === 'approved' ? 'approved' : 'needs_review'} className="field" aria-label={t('common.status')}>
+                        <option value="approved">{t('admin.approve')}</option><option value="needs_review">{t('admin.needsReview')}</option>
+                      </select>
+                      <input name="note" maxLength={1000} defaultValue={it.snapshot.review_note ?? ''} placeholder={t('common.notes')} className="field" />
+                    </div>
+                  </ActionForm>
+                </details>
+              )}
+            </div>
+          ))}
+
+          <section className="card p-6">
+            <h2 className="font-serif text-2xl">{t('workshop.notes')}</h2>
+            <ActionForm action={addProductionNote} submit={t('workshop.addNote')} pendingLabel={t('common.saving')} className="mt-4" resetOnOk>
+              {ctx}
+              <div className="grid sm:grid-cols-[220px_1fr] gap-3">
+                <select name="kind" className="field" aria-label={t('admin.kind')}>
+                  <option value="note">{t('workshop.addNote')}</option><option value="issue">{t('workshop.reportIssue')}</option>
+                  <option value="measurement_issue">{t('workshop.measurementIssue')}</option><option value="fitting_result">{t('workshop.fittingResult')}</option>
+                </select>
+                <textarea name="body" required maxLength={4000} rows={2} className="field" aria-label={t('common.notes')} />
+              </div>
+              <label className="flex items-center gap-2 text-sm mt-3"><input type="checkbox" name="as_alteration" /> {t('workshop.requestAlteration')}</label>
+            </ActionForm>
+            {notes?.length ? (
+              <ul className="mt-6 space-y-3 text-sm">{(notes as unknown as { id: string; kind: string; body: string; created_at: string; author: { full_name: string | null } | null }[]).map((n) => (
+                <li key={n.id} className="border-b hairline pb-3">
+                  <p className="text-xs text-stone"><span className={`badge me-2 ${n.kind !== 'note' ? '!border-gold !text-gold-dark' : ''}`}>{n.kind === 'note' ? t('common.notes') : n.kind === 'issue' ? t('workshop.reportIssue') : n.kind === 'measurement_issue' ? t('workshop.measurementIssue') : t('workshop.fittingResult')}</span>{n.author?.full_name} · {formatDate(n.created_at, locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="mt-1 whitespace-pre-line">{n.body}</p>
+                </li>
+              ))}</ul>
+            ) : null}
+          </section>
+
+          <section className="card p-6">
+            <h2 className="font-serif text-2xl">{t('admin.alterations')}</h2>
+            {alterations?.length ? (
+              <ul className="mt-4 space-y-4">{alterations.map((a) => (
+                <li key={a.id} className="border-b hairline pb-4 text-sm">
+                  <p><span className="badge me-2">{t(`admin.alt_${a.status}` as 'admin.alt_done')}</span><span className="text-stone text-xs">{a.source} · {formatDate(a.created_at, locale)}</span></p>
+                  <p className="mt-1 whitespace-pre-line">{a.description}</p>
+                  <form action={updateAlteration} className="grid sm:grid-cols-[170px_1fr_auto] gap-2 mt-3">
+                    {ctx}<input type="hidden" name="id" value={a.id} />
+                    <select name="status" defaultValue={a.status} className="field !min-h-10" aria-label={t('common.status')}>{ALT.map((s) => <option key={s} value={s}>{t(`admin.alt_${s}`)}</option>)}</select>
+                    <input name="response" defaultValue={a.response ?? ''} maxLength={2000} placeholder={t('admin.response')} className="field !min-h-10" />
+                    <button className="btn btn-ghost btn-sm">{t('common.save')}</button>
+                  </form>
+                </li>
+              ))}</ul>
+            ) : <p className="text-sm text-stone mt-2">{t('admin.noAlterations')}</p>}
+          </section>
+
+          <section className="card p-6">
+            <h2 className="font-serif text-2xl">{t('admin.history')}</h2>
+            <ol className="mt-4 space-y-2 text-sm">{(history ?? []).map((h) => (
+              <li key={h.id} className="flex flex-wrap gap-2 border-b hairline pb-2"><span className="text-stone text-xs w-36">{formatDate(h.created_at, locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                <span>{h.from_status ? `${lt(st.find((s) => s.code === h.from_status)?.name, locale)} → ` : ''}<strong className="font-medium">{lt(st.find((s) => s.code === h.to_status)?.name, locale)}</strong></span>{h.note && <span className="text-stone">· {h.note}</span>}</li>
+            ))}</ol>
+          </section>
+        </div>
+
+        <aside className="space-y-6">
+          <section className="card p-5">
+            <h2 className="label">{t('admin.changeStatus')}</h2>
+            {(next ?? []).length ? (
+              <ActionForm action={transitionOrder} submit={t('common.confirm')} pendingLabel={t('common.saving')}>
+                {ctx}
+                <select name="to" required className="field" aria-label={t('admin.changeStatus')}>{(next as { code: string; name: LText }[]).map((n) => <option key={n.code} value={n.code}>{lt(n.name, locale)}</option>)}</select>
+                <input name="note" maxLength={500} placeholder={t('common.notes')} className="field mt-2" />
+              </ActionForm>
+            ) : <p className="text-sm text-stone">—</p>}
+          </section>
+
+          <section><h2 className="label">{t('status.timeline')}</h2><Timeline status={o.status} statuses={st} history={history ?? []} locale={locale} /></section>
+
+          {customer && (
+            <section className="card p-5 text-sm space-y-1">
+              <h2 className="label">{t('admin.customer')}</h2>
+              <p className="font-medium">{customer.full_name ?? '—'}</p>
+              {area === 'admin' && <><p dir="ltr" className="text-start">{customer.email}</p>{customer.phone && <p dir="ltr" className="text-start">{customer.phone}</p>}
+                {can(viewer, 'customers.view') && <a className="link-u text-gold-dark" href={`/${locale}/admin/customers/${customer.id}`}>{t('common.view')} →</a>}</>}
+              <p className="text-stone pt-2">{o.delivery_method === 'delivery' && o.delivery_address ? [o.delivery_address.recipient, o.delivery_address.line1, o.delivery_address.city].filter(Boolean).join(', ') : t('checkout.pickup')}</p>
+              {o.customer_notes && <p className="pt-2"><span className="text-stone">{t('admin.customerNotes')}:</span> {o.customer_notes}</p>}
+            </section>
+          )}
+
+          <section className="card p-5 text-sm">
+            <h2 className="label">{t('admin.tasks')}</h2>
+            {(tasks ?? []).length ? <ul className="space-y-3">{(tasks as unknown as { id: string; status: string; due_date: string | null; assigned_to: string | null; assignee: { full_name: string | null } | null }[]).map((k) => (
+              <li key={k.id}>
+                <p>{k.assignee?.full_name ?? t('admin.unassigned')}{k.due_date && <span className="text-stone"> · {t('workshop.deadline')} {formatDate(k.due_date, locale)}</span>}</p>
+                {(k.assigned_to === viewer.id || can(viewer, 'orders.assign')) ? (
+                  <form action={updateTask} className="flex gap-2 mt-1">{ctx}<input type="hidden" name="task_id" value={k.id} />
+                    <select name="status" defaultValue={k.status} className="field !min-h-9 text-sm" aria-label={t('workshop.taskStatus')}>{TASK.map((s) => <option key={s} value={s}>{t(`workshop.${s}`)}</option>)}</select>
+                    <button className="btn btn-ghost btn-sm">{t('common.save')}</button></form>
+                ) : <span className="badge">{t(`workshop.${k.status as 'todo'}`)}</span>}
+              </li>
+            ))}</ul> : <p className="text-stone">{t('admin.unassigned')}</p>}
+            {can(viewer, 'orders.assign') && (staff ?? []).length > 0 && (
+              <ActionForm action={assignOrder} submit={t('admin.assign')} pendingLabel={t('common.saving')} className="mt-4 border-t hairline pt-4">
+                {ctx}
+                <select name="tailor" required className="field" aria-label={t('admin.assign')}>{(staff as { id: string; full_name: string | null; role: string }[]).map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.id.slice(0, 8)} · {p.role}</option>)}</select>
+                <label className="label mt-2" htmlFor="due">{t('workshop.deadline')}</label><input id="due" type="date" name="due" className="field" />
+              </ActionForm>
+            )}
+          </section>
+
+          {seeMoney && (
+            <section className="card p-5 text-sm space-y-2">
+              <h2 className="label">{t('account.payments')}</h2>
+              <div className="flex justify-between"><span>{t('common.total')}</span><span className="num">{formatMoney(o.total, locale)}</span></div>
+              <div className="flex justify-between"><span>{t('admin.deposit')}</span><span className="num">{formatMoney(o.deposit_required, locale)}</span></div>
+              <div className="flex justify-between"><span>{t('account.paid')}</span><span className="num">{formatMoney(net, locale)}</span></div>
+              <div className="flex justify-between font-medium border-t hairline pt-2"><span>{t('account.remaining')}</span><span className="num">{formatMoney(Math.max(0, o.total - net), locale)}</span></div>
+              <p className="text-xs text-stone">{t('checkout.payment')}: {t(`payment.${o.payment_method}` as 'payment.in_store')}</p>
+              {(pay.data ?? []).map((p) => <p key={p.id} className="flex justify-between text-xs border-t hairline pt-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')} · {t(`payment.${p.method}` as 'payment.cash')}{p.provider_reference ? ` · ${p.provider_reference}` : ''}</span><span className="num">{p.kind === 'refund' ? '−' : ''}{formatMoney(p.amount, locale)}</span></p>)}
+              {can(viewer, 'payments.manage') && area === 'admin' && (
+                <>
+                  <ActionForm action={recordPayment} submit={t('admin.recordPayment')} pendingLabel={t('common.saving')} className="border-t hairline pt-3" resetOnOk>
+                    {ctx}
+                    <div className="grid grid-cols-2 gap-2">
+                      <select name="kind" className="field" aria-label={t('admin.kind')}><option value="deposit">{t('admin.deposit')}</option><option value="balance">{t('admin.balancePay')}</option><option value="full">{t('admin.full')}</option><option value="refund">{t('admin.refund')}</option></select>
+                      <select name="method" className="field" aria-label={t('admin.method')}>{['cash', 'card_terminal', 'bank_transfer', 'cash_on_delivery'].map((m) => <option key={m} value={m}>{t(`payment.${m}` as 'payment.cash')}</option>)}</select>
+                    </div>
+                    <input name="amount" required inputMode="decimal" placeholder={t('admin.amount')} className="field mt-2" />
+                    <input name="reference" maxLength={100} placeholder={t('admin.reference')} className="field mt-2" />
+                  </ActionForm>
+                  <div className="border-t hairline pt-3 space-y-2">
+                    {(inv.data ?? []).map((i) => <a key={i.id} href={`/api/invoices/${i.id}`} className="btn btn-ghost btn-sm w-full">{t('account.invoice')} {i.invoice_number}</a>)}
+                    {(inv.data ?? []).length === 0 && o.status !== 'cancelled' && <form action={issueInvoice}>{ctx}<button className="btn btn-ghost btn-sm w-full">{t('admin.issueInvoice')}</button></form>}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {area === 'admin' && can(viewer, 'orders.manage') && (
+            <section className="card p-5">
+              <ActionForm action={saveOrderNotes} submit={t('common.save')} pendingLabel={t('common.saving')}>
+                {ctx}
+                <label className="label" htmlFor="ec">{t('account.estimated')}</label><input id="ec" type="date" name="estimated_completion" defaultValue={o.estimated_completion ?? ''} className="field" />
+                <label className="label mt-3" htmlFor="in">{t('admin.internalNotes')}</label><textarea id="in" name="internal_notes" rows={4} maxLength={4000} defaultValue={o.internal_notes ?? ''} className="field" />
+              </ActionForm>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
