@@ -63,6 +63,11 @@ After that, add team members from `/admin/employees` (they first sign up as cust
 3. Add the environment variables above, then Deploy.
 4. Put the Vercel URL in Supabase Auth settings (section 2).
 
+### Alternative: Hostinger (Web App)
+
+The workflow `.github/workflows/hostinger-branch.yml` publishes a self-contained copy of the web app (npm, no workspace) to the **`hostinger`** branch on every push to `main`.
+In Hostinger: Websites → Create site → **Web App** → Import Git repository → this repo, branch **`hostinger`**, framework **Next.js**, root directory `/`, package manager **npm**, Node **22**, and the three environment variables above. Auto-deployment then follows every push. `NEXT_PUBLIC_*` variables need a redeploy after a change.
+
 ## 4. Mobile app (Expo)
 
 Version 1 covers: catalogue (men / women), product details with fabrics and needed measurements, sign-in and sign-up, order tracking with the status timeline, measurement profiles (read), language switch FR / AR / EN, sign-out. Customizing a garment, editing measurements and booking appointments open the matching page of the website in an in-app browser, so pricing stays server-side and there is one configurator to maintain.

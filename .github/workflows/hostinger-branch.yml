@@ -1,0 +1,32 @@
+name: Hostinger branch
+# Publishes a self-contained copy of apps/web to the `hostinger` branch (npm, no workspace),
+# which Hostinger "Web App" deploys automatically on every push.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'packages/shared/**', 'scripts/make-hostinger-bundle.sh', '.github/workflows/hostinger-branch.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: hostinger-branch, cancel-in-progress: true }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bash scripts/make-hostinger-bundle.sh "$RUNNER_TEMP/out"
+      - name: Check the bundle builds with npm
+        working-directory: ${{ runner.temp }}/out
+        env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-check' }
+        run: npm install --no-audit --no-fund && npm run build && rm -rf node_modules .next
+      - name: Push to the hostinger branch
+        working-directory: ${{ runner.temp }}/out
+        run: |
+          git init -q -b hostinger
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Deploy ${GITHUB_SHA::7} from main"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" hostinger
