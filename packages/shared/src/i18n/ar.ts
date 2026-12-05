@@ -177,6 +177,7 @@ export const ar: Dict = {
     requestAlteration: 'طلب تعديل', taskStatus: 'تقدم المهمة', todo: 'للإنجاز', in_progress: 'جارية', blocked: 'متوقفة', done: 'منتهية',
     original: 'إدخال الزبون', corrected: 'مصحح', empty: 'لا توجد طلبات مسندة إليك.', deadline: 'الأجل',
   },
+  mobile: { customize: 'تخصيص', customizeInfo: 'يفتح المُخصِّص في المتصفح مرتبطاً بحسابك.', editOnWeb: 'تعديل على الموقع', bookOnWeb: 'حجز موعد', fromPrice: 'ابتداءً من {price}', signInLead: 'سجّل الدخول لتتبع طلباتك وقياساتك.', noAccount: 'ليس لديك حساب؟', haveAccount: 'لديك حساب؟', createAccount: 'إنشاء حساب', consent: 'أوافق على سياسة الخصوصية (القانون 09-08).', checkEmail: 'تحقق من بريدك الإلكتروني لتأكيد حسابك.', collections: 'المجموعات', requiredMeasurements: 'القياسات المطلوبة', fabricsAvailable: 'الأقمشة المتاحة', production: 'مدة الخياطة: {days} يوماً', },
   err: {
     generic: 'حدث خطأ. حاول مرة أخرى.', auth_required: 'سجل الدخول للمتابعة.', invalid_items: 'سلة غير صالحة.', invalid_delivery: 'طريقة تسليم غير صالحة.',
     payment_method_unavailable: 'طريقة الأداء هذه غير متاحة.', invalid_address: 'اختر عنوان التوصيل.', invalid_quantity: 'كمية غير صالحة.',

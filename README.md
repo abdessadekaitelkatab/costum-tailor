@@ -7,7 +7,7 @@ Bespoke tailoring platform for men and women: a customer website, admin and work
 | Database, security, business logic | `supabase/` | Postgres 15+, Row Level Security, SQL functions (RPC) |
 | Shared code (types, i18n, pricing display, measurement checks) | `packages/shared` | TypeScript, zod, vitest |
 | Web: customer site, `/admin`, `/workshop` | `apps/web` | Next.js 16, React 19, Tailwind 4, @supabase/ssr |
-| Mobile (iOS / Android) | `apps/mobile` | Expo (planned, same backend) |
+| Mobile (iOS / Android) | `apps/mobile` | Expo SDK 58, expo-router, same Supabase backend |
 
 Key rules the code enforces:
 - **Prices are never computed in the browser.** `price_quote` and `place_order` (SQL) validate every option and fabric and compute totals on the server.
@@ -63,7 +63,19 @@ After that, add team members from `/admin/employees` (they first sign up as cust
 3. Add the environment variables above, then Deploy.
 4. Put the Vercel URL in Supabase Auth settings (section 2).
 
-## 4. Roles and permissions
+## 4. Mobile app (Expo)
+
+Version 1 covers: catalogue (men / women), product details with fabrics and needed measurements, sign-in and sign-up, order tracking with the status timeline, measurement profiles (read), language switch FR / AR / EN, sign-out. Customizing a garment, editing measurements and booking appointments open the matching page of the website in an in-app browser, so pricing stays server-side and there is one configurator to maintain.
+
+```bash
+cp apps/mobile/.env.example apps/mobile/.env.local   # same Supabase URL + publishable key, plus the public site URL
+pnpm --filter @ct/mobile start                       # scan the QR code with Expo Go
+```
+
+Store builds use EAS (needs an Expo account, an Apple Developer account for iOS and a Google Play account for Android):
+`npx eas-cli@latest build --platform all`. Bundle id / package: `ma.costumtailor.app` (change in `app.json` if needed).
+
+## 5. Roles and permissions
 
 | Role | Can do |
 |---|---|
@@ -78,7 +90,7 @@ Permissions are checked in the database (RLS policies and SQL functions), not on
 Order workflow (12 statuses, transitions and allowed roles configurable in `order_status_transitions`):
 received → measurements pending → measurements approved → fabric preparation → in production → quality control → fitting → (alterations required) → ready → shipped → delivered, plus cancelled.
 
-## 5. Integrations that still need credentials or decisions
+## 6. Integrations that still need credentials or decisions
 
 Nothing below is simulated. Each one is off until configured.
 
@@ -94,7 +106,7 @@ Nothing below is simulated. Each one is off until configured.
 | Product photography | Demo SVG illustrations | Real photos: upload from `/admin/products/<id>`. |
 | Real catalogue (fabrics, prices) | Demo only | Replace demo products and fabrics, then run the deploy workflow without the demo option (or set demo items inactive). |
 
-## 6. Project scripts
+## 7. Project scripts
 
 ```bash
 pnpm dev          # web dev server

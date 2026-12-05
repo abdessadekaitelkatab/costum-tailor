@@ -177,6 +177,7 @@ export const en: Dict = {
     requestAlteration: 'Request an alteration', taskStatus: 'Task progress', todo: 'To do', in_progress: 'In progress', blocked: 'Blocked', done: 'Done',
     original: 'Customer entry', corrected: 'Corrected', empty: 'No orders are assigned to you.', deadline: 'Deadline',
   },
+  mobile: { customize: 'Customize', customizeInfo: 'The configurator opens in the browser, linked to your account.', editOnWeb: 'Edit on the website', bookOnWeb: 'Book an appointment', fromPrice: 'From {price}', signInLead: 'Sign in to follow your orders and measurements.', noAccount: 'No account yet?', haveAccount: 'Already have an account?', createAccount: 'Create an account', consent: 'I accept the privacy policy (law 09-08).', checkEmail: 'Check your email to confirm your account.', collections: 'Collections', requiredMeasurements: 'Measurements needed', fabricsAvailable: 'Available fabrics', production: 'Making time: {days} days', },
   err: {
     generic: 'Something went wrong. Please try again.', auth_required: 'Sign in to continue.', invalid_items: 'Invalid bag.', invalid_delivery: 'Invalid delivery method.',
     payment_method_unavailable: 'This payment method is not available.', invalid_address: 'Choose a delivery address.', invalid_quantity: 'Invalid quantity.',

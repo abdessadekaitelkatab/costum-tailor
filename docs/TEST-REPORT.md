@@ -20,6 +20,8 @@ Date: 2026-12-04. Commit: see `git log`.
 
 **Type checking and build**: `tsc --noEmit` clean in every package, `next build` succeeds (45 routes).
 
+**Mobile**: `tsc --noEmit` clean, Android JavaScript bundle exports successfully (`expo export`). Not yet run on a device.
+
 ## Deployed
 
 - Database schema, seed and labelled demo catalogue deployed to the Supabase project through GitHub Actions (green).
@@ -35,4 +37,4 @@ The build environment used for development cannot reach supabase.co, so the web 
 - Workshop: assigned order view, measurement review, technical sheet PDF.
 - Arabic (RTL) layout on mobile.
 
-Online card payments, emails and WhatsApp are not tested because they are not configured (see README section 5).
+Online card payments, emails and WhatsApp are not tested because they are not configured (see README section 6).

@@ -176,6 +176,7 @@ export const fr = {
     requestAlteration: 'Demander une retouche', taskStatus: 'Avancement de la tâche', todo: 'À faire', in_progress: 'En cours', blocked: 'Bloquée', done: 'Terminée',
     original: 'Saisie client', corrected: 'Corrigée', empty: 'Aucune commande ne vous est attribuée.', deadline: 'Échéance',
   },
+  mobile: { customize: 'Personnaliser', customizeInfo: 'Le configurateur s’ouvre dans le navigateur, connecté à votre compte.', editOnWeb: 'Modifier sur le site', bookOnWeb: 'Prendre rendez-vous', fromPrice: 'À partir de {price}', signInLead: 'Connectez-vous pour suivre vos commandes et vos mesures.', noAccount: 'Pas encore de compte ?', haveAccount: 'Déjà un compte ?', createAccount: 'Créer un compte', consent: 'J’accepte la politique de confidentialité (loi 09-08).', checkEmail: 'Vérifiez votre e-mail pour confirmer votre compte.', collections: 'Collections', requiredMeasurements: 'Mesures nécessaires', fabricsAvailable: 'Tissus disponibles', production: 'Confection : {days} jours', },
   err: {
     generic: 'Une erreur est survenue. Réessayez.', auth_required: 'Connectez-vous pour continuer.', invalid_items: 'Panier invalide.', invalid_delivery: 'Mode de livraison invalide.',
     payment_method_unavailable: 'Ce moyen de paiement n’est pas disponible.', invalid_address: 'Choisissez une adresse de livraison.', invalid_quantity: 'Quantité invalide.',
