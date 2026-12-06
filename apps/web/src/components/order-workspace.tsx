@@ -8,6 +8,7 @@ import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
 import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
 import { SITE_URL } from '@/lib/supabase/env';
+import { ClientAccountCard } from './client-account-card';
 
 type Area = 'admin' | 'workshop';
 const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as const;
@@ -16,7 +17,7 @@ const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
 /** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
 export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean }) {
   const t = makeT(locale);
-  const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone)').eq('id', orderId).maybeSingle();
+  const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone,is_walk_in)').eq('id', orderId).maybeSingle();
   if (!o) return null;
   const seeMoney = can(viewer, 'payments.view') || can(viewer, 'payments.manage');
   const [items, { data: statuses }, { data: history }, { data: next }, { data: tasks }, { data: staff }, { data: notes }, { data: alterations }, { data: defs }, pay, inv] = await Promise.all([
@@ -49,6 +50,8 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <div className="flex flex-wrap gap-2">
             <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} target="_blank" rel="noopener" className="btn bg-gold text-ink border-gold">{t('shop.printReceipt')}</a>
           </div>
+          {customer && <div className="basis-full"><ClientAccountCard locale={locale} orderId={o.id} wa={waNumber(customer.phone)} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
+            receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} loginUrl={`${SITE_URL}/${locale}/login`} hasEmail={Boolean(customer.email)} /></div>}
         </div>
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">

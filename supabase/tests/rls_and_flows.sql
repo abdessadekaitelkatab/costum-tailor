@@ -6,8 +6,8 @@
 \set t1 '''33333333-3333-4333-8333-333333333333'''
 \set t2 '''44444444-4444-4444-8444-444444444444'''
 \set mg '''55555555-5555-4555-8555-555555555555'''
-\set ad '''66666666-6666-4666-8666-666666666666'''
-\set sa '''77777777-7777-4777-8777-777777777777'''
+\set ad '''76767676-7676-4676-8676-767676767676'''
+\set sa '''75757575-7575-4575-8575-757575757575'''
 
 insert into auth.users(id, email, raw_user_meta_data) values
  (:c1, 'c1@test.local', '{"full_name":"Client One","privacy_consent":true}'),
@@ -404,5 +404,23 @@ do $$ declare j jsonb; begin
   perform pg_temp.expect_error($q$select public.set_order_schedule(gen_random_uuid(), null, null)$q$, 'permission denied');
 end $$;
 reset role;
+
+\echo '-- 14. account opened by the shop takes over the walk-in record'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare w uuid; begin
+  w := public.create_walk_in_client('Client Compte', '+212633333333', 'compte@test.local', 'men', null, true);
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Compte', 'men');
+end $$;
+reset role;
+select claim_code as ccode from public.profiles where full_name = 'Client Compte' \gset
+-- wrong email: no takeover
+insert into auth.users(id, email, raw_user_meta_data) values ('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'other@test.local', json_build_object('full_name', 'X', 'claim_code', :'ccode')::jsonb);
+do $$ begin assert exists (select 1 from public.profiles where full_name = 'Client Compte' and is_walk_in), 'no takeover with another email'; end $$;
+insert into auth.users(id, email, raw_user_meta_data) values ('b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2', 'compte@test.local', json_build_object('full_name', 'Client Compte', 'claim_code', :'ccode')::jsonb);
+do $$ begin
+  assert not exists (select 1 from public.profiles where full_name = 'Client Compte' and is_walk_in), 'walk-in taken over';
+  assert (select user_id from public.measurement_profiles where name = 'Compte') = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2', 'measurements moved to the account';
+end $$;
 
 \echo 'tests finished'
