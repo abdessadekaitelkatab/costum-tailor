@@ -7,7 +7,9 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { getProducts } from '@/lib/catalog';
 import { DemoBadge, imageSrc } from '@/components/ui';
 
-export default async function ShopOrderPick({ params }: { params: Promise<{ locale: string; id: string }> }) {
+export default async function ShopOrderPick({ params, searchParams }: { params: Promise<{ locale: string; id: string }>; searchParams: Promise<{ profile?: string }> }) {
+  const { profile } = await searchParams;
+  const q = profile && /^[0-9a-f-]{36}$/i.test(profile) ? `?profile=${profile}` : '';
   const { locale, t } = await i18n(params);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -30,7 +32,7 @@ export default async function ShopOrderPick({ params }: { params: Promise<{ loca
               {list.map((p) => {
                 const img = [...p.images].sort((a, b) => a.sort - b.sort)[0];
                 return (
-                  <li key={p.id}><Link href={`/${locale}/admin/customers/${id}/order/${p.slug}`} className="group block">
+                  <li key={p.id}><Link href={`/${locale}/admin/customers/${id}/order/${p.slug}${q}`} className="group block">
                     <div className="aspect-[4/5] bg-ink overflow-hidden">{img ? <img src={imageSrc(img)} alt={lt(p.name, locale)} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : null}</div>
                     <p className="mt-2 font-medium text-sm">{lt(p.name, locale)} <DemoBadge show={p.is_demo} locale={locale} /></p>
                     <p className="num text-xs text-stone">{formatMoney(p.base_price, locale)}</p>

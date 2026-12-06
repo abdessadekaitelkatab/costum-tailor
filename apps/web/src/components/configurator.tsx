@@ -12,7 +12,7 @@ import { hasOptionArt, OptionArt } from './option-art';
 import { Swatch } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
-export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; payments: string[]; newProfileHref: string }
+export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string }
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
@@ -46,7 +46,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
-  const [profileId, setProfileId] = useState(shop?.profiles[0]?.id ?? '');
+  const [profileId, setProfileId] = useState(shop?.profileId ?? shop?.profiles[0]?.id ?? '');
   const [payment, setPayment] = useState(shop?.payments[0] ?? '');
   const [notes, setNotes] = useState('');
   const [placing, setPlacing] = useState(false);
