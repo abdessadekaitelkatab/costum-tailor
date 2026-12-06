@@ -27,6 +27,17 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
       const fromInitial = o.values.filter((v) => initial?.selections?.values?.includes(v.id)).map((v) => v.id);
       m[o.id] = fromInitial.length ? fromInitial : o.values.filter((v) => v.is_default).slice(0, 1).map((v) => v.id);
     }
+    // start from the model's own cut: a double-breasted model opens as double-breasted, a 1- or 3-button model with that count
+    if (!initial?.selections?.values?.length) {
+      const set = (code: string, value: string) => { const o = options.find((x) => x.code === code); const v = o?.values.find((x) => x.code === value); if (o && v) m[o.id] = [v.id]; };
+      const sl = product.slug;
+      if (/double-breasted|tuxedo-db|womens-double/.test(sl)) { set('jacket_closure', 'double_breasted'); set('jacket_buttons', /-6-/.test(sl) ? 'db_six_two' : 'db_four_two'); }
+      else if (/one-button|tuxedo|dinner|womens-tuxedo/.test(sl)) set('jacket_buttons', 'one');
+      else if (/three-button/.test(sl)) set('jacket_buttons', 'three');
+      if (/mandarin/.test(sl)) set('lapel', 'mandarin');
+      if (/tuxedo|dinner/.test(sl)) set('lapel', 'peak');
+      if (/three-piece/.test(sl)) set('waistcoat_style', 'single_5');
+    }
     return m;
   });
   const [texts, setTexts] = useState<Record<string, string>>(initial?.selections?.texts ?? {});
