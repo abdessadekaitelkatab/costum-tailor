@@ -7,12 +7,14 @@ type L = LText | null;
 export interface ReceiptData {
   order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null };
   customer: { full_name: string | null; phone: string | null; email: string | null; claim_code: string | null };
-  items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; profile: string | null; details: { part: string; option: L; value: L; text: string | null }[] }[];
+  items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
   company: Record<string, string>; contact: Record<string, string>;
 }
 
 const money = (n: number) => `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[  ]/g, ' ')} DH`;
 const PARTS = ['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const;
+/** The client's receipt keeps only the main lines of the paper receipt; every other detail stays on the workshop sheet. */
+const ON_RECEIPT = new Set(['jacket_closure', 'jacket_buttons', 'lapel', 'vent', 'pockets', 'trouser_front', 'trouser_front_pocket', 'trouser_back_pocket', 'trouser_hem', 'trouser_lining', 'waistcoat_style', 'monogram']);
 const PART_FR: Record<string, string> = { jacket: 'Veste', trousers: 'Pantalon', waistcoat: 'Gilet', shirt: 'Chemise', extras: 'Finitions' };
 const PART_EN: Record<string, string> = { jacket: 'Jacket', trousers: 'Trousers', waistcoat: 'Waistcoat', shirt: 'Shirt', extras: 'Finishing' };
 
@@ -37,7 +39,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale) {
     w.title(`${lt(it.product, loc)}${it.quantity > 1 ? ` x${it.quantity}` : ''}  ·  ${money(it.line_total)}`);
     w.line(fr ? 'Tissu' : 'Fabric', `${lt(it.fabric, loc)}${it.sku ? ` (${it.sku})` : ''}`);
     for (const part of PARTS) {
-      const rows = it.details.filter((x) => x.part === part && (x.text || x.value));
+      const rows = it.details.filter((x) => x.part === part && (x.text || x.value) && (!x.code || ON_RECEIPT.has(x.code)));
       if (!rows.length) continue;
       w.line((fr ? PART_FR : PART_EN)[part], rows.map((x) => `${lt(x.option, loc)} : ${x.text ?? lt(x.value, loc)}`).join('  /  '));
     }
