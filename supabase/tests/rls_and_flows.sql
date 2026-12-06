@@ -42,7 +42,7 @@ set role anon;
 do $$
 declare n int; q jsonb; p uuid; f uuid;
 begin
-  select count(*) into n from public.products; assert n = 11, 'anon sees active products: ' || n;
+  select count(*) into n from public.products; assert n = 36, 'anon sees active products (25 house models + 11 demo loaded after the migration): ' || n;
   select count(*) into n from public.profiles; assert n = 0, 'anon must not see profiles';
   select count(*) into n from public.orders; assert n = 0, 'anon must not see orders';
   select count(*) into n from public.fabric_inventory; assert n = 0, 'anon must not see inventory';
@@ -58,7 +58,7 @@ select pg_temp.expect_error($$select count(*) from public.newsletter_subscribers
 reset role;
 update public.products set active = false where slug = 'men-shirt';
 set role anon;
-do $$ declare n int; begin select count(*) into n from public.products; assert n = 10, 'inactive product hidden'; end $$;
+do $$ declare n int; begin select count(*) into n from public.products; assert n = 35, 'inactive product hidden'; end $$;
 reset role;
 update public.products set active = true where slug = 'men-shirt';
 

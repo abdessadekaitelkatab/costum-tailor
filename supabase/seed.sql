@@ -225,3 +225,10 @@ insert into public.business_hours(weekday, opens, closes, slot_minutes) values
  (0, null, null, 60), (1,'10:00','19:00',60), (2,'10:00','19:00',60), (3,'10:00','19:00',60),
  (4,'10:00','19:00',60), (5,'10:00','19:00',60), (6,'10:00','17:00',60)
 on conflict (weekday) do nothing;
+
+-- house models (added by migration 20261206000400): link the options of their garment parts
+insert into public.product_customization_options(product_id, option_id, sort)
+select pr.id, o.id, o.sort from public.products pr
+join public.customization_options o on (o.part = any(pr.parts) or (o.code = 'monogram' and 'jacket' = any(pr.parts)))
+where pr.sort > 100 and not pr.is_demo
+on conflict do nothing;
