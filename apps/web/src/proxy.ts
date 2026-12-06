@@ -16,6 +16,8 @@ export async function proxy(req: NextRequest) {
   if (!LOCALES.includes(first)) {
     const url = req.nextUrl.clone();
     url.pathname = `/${pickLocale(req)}${pathname === '/' ? '' : pathname}`;
+    const host = req.headers.get('x-forwarded-host');
+    if (host) { url.host = host; url.port = ''; url.protocol = `${req.headers.get('x-forwarded-proto') ?? 'https'}:`; }
     return NextResponse.redirect(url);
   }
   let res = NextResponse.next({ request: req });
