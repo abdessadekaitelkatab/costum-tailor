@@ -12,7 +12,7 @@ export default async function AdminCustomers({ params, searchParams }: { params:
   const v = await requirePermission(locale, 'customers.view');
   const sb = (await supabaseServer())!;
   const term = q.trim().slice(0, 60).replace(/[%,()]/g, ' ');
-  let query = sb.from('profiles').select('id,full_name,email,phone,created_at,is_walk_in,orders:orders!orders_customer_id_fkey(id),mp:measurement_profiles(id)').eq('role', 'customer').order('created_at', { ascending: false }).limit(100);
+  let query = sb.from('profiles').select('id,full_name,email,phone,created_at,is_walk_in,orders:orders!orders_customer_id_fkey(id),mp:measurement_profiles!measurement_profiles_user_id_fkey(id)').eq('role', 'customer').order('created_at', { ascending: false }).limit(100);
   if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
   const { data } = await query;
   const rows = (data ?? []) as unknown as { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; is_walk_in: boolean; orders: { id: string }[]; mp: { id: string }[] }[];

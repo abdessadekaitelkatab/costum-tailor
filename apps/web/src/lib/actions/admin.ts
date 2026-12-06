@@ -227,9 +227,10 @@ export async function createWalkInClient(_: AdminState, fd: FormData): Promise<A
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
   const g = s(fd, 'gender');
   const { data, error } = await sb.rpc('create_walk_in_client', {
-    p_full_name: s(fd, 'full_name'), p_phone: s(fd, 'phone') || null, p_email: s(fd, 'email') || null,
+    p_full_name: [s(fd, 'first_name'), s(fd, 'last_name')].filter(Boolean).join(' ') || s(fd, 'full_name'), p_phone: s(fd, 'phone') || null, p_email: s(fd, 'email') || null,
     p_gender: g === 'men' || g === 'women' ? g : null, p_notes: s(fd, 'notes') || null,
     p_consent: fd.get('consent') === 'on', p_locale: locale, p_unit: s(fd, 'unit') === 'in' ? 'in' : 'cm',
+    p_date: /^\d{4}-\d{2}-\d{2}$/.test(s(fd, 'sheet_date')) ? s(fd, 'sheet_date') : null,
   });
   if (error) return err(t, error.message);
   revalidatePath(`/${locale}/admin/customers`);

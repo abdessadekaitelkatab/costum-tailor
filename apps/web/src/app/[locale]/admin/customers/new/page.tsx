@@ -7,6 +7,7 @@ import { ActionForm } from '@/components/forms';
 export default async function NewWalkInClient({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await i18n(params);
   await requirePermission(locale, 'measurements.manage');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
   return (
     <div className="max-w-xl">
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers`}>{t('admin.customers')}</Link></p>
@@ -14,7 +15,11 @@ export default async function NewWalkInClient({ params }: { params: Promise<{ lo
       <p className="text-stone mt-3 text-sm">{t('shop.newClientLead')}</p>
       <ActionForm action={createWalkInClient} submit={t('shop.create')} pendingLabel={t('common.saving')} className="mt-8 space-y-5">
         <input type="hidden" name="locale" value={locale} />
-        <div><label className="label" htmlFor="full_name">{t('shop.fullName')}</label><input id="full_name" name="full_name" required maxLength={120} className="field" autoComplete="off" /></div>
+        <div className="max-w-[12rem]"><label className="label" htmlFor="sheet_date">{t('shop.sheetDate')}</label><input id="sheet_date" name="sheet_date" type="date" required defaultValue={today} max={today} className="field" /></div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div><label className="label" htmlFor="last_name">{t('shop.lastName')}</label><input id="last_name" name="last_name" required maxLength={60} className="field" autoComplete="off" /></div>
+          <div><label className="label" htmlFor="first_name">{t('shop.firstName')}</label><input id="first_name" name="first_name" required maxLength={60} className="field" autoComplete="off" /></div>
+        </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className="label" htmlFor="phone">{t('common.phone')}</label><input id="phone" name="phone" type="tel" maxLength={40} className="field" dir="ltr" autoComplete="off" /></div>
           <div><label className="label" htmlFor="email">{t('common.email')} · {t('common.optional')}</label><input id="email" name="email" type="email" maxLength={160} className="field" dir="ltr" autoComplete="off" /></div>
