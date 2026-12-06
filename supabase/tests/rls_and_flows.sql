@@ -70,9 +70,9 @@ declare mp uuid; n int;
 begin
   select count(*) into n from public.profiles; assert n = 1, 'customer sees only own profile';
   insert into public.measurement_profiles(user_id, name, gender, height_cm) values (auth.uid(), 'Moi', 'men', 180) returning id into mp;
-  insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, 'chest', 102), (mp, 'waist', 88);
+  insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, 'v_poitrine', 102), (mp, 'v_ventre', 88);
   select count(*) into n from public.measurement_history where profile_id = mp; assert n = 2, 'history kept';
-  update public.measurement_values set value_cm = 89 where profile_id = mp and definition_code = 'waist';
+  update public.measurement_values set value_cm = 89 where profile_id = mp and definition_code = 'v_ventre';
   select count(*) into n from public.measurement_history where profile_id = mp; assert n = 3, 'history on update';
 end $$;
 select pg_temp.expect_error($$insert into public.measurement_profiles(user_id, name, gender, is_verified) values (auth.uid(), 'x', 'men', true)$$, 'permission denied') \g /dev/null
@@ -130,8 +130,8 @@ begin
   assert n > 5, 'customizations recorded incl. defaults: ' || n;
   select count(*) into n from public.notifications; assert n = 1, 'customer notified on receipt';
   -- snapshot does not move when profile changes afterwards
-  update public.measurement_values set value_cm = 110 where profile_id = mp and definition_code = 'chest';
-  select count(*) into n from public.order_measurement_snapshots where (values_cm->>'chest')::numeric = 110; assert n = 0, 'snapshot frozen';
+  update public.measurement_values set value_cm = 110 where profile_id = mp and definition_code = 'v_poitrine';
+  select count(*) into n from public.order_measurement_snapshots where (values_cm->>'v_poitrine')::numeric = 110; assert n = 0, 'snapshot frozen';
 end $$;
 select pg_temp.expect_error($$update public.orders set status = 'delivered'$$, 'permission denied') \g /dev/null
 select pg_temp.expect_error($$update public.orders set total = 1$$, 'permission denied') \g /dev/null
@@ -190,8 +190,8 @@ do $$ declare oid uuid; sid uuid; n int; begin
   assert sid is not null, 'assigned tailor sees snapshot';
   select count(*) into n from public.allowed_transitions(oid); assert n = 1, 'tailor allowed transitions';
   perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', oid, 'measurements_approved'), 'measurements_not_approved');
-  perform pg_temp.expect_error(format('select public.review_measurements(%L, %L, %L)', sid, 'approved', '{"chest": 999}'), 'invalid_measurement');
-  perform public.review_measurements(sid, 'approved', '{"chest": 103.5}', 'Poitrine ajustée après essayage');
+  perform pg_temp.expect_error(format('select public.review_measurements(%L, %L, %L)', sid, 'approved', '{"v_poitrine": 999}'), 'invalid_measurement');
+  perform public.review_measurements(sid, 'approved', '{"v_poitrine": 103.5}', 'Poitrine ajustée après essayage');
   perform public.transition_order(oid, 'measurements_approved', null);
   perform public.transition_order(oid, 'fabric_preparation', null);
   perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', oid, 'cancelled'), 'not_allowed');
@@ -209,7 +209,7 @@ do $$ declare n int; begin
   select count(*) into n from public.notifications; assert n = 4, 'customer notifications: ' || n;
   select count(*) into n from public.production_status_history; assert n = 4, 'customer history: ' || n;
   select count(*) into n from public.production_notes; assert n = 0, 'internal notes hidden from customer';
-  select count(*) into n from public.order_measurement_snapshots where corrected_values_cm ? 'chest' and (values_cm->>'chest')::numeric <> 103.5;
+  select count(*) into n from public.order_measurement_snapshots where corrected_values_cm ? 'v_poitrine' and (values_cm->>'v_poitrine')::numeric <> 103.5;
   assert n = 1, 'original measurements kept alongside correction';
   perform public.request_alteration((select id from public.orders limit 1), 'Raccourcir les manches de 1 cm');
   update public.notifications set read_at = now();

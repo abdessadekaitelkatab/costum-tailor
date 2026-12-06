@@ -6,14 +6,14 @@ import { checkMeasurement, displayValue, lt, makeT, parseInput, toUnit } from '@
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { MeasureFigure } from './measure-figure';
 
-interface Props { locale: Locale; profile: MeasurementProfile; definitions: MeasurementDefinition[]; values: Record<string, number>; unit: Unit; focusParts?: Part[] | null; next?: string | null }
+interface Props { locale: Locale; profile: MeasurementProfile; definitions: MeasurementDefinition[]; values: Record<string, number>; unit: Unit; focusParts?: Part[] | null; next?: string | null; defaultMode?: 'manual' | 'guided' }
 
-export function MeasurementEditor({ locale, profile, definitions, values: initialValues, unit: initialUnit, focusParts, next }: Props) {
+export function MeasurementEditor({ locale, profile, definitions, values: initialValues, unit: initialUnit, focusParts, next, defaultMode = 'guided' }: Props) {
   const t = makeT(locale);
   const router = useRouter();
   const defs = useMemo(() => definitions.filter((d) => d.genders.includes(profile.gender) && (!focusParts || d.parts.some((p) => focusParts.includes(p)))).sort((a, b) => a.sort - b.sort), [definitions, profile.gender, focusParts]);
   const [unit, setUnit] = useState<Unit>(initialUnit);
-  const [mode, setMode] = useState<'manual' | 'guided'>('guided');
+  const [mode, setMode] = useState<'manual' | 'guided'>(defaultMode);
   const [raw, setRaw] = useState<Record<string, string>>(() => Object.fromEntries(defs.map((d) => [d.code, displayValue(initialValues[d.code], initialUnit)])));
   const [i, setI] = useState(() => Math.max(0, defs.findIndex((d) => initialValues[d.code] == null)));
   const [focus, setFocus] = useState<string | null>(defs[0]?.code ?? null);
