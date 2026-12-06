@@ -1,0 +1,16 @@
+{
+  "pages": {},
+  "app": {
+    "[project]/src/app/[locale]/account/measurements/[id]/page": [
+      "static/media/d90dd95b053d9495-s.p.3r2y_bth_sjsm.woff2",
+      "static/media/78eb2d37ccba2007-s.p.2csanl8cs02r-.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ]
+  },
+  "appUsingSizeAdjust": true,
+  "pagesUsingSizeAdjust": false
+}

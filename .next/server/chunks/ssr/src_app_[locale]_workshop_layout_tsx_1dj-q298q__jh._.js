@@ -1,0 +1,3 @@
+module.exports=[31919,a=>{"use strict";var b=a.i(7997),c=a.i(5685),d=a.i(9307),e=a.i(74463),f=a.i(40446);a.s(["default",0,async function({children:a,params:g}){let{locale:h}=await (0,c.f)(g);return e.$?(await (0,d.t)(h,"workshop.access",`/${h}/workshop`),(0,b.jsx)("div",{className:"container-x pt-10 pb-20",children:a})):(0,b.jsx)("div",{className:"container-x py-20",children:(0,b.jsx)(f.l,{locale:h})})}])},96301,function(a){a.n(a.i(31919))}];
+
+//# sourceMappingURL=src_app_%5Blocale%5D_workshop_layout_tsx_1dj-q298q__jh._.js.map

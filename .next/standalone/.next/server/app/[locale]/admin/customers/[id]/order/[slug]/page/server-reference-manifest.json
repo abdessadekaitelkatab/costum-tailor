@@ -1,0 +1,15 @@
+{
+  "node": {
+    "40b5d0bad733a96a05d3a72900802a3173b5639dc7": {
+      "workers": {
+        "app/[locale]/admin/customers/[id]/order/[slug]/page": {
+          "moduleId": 11443,
+          "async": false
+        }
+      },
+      "exportedName": "staffPlaceOrderAction",
+      "filename": "src/lib/actions/admin.ts"
+    }
+  },
+  "edge": {}
+}

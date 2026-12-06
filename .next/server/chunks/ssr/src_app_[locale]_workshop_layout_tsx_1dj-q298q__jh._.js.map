@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../src/app/%5Blocale%5D/workshop/layout.tsx"],"sourcesContent":["import { i18n } from '@/lib/i18n';\nimport { requirePermission } from '@/lib/auth';\nimport { isConfigured } from '@/lib/supabase/env';\nimport { NotConfigured } from '@/components/ui';\n\nexport default async function WorkshopLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {\n  const { locale } = await i18n(params);\n  if (!isConfigured) return <div className=\"container-x py-20\"><NotConfigured locale={locale} /></div>;\n  await requirePermission(locale, 'workshop.access', `/${locale}/workshop`);\n  return <div className=\"container-x pt-10 pb-20\">{children}</div>;\n}\n"],"names":["WorkshopLayout","children","params","locale","className"],"mappings":"gBAAA,EAAA,EAAA,CAAA,CAAA,MACA,EAAA,EAAA,CAAA,CAAA,MACA,EAAA,EAAA,CAAA,CAAA,OACA,EAAA,EAAA,CAAA,CAAA,wBAEe,eAAeA,AAAe,UAAEC,CAAQ,QAAEC,CAAM,CAAsE,EACnI,GAAM,QAAEC,CAAM,CAAE,CAAG,MAAM,CAAA,EAAA,EAAA,CAAI,EAACD,UAC9B,AAAK,EAAA,CAAY,CAAb,CAAe,AACnB,MAAM,CAAA,EAAA,EAAA,CAAiB,EAACC,EAAQ,kBAAmB,CAAC,CAAC,EAAEA,EAAO,SAAS,CAAC,EACjE,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIC,UAAU,mCAA2BH,KAFvB,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIG,UAAU,6BAAoB,CAAA,EAAA,EAAA,GAAA,EAAC,EAAA,CAAa,CAAA,CAACD,OAAQA,KAGtF"}},
+    {"offset": {"line": 0, "column": 409}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}},
+    {"offset": {"line": 0, "column": 416}, "map": {"version":3,"sources":[],"names":[],"mappings":""}},
+    {"offset": {"line": 0, "column": 444}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

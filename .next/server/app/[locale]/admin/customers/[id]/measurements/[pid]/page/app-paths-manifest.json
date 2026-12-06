@@ -1,0 +1,3 @@
+{
+  "/[locale]/admin/customers/[id]/measurements/[pid]/page": "app/[locale]/admin/customers/[id]/measurements/[pid]/page.js"
+}

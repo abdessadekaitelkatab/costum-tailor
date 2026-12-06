@@ -1,0 +1,46 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { formatMoney, lt } from '@ct/shared';
+import { i18n } from '@/lib/i18n';
+import { requirePermission } from '@/lib/auth';
+import { supabaseServer } from '@/lib/supabase/server';
+import { getProducts } from '@/lib/catalog';
+import { DemoBadge, imageSrc } from '@/components/ui';
+
+export default async function ShopOrderPick({ params }: { params: Promise<{ locale: string; id: string }> }) {
+  const { locale, t } = await i18n(params);
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  await requirePermission(locale, 'orders.manage');
+  const sb = (await supabaseServer())!;
+  const [{ data: c }, products] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts()]);
+  if (!c) notFound();
+  return (
+    <div>
+      <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link></p>
+      <h1 className="h-display text-4xl mt-1">{t('shop.newOrder')}</h1>
+      <p className="text-stone mt-2 text-sm">{t('shop.newOrderLead')}</p>
+      {(['men', 'women'] as const).map((g) => {
+        const list = products.filter((p) => p.gender === g);
+        if (!list.length) return null;
+        return (
+          <section key={g} className="mt-8">
+            <h2 className="label">{t(`common.${g}`)}</h2>
+            <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+              {list.map((p) => {
+                const img = [...p.images].sort((a, b) => a.sort - b.sort)[0];
+                return (
+                  <li key={p.id}><Link href={`/${locale}/admin/customers/${id}/order/${p.slug}`} className="group block">
+                    <div className="aspect-[4/5] bg-ink overflow-hidden">{img ? <img src={imageSrc(img)} alt={lt(p.name, locale)} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : null}</div>
+                    <p className="mt-2 font-medium text-sm">{lt(p.name, locale)} <DemoBadge show={p.is_demo} locale={locale} /></p>
+                    <p className="num text-xs text-stone">{formatMoney(p.base_price, locale)}</p>
+                  </Link></li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

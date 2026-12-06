@@ -1,0 +1,45 @@
+{
+  "node": {
+    "6002dfd1c954d8b47fa6eb218567cf19dd09a40a71": {
+      "workers": {
+        "app/[locale]/signup/page": {
+          "moduleId": 7589,
+          "async": false
+        }
+      },
+      "exportedName": "forgotAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60d5e42c06d2f260bfa8d93aa41493bcb62d7d7376": {
+      "workers": {
+        "app/[locale]/signup/page": {
+          "moduleId": 7589,
+          "async": false
+        }
+      },
+      "exportedName": "resetAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "601a06149c091dff6119cffdcc022e4c4724618af4": {
+      "workers": {
+        "app/[locale]/signup/page": {
+          "moduleId": 7589,
+          "async": false
+        }
+      },
+      "exportedName": "signInAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60cde824e54baa688354fb881381986a82966c16e8": {
+      "workers": {
+        "app/[locale]/signup/page": {
+          "moduleId": 7589,
+          "async": false
+        }
+      },
+      "exportedName": "signUpAction",
+      "filename": "src/lib/actions/auth.ts"
+    }
+  },
+  "edge": {}
+}

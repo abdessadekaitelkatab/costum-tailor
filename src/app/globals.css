@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* COSTUM TAILOR design tokens */
+@theme {
+  --color-ink: #111111;
+  --color-ink-2: #2a2826;
+  --color-ivory: #F5F2EC;
+  --color-paper: #FBFAF7;
+  --color-gold: #B69A70;
+  --color-gold-dark: #8C7350;
+  --color-stone: #8A857D;
+  --color-line: #E3DED4;
+  --color-danger: #9B2C2C;
+  --color-ok: #3F6B4E;
+  --font-serif: var(--font-bodoni), "Bodoni Moda", "Didot", Georgia, serif;
+  --font-sans: var(--font-jost), "Jost", system-ui, sans-serif;
+  --font-ar: var(--font-plex-ar), "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-ar-serif: var(--font-naskh), "Noto Naskh Arabic", serif;
+  --tracking-luxe: 0.18em;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.6; }
+html[dir="rtl"] body { font-family: var(--font-ar); }
+html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing: 0; }
+::selection { background: var(--color-gold); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+
+@layer components {
+  .container-x { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+  .eyebrow { font-size: 0.75rem; letter-spacing: var(--tracking-luxe); text-transform: uppercase; color: var(--color-gold-dark); }
+  html[dir="rtl"] .eyebrow { letter-spacing: 0; text-transform: none; font-size: 0.85rem; }
+  .h-display { font-family: var(--font-serif); font-weight: 400; line-height: 1.02; letter-spacing: -0.01em; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; padding: 0 1.75rem; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; transition: background .25s, color .25s, border-color .25s; white-space: nowrap; cursor: pointer; }
+  html[dir="rtl"] .btn { letter-spacing: 0; text-transform: none; font-size: .95rem; }
+  .btn-primary { background: var(--color-ink); color: var(--color-ivory); border: 1px solid var(--color-ink); }
+  .btn-primary:hover { background: var(--color-ink-2); }
+  .btn-gold { background: var(--color-gold); color: var(--color-ink); border: 1px solid var(--color-gold); }
+  .btn-gold:hover { background: #c4ab84; }
+  .btn-ghost { background: transparent; color: inherit; border: 1px solid currentColor; }
+  .btn-ghost:hover { background: var(--color-ink); color: var(--color-ivory); border-color: var(--color-ink); }
+  .btn-sm { min-height: 38px; padding: 0 1rem; font-size: .72rem; }
+  .btn[disabled], .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+  .field { display: block; width: 100%; min-height: 48px; padding: .7rem .9rem; background: #fff; border: 1px solid var(--color-line); font-size: 16px; color: var(--color-ink); border-radius: 0; }
+  .field:focus { border-color: var(--color-ink); outline: none; }
+  .label { display: block; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--color-stone); margin-bottom: .35rem; }
+  html[dir="rtl"] .label { letter-spacing: 0; text-transform: none; font-size: .9rem; }
+  .card { background: #fff; border: 1px solid var(--color-line); }
+  .hairline { border-color: var(--color-line); }
+  .badge { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .55rem; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--color-line); background: var(--color-ivory); white-space: nowrap; }
+  .badge-demo { border-color: var(--color-gold); color: var(--color-gold-dark); background: transparent; }
+  .table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .table th { text-align: start; font-weight: 500; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--color-stone); padding: .7rem .75rem; border-bottom: 1px solid var(--color-line); }
+  .table td { padding: .8rem .75rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+  .link-u { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .3s; }
+  .link-u:hover { background-size: 100% 1px; }
+  .fade-in { animation: fade .6s ease both; }
+}
+@keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
