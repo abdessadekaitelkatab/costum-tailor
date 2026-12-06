@@ -4,11 +4,11 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ['apps/mobile/**', 'packages/shared/**', '.github/workflows/android-apk.yml']
+    paths: ['apps/mobile/**', '.github/workflows/android-apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: android-apk, cancel-in-progress: true }
+concurrency: { group: android-apk, cancel-in-progress: false }
 jobs:
   apk:
     runs-on: ubuntu-latest

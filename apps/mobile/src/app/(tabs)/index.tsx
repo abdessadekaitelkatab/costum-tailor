@@ -6,7 +6,7 @@ import { formatMoney, lt, type LText } from '@ct/shared';
 import { Badge, Card, Loading, Row, Screen, T } from '@/components/ui';
 import { useApp } from '@/lib/app';
 import { useLoad } from '@/lib/hooks';
-import { storageUrl, supabase } from '@/lib/supabase';
+import { SITE_URL, storageUrl, supabase } from '@/lib/supabase';
 import { C, serif } from '@/lib/theme';
 
 type P = { id: string; slug: string; name: LText; base_price: number; is_demo: boolean; gender: string; images: { storage_path: string | null; external_url: string | null; sort: number }[] };
@@ -34,7 +34,7 @@ export default function Collections() {
       {data?.length === 0 && <T kind="muted">{t('common.empty')}</T>}
       {data?.map((p) => {
         const img = [...p.images].sort((a, b) => a.sort - b.sort)[0];
-        const uri = img ? (img.storage_path ? storageUrl(img.storage_path) : img.external_url) : null;
+        const uri = img ? (img.storage_path ? storageUrl(img.storage_path) : (img.external_url?.startsWith('/') ? `${SITE_URL}${img.external_url}` : img.external_url)) : null;
         return (
           <Link key={p.id} href={{ pathname: '/product/[slug]', params: { slug: p.slug } }} asChild>
             <Pressable accessibilityRole="link">
