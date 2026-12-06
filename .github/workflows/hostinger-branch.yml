@@ -25,7 +25,13 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://mmfxfzmitonkgiyaavkf.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_wRpf5XE7SnQ4BCoGPXgXzw_UtUo5vIo' }}
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://linear-indigo-dog-58.hostingersite.com' }}
-        run: npm install --no-audit --no-fund && npm run build:ci && npm run build && rm -rf node_modules .next/cache
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:ci
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
+          npm run build
+          rm -rf node_modules .next/cache
       - name: Push to the hostinger branch
         working-directory: ${{ runner.temp }}/out
         run: |
