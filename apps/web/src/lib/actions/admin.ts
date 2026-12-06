@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { errorKey, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { errorKey, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 
 export type AdminState = { error?: string; ok?: string } | undefined;
@@ -277,7 +277,17 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
   const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [input.item], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
     p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
     p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0 });
-  if (error) return err(t, error.message);
+  if (error) {
+    // name the missing measurements as on the paper sheet, not by their internal codes
+    const m = /missing_measurements:\s*(.+)$/.exec(error.message);
+    if (m) {
+      const codes = m[1].split(',').map((x) => x.trim()).filter(Boolean);
+      const { data: defs } = await sb.from('measurement_definitions').select('code,name').in('code', codes);
+      const names = codes.map((c) => lt((defs ?? []).find((d) => d.code === c)?.name, locale) || c);
+      return { error: t('shop.missingMeasures', { n: names.length, list: names.join(', ') }) };
+    }
+    return err(t, error.message);
+  }
   const orderId = (data as { order_id: string }).order_id;
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
   return { orderId };

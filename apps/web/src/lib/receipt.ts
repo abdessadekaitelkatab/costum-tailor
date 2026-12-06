@@ -47,7 +47,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale) {
 
   w.y -= 6;
   w.boxes([[fr ? 'Date de commande' : 'Order date', day(o.created_at)], [fr ? 'Date d’essai' : 'Fitting', dayTime(o.fitting_at)],
-    [fr ? 'Date d’échéance' : 'Due date', o.due_at ? dayTime(o.due_at) : day(o.estimated_completion)]], { size: 10 });
+    [fr ? 'Échéance / livraison' : 'Due / delivery', o.due_at ? dayTime(o.due_at) : day(o.estimated_completion)]], { size: 10 });
   const rest = Math.max(0, Number(o.total) - Number(o.paid));
   w.boxes([['Total', money(o.total)], [fr ? 'Avance' : 'Advance', money(o.paid)], [fr ? 'Reste' : 'Balance', money(rest)]], { size: 15, height: 48, dark: 2 });
   const extra = [Number(o.delivery_fee) ? `${fr ? 'Livraison' : 'Delivery'} ${money(o.delivery_fee)}` : '', Number(o.discount) ? `${fr ? 'Remise' : 'Discount'} -${money(o.discount)}` : ''].filter(Boolean).join(' · ');

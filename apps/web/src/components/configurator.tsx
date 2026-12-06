@@ -111,7 +111,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
     const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0 });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
-    router.push(`/${locale}/admin/orders/${r.orderId}`);
+    router.push(`/${locale}/admin/orders/${r.orderId}?new=1`);
   }
   async function saveDesign() {
     const sb = supabaseBrowser();
@@ -257,7 +257,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>
-          {msg && <p className="text-sm mt-3" role="status">{msg}</p>}
+          {msg && <p className="text-sm mt-3 text-danger" role="status">{msg}{shop && profileId && /mesure|measure|قياس/i.test(msg) && <> <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/measurements/${profileId}`}>{t('shop.editMeasurements')} →</a></>}</p>}
         </div>
       </div>
     </div>

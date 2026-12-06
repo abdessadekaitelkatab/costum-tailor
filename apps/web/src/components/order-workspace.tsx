@@ -14,7 +14,7 @@ const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as cons
 const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
 
 /** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
-export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area }) {
+export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean }) {
   const t = makeT(locale);
   const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone)').eq('id', orderId).maybeSingle();
   if (!o) return null;
@@ -43,6 +43,14 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb
 
   return (
     <div>
+      {fresh && area === 'admin' && (
+        <div className="bg-ink text-ivory p-5 md:p-6 mb-8 flex flex-wrap items-center justify-between gap-4" role="status">
+          <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p></div>
+          <div className="flex flex-wrap gap-2">
+            <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} target="_blank" rel="noopener" className="btn bg-gold text-ink border-gold">{t('shop.printReceipt')}</a>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{area === 'admin' ? t('admin.orders') : t('workshop.title')}</p>
