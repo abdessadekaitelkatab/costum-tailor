@@ -1,0 +1,24 @@
+name: Model images
+# Copies the photos listed in scripts/model-images.json into apps/web/public/models and commits them.
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/model-images.json', 'scripts/fetch-model-images.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pillow
+      - run: python scripts/fetch-model-images.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/public/models
+          git diff --cached --quiet || (git commit -m "Model photos" && git push)
