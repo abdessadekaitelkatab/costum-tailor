@@ -1,0 +1,24 @@
+{
+  "name": "costum-tailor-desktop",
+  "productName": "COSTUM TAILOR",
+  "version": "1.0.0",
+  "description": "COSTUM TAILOR for macOS: the website (admin, workshop and customer areas) in its own window.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "ma.costumtailor.desktop",
+    "productName": "COSTUM TAILOR",
+    "files": ["main.js", "config.json"],
+    "mac": { "category": "public.app-category.business", "icon": "build/icon.png", "identity": null, "target": ["dmg"] },
+    "dmg": { "title": "COSTUM TAILOR" },
+    "artifactName": "COSTUM-TAILOR-${version}-mac.${ext}"
+  }
+}

@@ -1,0 +1,50 @@
+name: Android APK
+# Builds an installable Android APK of apps/mobile without an Expo account (expo prebuild + Gradle)
+# and attaches it to the GitHub release "android-latest".
+on:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/shared/**', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: android-apk, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://mmfxfzmitonkgiyaavkf.supabase.co' }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_wRpf5XE7SnQ4BCoGPXgXzw_UtUo5vIo' }}
+      EXPO_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://linear-indigo-dog-58.hostingersite.com' }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      # React Native's native build expects a flat node_modules
+      - run: pnpm install --frozen-lockfile --config.node-linker=hoisted
+        env: { NODE_ENV: development }
+      - name: Generate the native Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build the release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk out/costum-tailor.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: costum-tailor-apk, path: out/costum-tailor.apk }
+      - name: Publish to the android-latest release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest out/costum-tailor.apk --title "Android APK (latest build)" \
+            --notes "Built from ${GITHUB_SHA::7}. Test build signed with the default debug key: install by allowing apps from this source. Not for the Play Store." --prerelease
