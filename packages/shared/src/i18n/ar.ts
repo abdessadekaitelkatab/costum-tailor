@@ -47,6 +47,7 @@ export const ar: Dict = {
     added: 'أضيف إلى السلة.', designName: 'اسم التصميم',
   },
   measure: {
+    saveAndStyle: 'حفظ واختيار الموديل والستايل ←', fixFirst: 'صحح أولا',
     title: 'مقاساتي', lead: 'مقاساتك تبقى خاصة. يتحقق منها خياط قبل أي تفصيل.', newProfile: 'ملف مقاسات جديد', profiles: 'ملفات المقاسات',
     profileName: 'اسم الملف', profileNamePh: 'مثال: أنا، زوجي، بدلة العرس', gender: 'القوام', height: 'الطول (سم)', weight: 'الوزن (كلغ)', fit: 'الراحة المفضلة',
     fitSlim: 'ضيقة', fitRegular: 'عادية', fitRelaxed: 'واسعة', unit: 'الوحدة', modeManual: 'إدخال سريع', modeGuided: 'دليل خطوة بخطوة', switchMode: 'تغيير الطريقة',

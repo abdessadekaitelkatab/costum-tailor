@@ -22,6 +22,8 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   const cm = (code: string) => parseInput(raw[code] ?? '', unit);
+  // staff entering the paper sheet in the shop: one click saves and moves on to the model and style (no confirmation dialog)
+  const quick = defaultMode === 'manual' && !!next;
   const status = (d: MeasurementDefinition) => checkMeasurement(d, cm(d.code));
   const done = defs.filter((d) => ['ok', 'unusual'].includes(status(d))).length;
   const invalid = defs.filter((d) => status(d) === 'invalid');
@@ -108,7 +110,13 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
           <div className="hidden lg:block"><div className="sticky top-24"><MeasureFigure active={defs.find((d) => d.code === focus)?.illustration} gender={profile.gender} className="w-full" />{focus && <p className="text-sm mt-3 text-stone">{lt(defs.find((d) => d.code === focus)?.instructions, locale)}</p>}</div></div>
           <div>
             <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">{defs.map((d) => field(d))}</div>
-            <button type="button" className="btn btn-primary mt-6" onClick={() => setConfirming(true)}>{t('measure.saveProfile')}</button>
+            {quick ? (
+              <>
+                {invalid.length > 0 && <p className="text-danger text-sm mt-4" role="alert">{t('measure.fixFirst')}: {invalid.map((d) => lt(d.name, locale)).join(', ')}</p>}
+                {state === 'error' && <p className="text-danger text-sm mt-4" role="alert">{t('common.error')}</p>}
+                <button type="button" className="btn btn-primary mt-6 w-full sm:w-auto" disabled={invalid.length > 0 || state === 'saving'} onClick={save}>{state === 'saving' ? t('common.saving') : t('measure.saveAndStyle')}</button>
+              </>
+            ) : <button type="button" className="btn btn-primary mt-6" onClick={() => setConfirming(true)}>{t('measure.saveProfile')}</button>}
           </div>
         </div>
       )}

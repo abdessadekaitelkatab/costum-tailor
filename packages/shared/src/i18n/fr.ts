@@ -46,6 +46,7 @@ export const fr = {
     added: 'Ajouté au panier.', designName: 'Nom du modèle',
   },
   measure: {
+    saveAndStyle: 'Enregistrer et choisir le modèle et le style →', fixFirst: 'Corrigez d’abord',
     title: 'Mes mesures', lead: 'Vos mesures restent privées. Un tailleur les vérifie avant toute coupe.', newProfile: 'Nouveau profil de mesures', profiles: 'Profils de mesures',
     profileName: 'Nom du profil', profileNamePh: 'Ex. : Moi, Mon mari, Costume de mariage', gender: 'Silhouette', height: 'Taille (cm)', weight: 'Poids (kg)', fit: 'Aisance préférée',
     fitSlim: 'Ajustée', fitRegular: 'Classique', fitRelaxed: 'Ample', unit: 'Unité', modeManual: 'Saisie rapide', modeGuided: 'Guide pas à pas', switchMode: 'Changer de méthode',
