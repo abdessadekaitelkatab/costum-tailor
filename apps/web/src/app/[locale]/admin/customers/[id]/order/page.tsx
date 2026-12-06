@@ -5,7 +5,7 @@ import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getProducts } from '@/lib/catalog';
-import { DemoBadge } from '@/components/ui';
+import { DemoBadge, imageSrc } from '@/components/ui';
 
 export default async function ShopOrderPick({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, t } = await i18n(params);
@@ -26,13 +26,17 @@ export default async function ShopOrderPick({ params }: { params: Promise<{ loca
         return (
           <section key={g} className="mt-8">
             <h2 className="label">{t(`common.${g}`)}</h2>
-            <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {list.map((p) => (
-                <li key={p.id}><Link href={`/${locale}/admin/customers/${id}/order/${p.slug}`} className="card p-4 flex justify-between gap-3 items-center hover:border-ink">
-                  <span><span className="font-medium">{lt(p.name, locale)}</span> <DemoBadge show={p.is_demo} locale={locale} /></span>
-                  <span className="num text-sm text-stone whitespace-nowrap">{formatMoney(p.base_price, locale)}</span>
-                </Link></li>
-              ))}
+            <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+              {list.map((p) => {
+                const img = [...p.images].sort((a, b) => a.sort - b.sort)[0];
+                return (
+                  <li key={p.id}><Link href={`/${locale}/admin/customers/${id}/order/${p.slug}`} className="group block">
+                    <div className="aspect-[4/5] bg-ink overflow-hidden">{img ? <img src={imageSrc(img)} alt={lt(p.name, locale)} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : null}</div>
+                    <p className="mt-2 font-medium text-sm">{lt(p.name, locale)} <DemoBadge show={p.is_demo} locale={locale} /></p>
+                    <p className="num text-xs text-stone">{formatMoney(p.base_price, locale)}</p>
+                  </Link></li>
+                );
+              })}
             </ul>
           </section>
         );

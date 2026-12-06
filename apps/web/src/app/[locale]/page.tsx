@@ -25,6 +25,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           </div>
           <p className="mt-6 text-sm text-ivory/60 max-w-md">{t('platform.receiptHint')}</p>
         </div>
+        <div>
+        <img src="/models/atelier-tailor.webp" alt="" className="w-full aspect-[4/5] object-cover mb-8 hidden lg:block" />
         <ul className="border-t border-ivory/15">
           {(['p1', 'p2', 'p3'] as const).map((k, i) => (
             <li key={k} className="flex gap-5 items-baseline py-6 border-b border-ivory/15">
@@ -33,6 +35,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </li>
           ))}
         </ul>
+        </div>
       </div>
     </section>
   );

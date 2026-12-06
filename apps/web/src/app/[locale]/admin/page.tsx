@@ -31,7 +31,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const st = statuses ?? [];
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.dashboard')} />
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.dashboard')} action={{ href: `/${locale}/admin/customers/new`, label: `+ ${t('shop.newClient')}` }} />
       {s && (
         <>
           <form className="flex flex-wrap items-end gap-3 mb-6">
