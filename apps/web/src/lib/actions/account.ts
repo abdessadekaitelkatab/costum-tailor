@@ -95,3 +95,14 @@ export async function cancelAppointment(fd: FormData) {
   await sb?.rpc('cancel_my_appointment', { p_id: String(fd.get('id')) });
   revalidatePath(`/${locale}/account/appointments`);
 }
+
+export async function claimWalkInRecord(_: ActState, fd: FormData): Promise<ActState> {
+  const { locale, t, sb, uid } = await ctx(fd);
+  if (!sb || !uid) return { error: t('err.auth_required') };
+  const code = String(fd.get('code') ?? '').replace(/[\s-]/g, '').toUpperCase().slice(0, 20);
+  if (!code) return { error: t('common.required') };
+  const { data, error } = await sb.rpc('claim_walk_in_profile', { p_code: code });
+  if (error) return { error: msg(t, error.message) };
+  revalidatePath(`/${locale}/account`, 'layout');
+  return { ok: t('shop.linked', { n: (data as { orders: number }).orders }) };
+}

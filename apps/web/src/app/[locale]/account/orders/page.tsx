@@ -29,7 +29,7 @@ export default async function Orders({ params }: { params: Promise<{ locale: str
             </tr>
           ))}
         </tbody></table></div>
-      ) : <Empty><p>{t('account.noOrders')}</p><Link href={`/${locale}/collections/men`} className="btn btn-primary mt-6">{t('account.startDesign')}</Link></Empty>}
+      ) : <Empty><p>{t('account.noOrders')}</p><Link href={`/${locale}/account#link`} className="btn btn-primary mt-6">{t('shop.linkSubmit')}</Link></Empty>}
     </div>
   );
 }

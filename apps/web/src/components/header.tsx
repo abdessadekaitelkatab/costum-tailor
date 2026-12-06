@@ -1,18 +1,17 @@
 import Link from 'next/link';
 import { makeT, type Locale } from '@ct/shared';
 import { getViewer, can } from '@/lib/auth';
-import { BagLink, LocaleSwitcher, MobileMenu } from './client-bits';
+import { LocaleSwitcher, MobileMenu } from './client-bits';
 
 export async function Header({ locale }: { locale: Locale }) {
   const t = makeT(locale);
   const v = await getViewer();
-  const links = [
-    { href: `/${locale}/collections/men`, label: t('nav.men') },
-    { href: `/${locale}/collections/women`, label: t('nav.women') },
-    { href: `/${locale}/fabrics`, label: t('nav.fabrics') },
-    { href: `/${locale}#how`, label: t('nav.howItWorks') },
-    { href: `/${locale}/appointments`, label: t('nav.appointment') },
-  ];
+  // Management platform: no public shop. Customers get their own space, staff their dashboards.
+  const links = v && v.role === 'customer' ? [
+    { href: `/${locale}/account/orders`, label: t('platform.orders') },
+    { href: `/${locale}/account/measurements`, label: t('platform.measures') },
+    { href: `/${locale}/account/appointments`, label: t('platform.appointments') },
+  ] : [];
   const staff = [
     ...(can(v, 'analytics.view') || can(v, 'orders.view_all') ? [{ href: `/${locale}/admin`, label: t('nav.admin') }] : []),
     ...(can(v, 'workshop.access') ? [{ href: `/${locale}/workshop`, label: t('nav.workshop') }] : []),
@@ -31,7 +30,6 @@ export async function Header({ locale }: { locale: Locale }) {
         <div className="ms-auto flex items-center gap-5 text-sm">
           <LocaleSwitcher locale={locale} />
           <Link href={v ? `/${locale}/account` : `/${locale}/login`} className="link-u hidden sm:inline">{v ? t('nav.account') : t('nav.signIn')}</Link>
-          <BagLink locale={locale} label={t('nav.bag')} />
         </div>
       </div>
     </header>

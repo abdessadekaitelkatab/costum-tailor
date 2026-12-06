@@ -329,4 +329,33 @@ do $$ declare n int; begin
 end $$;
 reset role;
 
+\echo '-- 12. walk-in client links their record to an online account'
+select claim_code as wcode, id as wid from public.profiles where full_name = 'Client Boutique' \gset
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare p uuid; f uuid; mp uuid; w uuid; begin
+  select id into w from public.profiles where full_name = 'Client Boutique';
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  select id into mp from public.measurement_profiles where user_id = w;
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L, %L, null, %L, %L)', w,
+    jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)), 'in_store', 'fr', 'delivery'), 'invalid_address');
+  perform public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)),
+    'in_store', null, 'fr', 'delivery', '12 rue des Tailleurs', 'Casablanca');
+  assert (select count(*) from public.orders where customer_id = w and delivery_method = 'delivery' and delivery_address->>'city' = 'Casablanca') = 1, 'delivery order';
+end $$;
+reset role;
+insert into auth.users(id, email, raw_user_meta_data) values ('88888888-8888-4888-8888-888888888888', 'c3@test.local', '{"full_name":"Client Trois"}');
+select set_config('request.jwt.claims', json_build_object('sub', '88888888-8888-4888-8888-888888888888')::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error($$select public.claim_walk_in_profile('WRONGCODE1')$$, 'invalid_code') \g /dev/null
+select public.claim_walk_in_profile(:'wcode') \g /dev/null
+do $$ declare n int; begin
+  select count(*) into n from public.orders where customer_id = auth.uid() and customer_notes = 'En boutique'; assert n = 1, 'claimed shop order now visible: ' || n;
+  select count(*) into n from public.measurement_profiles where user_id = auth.uid() and name = 'Boutique'; assert n = 1, 'claimed measurements';
+end $$;
+select pg_temp.expect_error(format('select public.claim_walk_in_profile(%L)', :'wcode'), 'invalid_code') \g /dev/null
+reset role;
+do $$ begin assert not exists (select 1 from public.profiles where full_name = 'Client Boutique' and is_walk_in), 'walk-in record removed'; end $$;
+
 \echo 'tests finished'

@@ -4,11 +4,13 @@ import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { Empty } from '@/components/ui';
+import { ActionForm } from '@/components/forms';
+import { claimWalkInRecord } from '@/lib/actions/account';
 
-export default async function AccountHome({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ denied?: string }> }) {
+export default async function AccountHome({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ denied?: string; code?: string }> }) {
   const { locale, t } = await i18n(params);
   const v = await requireViewer(locale);
-  const { denied } = await searchParams;
+  const { denied, code } = await searchParams;
   const sb = (await supabaseServer())!;
   const [{ data: orders }, { data: statuses }, { count: unread }, { count: profiles }] = await Promise.all([
     sb.from('orders').select('id,order_number,status,total,amount_paid,created_at,estimated_completion').eq('customer_id', v.id).order('created_at', { ascending: false }).limit(5),
@@ -35,7 +37,18 @@ export default async function AccountHome({ params, searchParams }: { params: Pr
             <span className="num self-center">{formatMoney(o.total, locale)}</span>
           </Link></li>
         ))}</ul>
-      ) : <Empty><p>{t('account.noOrders')}</p><Link href={`/${locale}/collections/men`} className="btn btn-primary mt-6">{t('account.startDesign')}</Link></Empty>}
+      ) : <Empty><p>{t('account.noOrders')}</p></Empty>}
+      {v.role === 'customer' && (
+        <section id="link" className="card p-6 mt-10 max-w-xl">
+          <h2 className="font-serif text-2xl">{t('shop.linkTitle')}</h2>
+          <p className="text-sm text-stone mt-2">{t('shop.linkLead')}</p>
+          <ActionForm action={claimWalkInRecord} submit={t('shop.linkSubmit')} pendingLabel={t('common.saving')} className="mt-4">
+            <input type="hidden" name="locale" value={locale} />
+            <label className="label" htmlFor="code">{t('shop.linkCode')}</label>
+            <input id="code" name="code" required maxLength={20} defaultValue={(code ?? '').slice(0, 20)} className="field max-w-xs uppercase tracking-[0.2em]" dir="ltr" autoComplete="off" />
+          </ActionForm>
+        </section>
+      )}
     </div>
   );
 }

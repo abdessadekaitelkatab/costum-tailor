@@ -10,12 +10,6 @@ export function Footer({ locale }: { locale: Locale }) {
           <p className="mt-4 max-w-sm text-sm">{t('footer.about')}</p>
         </div>
         <nav className="flex flex-col gap-2 text-sm">
-          <Link className="link-u w-fit" href={`/${locale}/collections/men`}>{t('nav.men')}</Link>
-          <Link className="link-u w-fit" href={`/${locale}/collections/women`}>{t('nav.women')}</Link>
-          <Link className="link-u w-fit" href={`/${locale}/fabrics`}>{t('nav.fabrics')}</Link>
-          <Link className="link-u w-fit" href={`/${locale}/appointments`}>{t('nav.appointment')}</Link>
-        </nav>
-        <nav className="flex flex-col gap-2 text-sm">
           <Link className="link-u w-fit" href={`/${locale}/privacy`}>{t('footer.privacy')}</Link>
           <Link className="link-u w-fit" href={`/${locale}/terms`}>{t('footer.terms')}</Link>
           <Link className="link-u w-fit" href={`/${locale}/account`}>{t('nav.account')}</Link>

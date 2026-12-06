@@ -20,6 +20,14 @@ export async function proxy(req: NextRequest) {
     if (host) { url.host = host; url.port = ''; url.protocol = `${req.headers.get('x-forwarded-proto') ?? 'https'}:`; }
     return NextResponse.redirect(url);
   }
+  // Management platform: the public shop pages are switched off and lead to the entry page.
+  if (['collections', 'products', 'fabrics', 'bag', 'checkout', 'customize'].includes(pathname.split('/')[2] ?? '')) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/${first}`;
+    const host = req.headers.get('x-forwarded-host');
+    if (host) { url.host = host; url.port = ''; url.protocol = `${req.headers.get('x-forwarded-proto') ?? 'https'}:`; }
+    return NextResponse.redirect(url);
+  }
   let res = NextResponse.next({ request: req });
   res.cookies.set('ct_locale', first, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

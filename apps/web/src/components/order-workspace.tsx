@@ -31,6 +31,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb
     seeMoney ? sb.from('payments').select('*').eq('order_id', o.id).order('created_at') : Promise.resolve({ data: [] }),
     seeMoney ? sb.from('invoices').select('id,invoice_number,issued_at').eq('order_id', o.id) : Promise.resolve({ data: [] }),
   ]);
+  const { data: fitting } = await sb.from('appointments').select('starts_at').eq('order_id', o.id).eq('kind', 'fitting').in('status', ['booked', 'confirmed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle();
   const st = (statuses ?? []) as OrderStatus[];
   const dl = (defs ?? []) as MeasurementDefinition[];
   const net = o.amount_paid - o.amount_refunded;
@@ -49,6 +50,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <StatusBadge code={o.status} statuses={st} locale={locale} />
+          {area === 'admin' && <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} className="btn btn-primary btn-sm">{t('shop.receipt')}</a>}
           <a href={`/api/orders/${o.id}/sheet?locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.techSheet')}</a>
         </div>
       </div>
@@ -158,6 +160,8 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb
               {o.customer_notes && <p className="pt-2"><span className="text-stone">{t('admin.customerNotes')}:</span> {o.customer_notes}</p>}
             </section>
           )}
+          {customer && area === 'admin' && <WhatsAppPanel locale={locale} phone={customer.phone} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
+            balance={formatMoney(Math.max(0, Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))), locale)} delivery={o.delivery_method === 'delivery'} fittingAt={fitting?.starts_at ?? null} />}
 
           <section className="card p-5 text-sm">
             <h2 className="label">{t('admin.tasks')}</h2>
@@ -221,5 +225,32 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Moroccan numbers: 06/07 12 34 56 78 or +212 6... -> 2126...; other international numbers kept as typed. */
+function waNumber(phone: string | null) {
+  if (!phone) return null;
+  let d = phone.replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  else if (d.startsWith('00')) d = d.slice(2);
+  else if (/^0[5-7]\d{8}$/.test(d)) d = `212${d.slice(1)}`;
+  return /^\d{9,15}$/.test(d) ? d : null;
+}
+function WhatsAppPanel({ locale, phone, name, order, balance, delivery, fittingAt }: { locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null }) {
+  const t = makeT(locale);
+  const n = waNumber(phone);
+  const date = fittingAt ? formatDate(fittingAt, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '';
+  const msgs: [string, string][] = [
+    [t('shop.waFitting'), fittingAt ? t('shop.waFittingMsg', { name, order, date }) : t('shop.waFittingNoDate', { name, order })],
+    [t('shop.waReady'), t(delivery ? 'shop.waReadyDeliveryMsg' : 'shop.waReadyMsg', { name, order, balance })],
+    ...(delivery ? [[t('shop.waDelivery'), t('shop.waDeliveryMsg', { name, order })] as [string, string]] : []),
+  ];
+  return (
+    <section className="card p-5 text-sm">
+      <h2 className="label">{t('shop.whatsapp')}</h2>
+      {n ? <div className="flex flex-wrap gap-2">{msgs.map(([label, text]) => <a key={label} className="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(text)}`}>{label}</a>)}</div>
+        : <p className="text-stone">{t('shop.waNoPhone')}</p>}
+    </section>
   );
 }

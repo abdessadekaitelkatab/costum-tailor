@@ -15,7 +15,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
   const v = await requirePermission(locale, 'customers.view');
   const sb = (await supabaseServer())!;
   const [{ data: c }, { data: orders }, { data: profiles }, { data: defs }, { data: statuses }, { data: addresses }, { data: appts }] = await Promise.all([
-    sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
+    sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
     sb.from('orders').select('id,order_number,status,total,created_at').eq('customer_id', id).order('created_at', { ascending: false }),
     sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,values:measurement_values(definition_code,value_cm)').eq('user_id', id).order('created_at'),
     sb.from('measurement_definitions').select('code,name,sort').order('sort'),
@@ -35,6 +35,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
       <h1 className="h-display text-4xl mt-1">{c.full_name ?? c.email}</h1>
       <p className="text-stone text-sm mt-2">{c.is_walk_in && <span className="badge me-2" title={t('shop.walkInInfo')}>{t('shop.walkIn')}</span>}{c.email && <span dir="ltr">{c.email}</span>}{c.phone && <> · <span dir="ltr">{c.phone}</span></>} · {t('admin.memberSince', { date: formatDate(c.created_at, locale) })} · {c.locale.toUpperCase()} · {c.unit_pref}</p>
       {c.is_walk_in && notes && <p className="text-sm mt-2 whitespace-pre-line">{notes}</p>}
+      {c.is_walk_in && c.claim_code && <p className="text-sm mt-2"><span className="text-stone">{t('shop.claimCode')}:</span> <span className="font-medium tracking-[0.2em]" dir="ltr">{c.claim_code}</span></p>}
       <div className="flex flex-wrap gap-3 mt-5">
         {canMeasure && <Link className="btn btn-primary btn-sm" href={`/${locale}/admin/customers/${c.id}/measurements/new`}>+ {t('shop.newProfile')}</Link>}
         {can(v, 'orders.manage') && <Link className="btn btn-ghost btn-sm" href={`/${locale}/admin/customers/${c.id}/order`}>+ {t('shop.newOrder')}</Link>}

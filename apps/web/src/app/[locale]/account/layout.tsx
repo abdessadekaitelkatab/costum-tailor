@@ -10,7 +10,7 @@ export default async function AccountLayout({ children, params }: { children: Re
   if (!isConfigured) return <div className="container-x py-20"><NotConfigured locale={locale} /></div>;
   const v = await requireViewer(locale, `/${locale}/account`);
   const nav = [
-    ['', t('account.overview')], ['/orders', t('account.orders')], ['/measurements', t('account.measurements')], ['/designs', t('account.designs')],
+    ['', t('account.overview')], ['/orders', t('account.orders')], ['/measurements', t('account.measurements')],
     ['/appointments', t('account.appointments')], ['/addresses', t('account.addresses')], ['/notifications', t('account.notifications')], ['/settings', t('account.settings')],
   ];
   return (
