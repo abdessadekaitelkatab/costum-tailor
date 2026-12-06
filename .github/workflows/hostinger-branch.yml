@@ -17,10 +17,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: bash scripts/make-hostinger-bundle.sh "$RUNNER_TEMP/out"
-      - name: Check the bundle builds with npm
+      # Built here, not on the host: shared hosting can have a glibc too old for Next's native compiler.
+      # NEXT_PUBLIC_* values are public by design (publishable key, protected by RLS) and are baked in at build time.
+      - name: Build the app
         working-directory: ${{ runner.temp }}/out
-        env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-check' }
-        run: npm install --no-audit --no-fund && npm run build && rm -rf node_modules .next
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://mmfxfzmitonkgiyaavkf.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_wRpf5XE7SnQ4BCoGPXgXzw_UtUo5vIo' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://linear-indigo-dog-58.hostingersite.com' }}
+        run: npm install --no-audit --no-fund && npm run build:ci && npm run build && rm -rf node_modules .next/cache
       - name: Push to the hostinger branch
         working-directory: ${{ runner.temp }}/out
         run: |
