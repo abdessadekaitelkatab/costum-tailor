@@ -358,4 +358,51 @@ select pg_temp.expect_error(format('select public.claim_walk_in_profile(%L)', :'
 reset role;
 do $$ begin assert not exists (select 1 from public.profiles where full_name = 'Client Boutique' and is_walk_in), 'walk-in record removed'; end $$;
 
+\echo '-- 13. order schedule, advance, button/closure check and private receipt link'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; d record; r jsonb; o public.orders; dbl uuid; two uuid; db42 uuid; n int;
+begin
+  w := public.create_walk_in_client('Client Essai', '+212622222222', null, 'men', null, true);
+  select id into p from public.products where slug = 'double-breasted-suit';
+  select fabric_id into f from public.product_fabrics where product_id = p limit 1;
+  if f is null then select id into f from public.fabrics where active limit 1; end if;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Essai', 'men') returning id into mp;
+  for d in select * from public.required_measurements(p) loop
+    insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, d.code, coalesce(d.typical_min_cm, d.min_cm) + 1);
+  end loop;
+  select cv.id into dbl from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_closure' and cv.code = 'double_breasted';
+  select cv.id into two from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_buttons' and cv.code = 'two';
+  select cv.id into db42 from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_buttons' and cv.code = 'db_four_two';
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L)', w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f,
+    'measurement_profile_id', mp, 'selections', jsonb_build_object('values', jsonb_build_array(dbl, two))))), 'invalid_buttons');
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L, p_fitting_at => %L, p_due_at => %L)', w,
+    jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)), '2027-01-10 15:00+01', '2027-01-05 12:00+01'), 'invalid_schedule');
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp,
+         'selections', jsonb_build_object('values', jsonb_build_array(dbl, db42)))), 'in_store', null, 'fr', 'pickup', null, null,
+         '2027-01-05 17:30+01', '2027-01-12 12:00+01', 1000);
+  select * into o from public.orders where id = (r->>'order_id')::uuid;
+  assert o.fitting_at = '2027-01-05 17:30+01' and o.due_at = '2027-01-12 12:00+01' and o.estimated_completion = '2027-01-12', 'schedule stored';
+  assert o.amount_paid = 1000, 'advance recorded: ' || o.amount_paid;
+  assert (select count(*) from public.appointments where order_id = o.id and kind = 'fitting' and starts_at = o.fitting_at) = 1, 'fitting appointment';
+  assert r->>'receipt_token' = o.receipt_token and length(o.receipt_token) = 64, 'receipt token';
+  perform public.set_order_schedule(o.id, '2027-01-06 10:00+01', '2027-01-12 12:00+01');
+  assert (select count(*) from public.appointments where order_id = o.id and kind = 'fitting' and status = 'confirmed' and starts_at = '2027-01-06 10:00+01') = 1, 'fitting moved';
+  assert (select count(*) from public.appointments where order_id = o.id and kind = 'fitting' and status = 'cancelled') = 1, 'old fitting cancelled';
+  perform set_config('ct.token', o.receipt_token, false);
+end $$;
+reset role;
+set role anon;
+do $$ declare j jsonb; begin
+  j := public.order_receipt(current_setting('ct.token'));
+  assert j->'customer'->>'full_name' = 'Client Essai', 'receipt by link';
+  assert (j->'order'->>'paid')::numeric = 1000, 'receipt paid';
+  assert exists (select 1 from jsonb_array_elements(j->'items'->0->'details') x where x->>'part' = 'trousers'), 'receipt groups trouser details';
+  assert exists (select 1 from jsonb_array_elements(j->'items'->0->'details') x where x->'value'->>'fr' = 'Croisé 4 boutons, 2 fermés'), 'receipt shows buttons';
+  assert public.order_receipt('nope') is null, 'bad token gives nothing';
+  perform pg_temp.expect_error($q$select public.set_order_schedule(gen_random_uuid(), null, null)$q$, 'permission denied');
+end $$;
+reset role;
+
 \echo 'tests finished'

@@ -8,6 +8,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
 import { staffPlaceOrderAction } from '@/lib/actions/admin';
 import { GarmentArt, type GarmentStyle } from './garment-art';
+import { hasOptionArt, OptionArt } from './option-art';
 import { Swatch } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
@@ -41,6 +42,9 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const [delivery, setDelivery] = useState<'pickup' | 'delivery'>('pickup');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
+  const [fittingAt, setFittingAt] = useState('');
+  const [dueAt, setDueAt] = useState('');
+  const [advance, setAdvance] = useState('');
 
   const steps = useMemo(() => ['fabric', ...(['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const).filter((p) => options.some((o) => o.part === p)), 'summary'], [options]);
   const [step, setStep] = useState('fabric');
@@ -65,10 +69,23 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const code = (optCode: string) => { const o = options.find((x) => x.code === optCode); const id = o && chosen[o.id]?.[0]; return o?.values.find((v) => v.id === id)?.code; };
   const style: GarmentStyle = { lapel: code('lapel'), closure: code('jacket_closure'), buttons: code('jacket_buttons'), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
 
+  // the button choices depend on the closure: single-breasted counts vs double-breasted ("db_") layouts
+  const closureOpt = options.find((x) => x.code === 'jacket_closure');
+  const buttonsOpt = options.find((x) => x.code === 'jacket_buttons');
+  const isDb = (c: Record<string, string[]>) => closureOpt?.values.find((v) => v.id === c[closureOpt.id]?.[0])?.code === 'double_breasted';
+  const visibleValues = (o: OptionWithValues) => (buttonsOpt && o.id === buttonsOpt.id && closureOpt ? o.values.filter((v) => v.code.startsWith('db_') === isDb(chosen)) : o.values);
   function pick(o: OptionWithValues, valueId: string) {
     setChosen((c) => {
       if (o.input_type === 'multi') { const cur = c[o.id] ?? []; return { ...c, [o.id]: cur.includes(valueId) ? cur.filter((x) => x !== valueId) : [...cur, valueId] }; }
-      return { ...c, [o.id]: [valueId] };
+      const next = { ...c, [o.id]: [valueId] };
+      if (closureOpt && buttonsOpt && o.id === closureOpt.id) {
+        const db = isDb(next), cur = buttonsOpt.values.find((v) => v.id === next[buttonsOpt.id]?.[0]);
+        if (!cur || cur.code.startsWith('db_') !== db) {
+          const fit = buttonsOpt.values.find((v) => v.code === (db ? 'db_four_two' : 'two')) ?? buttonsOpt.values.find((v) => v.code.startsWith('db_') === db);
+          if (fit) next[buttonsOpt.id] = [fit.id];
+        }
+      }
+      return next;
     });
   }
   function addToBag() {
@@ -80,7 +97,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   async function placeShopOrder() {
     if (!shop || !quote || !profileId || !payment) return;
     setPlacing(true); setMsg(null);
-    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city });
+    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0 });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
     router.push(`/${locale}/admin/orders/${r.orderId}`);
@@ -133,9 +150,23 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
                   <input className="field max-w-xs uppercase tracking-[0.3em]" maxLength={o.max_length ?? 20} value={texts[o.code] ?? ''} onChange={(e) => setTexts((x) => ({ ...x, [o.code]: e.target.value.toUpperCase() }))} aria-describedby={`h-${o.code}`} />
                   <p id={`h-${o.code}`} className="text-xs text-stone mt-2">{t('config.monogramHint', { n: o.max_length ?? 4 })}{Number(o.price_supplement) > 0 && ` · +${formatMoney(o.price_supplement, locale)}`}</p>
                 </div>
+              ) : hasOptionArt(o.code) ? (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role={o.input_type === 'single' ? 'radiogroup' : 'group'}>
+                  {visibleValues(o).map((v) => {
+                    const on = chosen[o.id]?.includes(v.id);
+                    return (
+                      <button key={v.id} type="button" role={o.input_type === 'single' ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(o, v.id)}
+                        className={`flex flex-col items-center gap-1.5 p-2 pb-2.5 border text-center transition ${on ? 'border-ink bg-white ring-1 ring-ink' : 'hairline bg-white/60 hover:border-stone'}`}>
+                        <OptionArt option={o.code} value={v.code} color={fabric?.color_hex} className={`w-full max-w-[84px] aspect-square ${on ? 'text-ink' : 'text-stone'}`} />
+                        <span className="text-[12px] leading-tight">{lt(v.name, locale)}</span>
+                        {Number(v.price_supplement) > 0 && <span className="text-[11px] text-gold-dark">+{formatMoney(v.price_supplement, locale)}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               ) : (
                 <div className="flex flex-wrap gap-2" role={o.input_type === 'single' ? 'radiogroup' : 'group'}>
-                  {o.values.map((v) => {
+                  {visibleValues(o).map((v) => {
                     const on = chosen[o.id]?.includes(v.id);
                     return (
                       <button key={v.id} type="button" role={o.input_type === 'single' ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(o, v.id)}
@@ -178,6 +209,15 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
                       <div><label className="label" htmlFor="shop-city">{t('shop.city')}</label><input id="shop-city" className="field" maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} /></div>
                     </div>}
                   </fieldset>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div><label className="label" htmlFor="shop-fit">{t('shop.fittingAt')}</label><input id="shop-fit" type="datetime-local" className="field" value={fittingAt} onChange={(e) => setFittingAt(e.target.value)} /></div>
+                    <div><label className="label" htmlFor="shop-due">{t('shop.dueAt')}</label><input id="shop-due" type="datetime-local" className="field" value={dueAt} min={fittingAt || undefined} onChange={(e) => setDueAt(e.target.value)} /></div>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="shop-adv">{t('shop.advance')} (DH)</label>
+                    <input id="shop-adv" inputMode="decimal" className="field max-w-[200px]" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" aria-describedby="shop-adv-h" />
+                    <p id="shop-adv-h" className="text-xs text-stone mt-1">{t('shop.advanceHint')}{quote && ` · ${t('account.remaining')} : ${formatMoney(Math.max(0, quote.unit_price * qty - (Number(advance.replace(',', '.')) || 0)), locale)}`}</p>
+                  </div>
                   <div>
                     <label className="label" htmlFor="shop-notes">{t('shop.orderNotes')}</label>
                     <textarea id="shop-notes" className="field min-h-20" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -171,8 +171,7 @@ insert into public.customization_options(code, part, name, input_type, required,
  ('collar','shirt','{"fr":"Col","ar":"الياقة","en":"Collar"}','single',true,null,160),
  ('cuff','shirt','{"fr":"Poignets","ar":"الأكمام","en":"Cuffs"}','single',true,null,170),
  ('shirt_fit','shirt','{"fr":"Coupe de chemise","ar":"قصة القميص","en":"Shirt fit"}','single',true,null,180)
-on conflict (code) do update set part = excluded.part, name = excluded.name, input_type = excluded.input_type,
-  required = excluded.required, max_length = excluded.max_length, sort = excluded.sort;
+on conflict (code) do nothing;  -- labels and the full option set are maintained by migration 20261206000700
 
 with v(opt, code, name, is_default, sort) as (values
  ('jacket_closure','single_breasted','{"fr":"Droit","ar":"صف واحد","en":"Single-breasted"}',true,1),
@@ -224,7 +223,7 @@ with v(opt, code, name, is_default, sort) as (values
 )
 insert into public.customization_values(option_id, code, name, is_default, sort)
 select o.id, v.code, v.name::jsonb, v.is_default, v.sort from v join public.customization_options o on o.code = v.opt
-on conflict (option_id, code) do update set name = excluded.name, is_default = excluded.is_default, sort = excluded.sort;
+on conflict (option_id, code) do nothing;
 
 insert into public.categories(slug, gender, name, sort) values
  ('men-two-piece-suits','men','{"fr":"Costumes deux pièces","ar":"بدلات من قطعتين","en":"Two-piece suits"}',1),

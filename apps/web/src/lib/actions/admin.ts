@@ -254,12 +254,29 @@ export async function createClientMeasurementProfile(_: AdminState, fd: FormData
   if (error) return err(t, error.message);
   redirect(`/${locale}/admin/customers/${id}/measurements/${data.id}`);
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string }): Promise<{ error?: string; orderId?: string }> {
+/** "YYYY-MM-DDTHH:mm" typed in the shop (Casablanca wall-clock time) -> ISO instant. */
+function casablancaIso(local: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local.trim());
+  if (!m) return null;
+  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Casablanca', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+  const shown = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+  return new Date(guess - (shown - guess)).toISOString();
+}
+export async function setOrderSchedule(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { error } = await sb.rpc('set_order_schedule', { p_order: s(fd, 'order_id'), p_fitting_at: casablancaIso(s(fd, 'fitting_at')), p_due_at: casablancaIso(s(fd, 'due_at')) });
+  if (error) return err(t, error.message);
+  revalidatePath(`/${locale}/admin/orders/${s(fd, 'order_id')}`);
+  return { ok: t('common.saved') };
+}
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string }> {
   const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [input.item], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
-    p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null });
+    p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
+    p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0 });
   if (error) return err(t, error.message);
   const orderId = (data as { order_id: string }).order_id;
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);

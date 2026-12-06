@@ -63,6 +63,27 @@ export class Writer {
     draw(head, this.bold, STONE); for (const r of rows) draw(r, this.font);
     this.y -= 4;
   }
+  /** A row of framed cells: small label on top, value below (bold, larger for emphasis). */
+  boxes(cells: [string, string][], opts: { size?: number; height?: number; dark?: number } = {}) {
+    const size = opts.size ?? 11, hgt = opts.height ?? 40, gap = 8;
+    this.ensure(hgt + 6);
+    const cw = (this.w - 2 * this.m - gap * (cells.length - 1)) / cells.length;
+    cells.forEach(([k, v], i) => {
+      const x = this.m + i * (cw + gap), y = this.y - hgt, dark = opts.dark === i;
+      this.page.drawRectangle({ x, y, width: cw, height: hgt, borderColor: dark ? INK : rgb(0.8, 0.77, 0.72), borderWidth: dark ? 1 : 0.6, color: dark ? INK : undefined });
+      this.page.drawText(this.fit(safe(k).toUpperCase(), this.font, 7, cw - 16), { x: x + 8, y: y + hgt - 13, size: 7, font: this.font, color: dark ? GOLD : STONE });
+      this.page.drawText(this.fit(safe(v), this.bold, size, cw - 16), { x: x + 8, y: y + 9, size, font: this.bold, color: dark ? rgb(0.96, 0.95, 0.93) : INK });
+    });
+    this.y -= hgt + 12;
+  }
+  /** Bold label on the left, wrapped text on the right (one receipt detail line). */
+  line(label: string, value: string, labelW = 90) {
+    const lines = this.wrap(safe(value), this.font, 9.5, this.w - 2 * this.m - labelW);
+    this.ensure(lines.length * 13 + 4);
+    this.page.drawText(safe(label), { x: this.m, y: this.y, size: 9.5, font: this.bold, color: INK });
+    for (const l of lines) { this.page.drawText(l, { x: this.m + labelW, y: this.y, size: 9.5, font: this.font, color: INK }); this.y -= 13; }
+    this.y -= 3;
+  }
   private fit(s: string, f: PDFFont, size: number, w: number) { if (f.widthOfTextAtSize(s, size) <= w) return s; while (s.length > 1 && f.widthOfTextAtSize(`${s}…`, size) > w) s = s.slice(0, -1); return `${s}…`; }
   private wrap(s: string, f: PDFFont, size: number, w: number) {
     const out: string[] = [];
@@ -72,4 +93,4 @@ export class Writer {
   footer(s: string) { const pages = this.doc.getPages(); pages.forEach((p, i) => p.drawText(`${safe(s)} · ${i + 1}/${pages.length}`, { x: this.m, y: 24, size: 7, font: this.font, color: STONE })); }
   async bytes() { return this.doc.save(); }
 }
-export const pdfResponse = (bytes: Uint8Array, name: string) => new Response(new Blob([bytes as BlobPart], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^\w.-]/g, '_')}"`, 'Cache-Control': 'private, no-store' } });
+export const pdfResponse = (bytes: Uint8Array, name: string) => new Response(new Blob([bytes as BlobPart], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^\w.-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } });

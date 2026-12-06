@@ -6,7 +6,8 @@ import { can } from '@/lib/auth';
 import { ItemDetails, loadOrderItems, Timeline } from './order-parts';
 import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
-import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
+import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
+import { SITE_URL } from '@/lib/supabase/env';
 
 type Area = 'admin' | 'workshop';
 const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as const;
@@ -160,8 +161,21 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area }: { sb
               {o.customer_notes && <p className="pt-2"><span className="text-stone">{t('admin.customerNotes')}:</span> {o.customer_notes}</p>}
             </section>
           )}
+          <section className="card p-5 text-sm space-y-1">
+            <h2 className="label">{t('shop.schedule')}</h2>
+            <p className="flex justify-between gap-3"><span className="text-stone">{t('shop.fittingAt')}</span><span>{o.fitting_at ? formatDate(o.fitting_at, locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '—'}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-stone">{t('shop.dueAt')}</span><span>{o.due_at ? formatDate(o.due_at, locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : o.estimated_completion ? formatDate(o.estimated_completion, locale) : '—'}</span></p>
+            {area === 'admin' && can(viewer, 'orders.manage') && (
+              <ActionForm action={setOrderSchedule} submit={t('shop.saveSchedule')} pendingLabel={t('common.saving')} className="border-t hairline pt-3 mt-2">
+                {ctx}
+                <label className="label" htmlFor="sch-fit">{t('shop.fittingAt')}</label><input id="sch-fit" type="datetime-local" name="fitting_at" defaultValue={localInput(o.fitting_at)} className="field" />
+                <label className="label mt-2" htmlFor="sch-due">{t('shop.dueAt')}</label><input id="sch-due" type="datetime-local" name="due_at" defaultValue={localInput(o.due_at)} className="field" />
+              </ActionForm>
+            )}
+          </section>
           {customer && area === 'admin' && <WhatsAppPanel locale={locale} phone={customer.phone} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
-            balance={formatMoney(Math.max(0, Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))), locale)} delivery={o.delivery_method === 'delivery'} fittingAt={fitting?.starts_at ?? null} />}
+            balance={formatMoney(Math.max(0, Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))), locale)} delivery={o.delivery_method === 'delivery'}
+            fittingAt={o.fitting_at ?? fitting?.starts_at ?? null} receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} />}
 
           <section className="card p-5 text-sm">
             <h2 className="label">{t('admin.tasks')}</h2>
@@ -237,11 +251,19 @@ function waNumber(phone: string | null) {
   else if (/^0[5-7]\d{8}$/.test(d)) d = `212${d.slice(1)}`;
   return /^\d{9,15}$/.test(d) ? d : null;
 }
-function WhatsAppPanel({ locale, phone, name, order, balance, delivery, fittingAt }: { locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null }) {
+/** ISO instant -> "YYYY-MM-DDTHH:mm" in Casablanca time, for datetime-local inputs. */
+function localInput(iso: string | null): string | undefined {
+  if (!iso) return undefined;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Casablanca', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+function WhatsAppPanel({ locale, phone, name, order, balance, delivery, fittingAt, receiptUrl }: { locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string }) {
   const t = makeT(locale);
   const n = waNumber(phone);
   const date = fittingAt ? formatDate(fittingAt, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '';
   const msgs: [string, string][] = [
+    [t('shop.waReceipt'), t('shop.waReceiptMsg', { name, order, link: receiptUrl })],
     [t('shop.waFitting'), fittingAt ? t('shop.waFittingMsg', { name, order, date }) : t('shop.waFittingNoDate', { name, order })],
     [t('shop.waReady'), t(delivery ? 'shop.waReadyDeliveryMsg' : 'shop.waReadyMsg', { name, order, balance })],
     ...(delivery ? [[t('shop.waDelivery'), t('shop.waDeliveryMsg', { name, order })] as [string, string]] : []),
@@ -251,6 +273,8 @@ function WhatsAppPanel({ locale, phone, name, order, balance, delivery, fittingA
       <h2 className="label">{t('shop.whatsapp')}</h2>
       {n ? <div className="flex flex-wrap gap-2">{msgs.map(([label, text]) => <a key={label} className="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(text)}`}>{label}</a>)}</div>
         : <p className="text-stone">{t('shop.waNoPhone')}</p>}
+      <p className="text-xs text-stone mt-3">{t('shop.receiptLink')}:</p>
+      <a className="text-xs link-u break-all" dir="ltr" href={receiptUrl} target="_blank" rel="noopener noreferrer">{receiptUrl}</a>
     </section>
   );
 }
