@@ -275,4 +275,58 @@ select pg_temp.expect_error($$insert into storage.objects(bucket_id, name) value
 select pg_temp.expect_error($$insert into storage.objects(bucket_id, name) values ('catalog', 'x.jpg')$$, 'row-level security') \g /dev/null
 reset role;
 
+\echo '-- 11. walk-in (shop) clients'
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error($$select public.create_walk_in_client('X', null, null, 'men', null, true)$$, 'not_allowed') \g /dev/null
+select pg_temp.expect_error($$select public.place_order_for('11111111-1111-4111-8111-111111111111', '[]'::jsonb, 'pickup', null, 'in_store', null, 'fr')$$, 'permission denied') \g /dev/null
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :mg)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare w uuid; begin
+  perform pg_temp.expect_error($q$select public.create_walk_in_client('Sans accord', null, null, 'men', null, false)$q$, 'consent_required');
+  perform pg_temp.expect_error($q$select public.create_walk_in_client('Bad', null, 'not-an-email', 'men', null, true)$q$, 'invalid_email');
+  w := public.create_walk_in_client('Client Boutique', '+212600000000', null, 'men', 'Vient le samedi', true);
+  assert (select is_walk_in and role = 'customer' and privacy_consent_at is not null from public.profiles where id = w), 'walk-in profile';
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L)', w, '[]'), 'not_allowed');
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; d record; r jsonb; o public.orders;
+begin
+  select id into w from public.profiles where full_name = 'Client Boutique';
+  perform public.update_walk_in_client(w, 'Client Boutique', '+212611111111', 'boutique@test.local', null);
+  perform pg_temp.expect_error(format('select public.update_walk_in_client(%L, %L)', '11111111-1111-4111-8111-111111111111', 'Hijack'), 'not_found');
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Boutique', 'men') returning id into mp;
+  for d in select * from public.required_measurements(p) loop
+    insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, d.code, coalesce(d.typical_min_cm, d.min_cm) + 1);
+  end loop;
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L)', w,
+    jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id',
+      (select id from public.measurement_profiles where user_id = '11111111-1111-4111-8111-111111111111' limit 1)))), 'invalid_measurement_profile');
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)), 'in_store', 'En boutique', 'fr');
+  select * into o from public.orders where id = (r->>'order_id')::uuid;
+  assert o.customer_id = w and o.delivery_method = 'pickup', 'shop order for walk-in';
+  assert o.total = 4900 + 600, 'shop order priced server-side: ' || o.total;
+  assert (select changed_by from public.production_status_history where order_id = o.id and from_status is null) = auth.uid(), 'staff recorded as creator';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.profiles where is_walk_in; assert n = 0, 'customer cannot see walk-in clients';
+  select count(*) into n from public.measurement_profiles where name = 'Boutique'; assert n = 0, 'customer cannot see walk-in measurements';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare n int; begin
+  select count(*) into n from public.profiles where is_walk_in; assert n = 0, 'tailor without perm cannot list walk-in clients';
+end $$;
+reset role;
+
 \echo 'tests finished'

@@ -5,7 +5,8 @@ import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { H, StatusBadge } from '@/components/admin-bits';
-import { verifyProfile } from '@/lib/actions/admin';
+import { updateWalkInClient, verifyProfile } from '@/lib/actions/admin';
+import { ActionForm } from '@/components/forms';
 
 export default async function AdminCustomer({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, t } = await i18n(params);
@@ -14,7 +15,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
   const v = await requirePermission(locale, 'customers.view');
   const sb = (await supabaseServer())!;
   const [{ data: c }, { data: orders }, { data: profiles }, { data: defs }, { data: statuses }, { data: addresses }, { data: appts }] = await Promise.all([
-    sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at').eq('id', id).maybeSingle(),
+    sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
     sb.from('orders').select('id,order_number,status,total,created_at').eq('customer_id', id).order('created_at', { ascending: false }),
     sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,values:measurement_values(definition_code,value_cm)').eq('user_id', id).order('created_at'),
     sb.from('measurement_definitions').select('code,name,sort').order('sort'),
@@ -23,13 +24,34 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
     sb.from('appointments').select('id,kind,starts_at,status').eq('customer_id', id).order('starts_at', { ascending: false }).limit(10),
   ]);
   if (!c) notFound();
+  const cpNotes = ((c as unknown as { cp: { notes: string | null } | { notes: string | null }[] | null }).cp);
+  const notes = Array.isArray(cpNotes) ? cpNotes[0]?.notes : cpNotes?.notes;
+  const canMeasure = can(v, 'measurements.manage');
   const nm = (code: string) => lt((defs ?? []).find((d) => d.code === code)?.name as LText, locale) || code;
   const order = (code: string) => (defs ?? []).findIndex((d) => d.code === code);
   return (
     <div>
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers`}>{t('admin.customers')}</Link></p>
       <h1 className="h-display text-4xl mt-1">{c.full_name ?? c.email}</h1>
-      <p className="text-stone text-sm mt-2"><span dir="ltr">{c.email}</span>{c.phone && <> · <span dir="ltr">{c.phone}</span></>} · {t('admin.memberSince', { date: formatDate(c.created_at, locale) })} · {c.locale.toUpperCase()} · {c.unit_pref}</p>
+      <p className="text-stone text-sm mt-2">{c.is_walk_in && <span className="badge me-2" title={t('shop.walkInInfo')}>{t('shop.walkIn')}</span>}{c.email && <span dir="ltr">{c.email}</span>}{c.phone && <> · <span dir="ltr">{c.phone}</span></>} · {t('admin.memberSince', { date: formatDate(c.created_at, locale) })} · {c.locale.toUpperCase()} · {c.unit_pref}</p>
+      {c.is_walk_in && notes && <p className="text-sm mt-2 whitespace-pre-line">{notes}</p>}
+      <div className="flex flex-wrap gap-3 mt-5">
+        {canMeasure && <Link className="btn btn-primary btn-sm" href={`/${locale}/admin/customers/${c.id}/measurements/new`}>+ {t('shop.newProfile')}</Link>}
+        {can(v, 'orders.manage') && <Link className="btn btn-ghost btn-sm" href={`/${locale}/admin/customers/${c.id}/order`}>+ {t('shop.newOrder')}</Link>}
+      </div>
+      {c.is_walk_in && canMeasure && (
+        <details className="mt-5 card p-5 max-w-xl"><summary className="label cursor-pointer !mb-0">{t('shop.editClient')}</summary>
+          <ActionForm action={updateWalkInClient} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4 space-y-4">
+            <H locale={locale} /><input type="hidden" name="customer_id" value={c.id} />
+            <div><label className="label" htmlFor="full_name">{t('shop.fullName')}</label><input id="full_name" name="full_name" required maxLength={120} defaultValue={c.full_name ?? ''} className="field" /></div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div><label className="label" htmlFor="phone">{t('common.phone')}</label><input id="phone" name="phone" type="tel" maxLength={40} defaultValue={c.phone ?? ''} className="field" dir="ltr" /></div>
+              <div><label className="label" htmlFor="email">{t('common.email')}</label><input id="email" name="email" type="email" maxLength={160} defaultValue={c.email ?? ''} className="field" dir="ltr" /></div>
+            </div>
+            <div><label className="label" htmlFor="notes">{t('shop.notes')}</label><textarea id="notes" name="notes" maxLength={2000} defaultValue={notes ?? ''} className="field min-h-20" /></div>
+          </ActionForm>
+        </details>
+      )}
       <div className="grid xl:grid-cols-[1fr_320px] gap-8 mt-8">
         <div className="space-y-6 min-w-0">
           <h2 className="font-serif text-2xl">{t('measure.profiles')}</h2>
@@ -37,7 +59,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
           {(profiles ?? []).map((p) => (
             <section key={p.id} className="card p-5">
               <div className="flex flex-wrap justify-between items-center gap-3">
-                <h3 className="font-medium">{p.name} <span className="text-stone text-sm">· {t(`common.${p.gender as 'men'}`)}{p.height_cm ? ` · ${p.height_cm} cm` : ''}</span></h3>
+                <h3 className="font-medium">{p.name} <span className="text-stone text-sm">· {t(`common.${p.gender as 'men'}`)}{p.height_cm ? ` · ${p.height_cm} cm` : ''}</span>{canMeasure && <Link className="link-u text-sm ms-3" href={`/${locale}/admin/customers/${c.id}/measurements/${p.id}`}>{t('shop.editMeasurements')}</Link>}</h3>
                 {p.is_verified ? <span className="badge !text-ok">{t('measure.verified')}{p.verified_at ? ` · ${formatDate(p.verified_at, locale)}` : ''}</span>
                   : can(v, 'measurements.manage') ? <form action={verifyProfile}><H locale={locale} /><input type="hidden" name="profile_id" value={p.id} /><input type="hidden" name="customer_id" value={c.id} /><button className="btn btn-ghost btn-sm">{t('admin.verifyProfile')}</button></form>
                   : <span className="badge">{t('measure.notVerified')}</span>}

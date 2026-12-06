@@ -221,3 +221,45 @@ export async function saveStatus(fd: FormData) {
   await sb?.from('order_statuses').update({ notify_customer: fd.get('notify') === 'on', customer_visible: fd.get('visible') === 'on' }).eq('code', s(fd, 'code'));
   revalidatePath(`/${locale}/admin/settings`);
 }
+
+// ---------- shop (walk-in) clients ----------
+export async function createWalkInClient(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const g = s(fd, 'gender');
+  const { data, error } = await sb.rpc('create_walk_in_client', {
+    p_full_name: s(fd, 'full_name'), p_phone: s(fd, 'phone') || null, p_email: s(fd, 'email') || null,
+    p_gender: g === 'men' || g === 'women' ? g : null, p_notes: s(fd, 'notes') || null,
+    p_consent: fd.get('consent') === 'on', p_locale: locale, p_unit: s(fd, 'unit') === 'in' ? 'in' : 'cm',
+  });
+  if (error) return err(t, error.message);
+  revalidatePath(`/${locale}/admin/customers`);
+  redirect(`/${locale}/admin/customers/${data as string}/measurements/new`);
+}
+export async function updateWalkInClient(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const id = s(fd, 'customer_id');
+  const { error } = await sb.rpc('update_walk_in_client', { p_id: id, p_full_name: s(fd, 'full_name'), p_phone: s(fd, 'phone') || null, p_email: s(fd, 'email') || null, p_notes: s(fd, 'notes') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/customers/${id}`);
+}
+export async function createClientMeasurementProfile(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const id = s(fd, 'customer_id');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return err(t, 'not_found');
+  const name = s(fd, 'name').slice(0, 80);
+  if (!name) return { error: t('common.required') };
+  const num = (k: string) => { const v = Number(s(fd, k).replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : null; };
+  const fit = ['slim', 'regular', 'relaxed'].includes(s(fd, 'fit')) ? s(fd, 'fit') : null;
+  const { data, error } = await sb.from('measurement_profiles').insert({ user_id: id, name, gender: s(fd, 'gender') === 'women' ? 'women' : 'men', height_cm: num('height'), weight_kg: num('weight'), fit_preference: fit, notes: s(fd, 'notes').slice(0, 2000) || null }).select('id').single();
+  if (error) return err(t, error.message);
+  redirect(`/${locale}/admin/customers/${id}/measurements/${data.id}`);
+}
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string }): Promise<{ error?: string; orderId?: string }> {
+  const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
+  const t = makeT(locale);
+  const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
+  const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [input.item], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale });
+  if (error) return err(t, error.message);
+  const orderId = (data as { order_id: string }).order_id;
+  revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
+  return { orderId };
+}

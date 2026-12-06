@@ -6,13 +6,16 @@ import { errorKey, formatMoney, lt, makeT, type TKey } from '@ct/shared';
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
+import { staffPlaceOrderAction } from '@/lib/actions/admin';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { Swatch } from './ui';
 
-interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections } }
+/** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
+export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; payments: string[]; newProfileHref: string }
+interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
-export function Configurator({ locale, product, fabrics, options, signedIn, initial }: Props) {
+export function Configurator({ locale, product, fabrics, options, signedIn, initial, shop }: Props) {
   const t = makeT(locale);
   const router = useRouter();
   const avail = fabrics.filter((f) => f.available);
@@ -31,6 +34,10 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
+  const [profileId, setProfileId] = useState(shop?.profiles[0]?.id ?? '');
+  const [payment, setPayment] = useState(shop?.payments[0] ?? '');
+  const [notes, setNotes] = useState('');
+  const [placing, setPlacing] = useState(false);
 
   const steps = useMemo(() => ['fabric', ...(['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const).filter((p) => options.some((o) => o.part === p)), 'summary'], [options]);
   const [step, setStep] = useState('fabric');
@@ -66,6 +73,14 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
     bag.add({ product_id: product.id, product_slug: product.slug, fabric_id: fabricId, selections, quantity: qty });
     setMsg(t('config.added'));
     router.push(`/${locale}/bag`);
+  }
+  async function placeShopOrder() {
+    if (!shop || !quote || !profileId || !payment) return;
+    setPlacing(true); setMsg(null);
+    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes });
+    setPlacing(false);
+    if (r.error) { setMsg(r.error); return; }
+    router.push(`/${locale}/admin/orders/${r.orderId}`);
   }
   async function saveDesign() {
     const sb = supabaseBrowser();
@@ -138,6 +153,26 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
               </ul>
               <label className="label mt-6" htmlFor="qty">{t('common.quantity')}</label>
               <input id="qty" type="number" min={1} max={20} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} className="field w-28" />
+              {shop && (
+                <div className="mt-6 space-y-4">
+                  <div>
+                    <label className="label" htmlFor="shop-profile">{t('shop.profileFor')}</label>
+                    {shop.profiles.length ? (
+                      <select id="shop-profile" className="field" value={profileId} onChange={(e) => setProfileId(e.target.value)}>{shop.profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                    ) : (
+                      <p className="text-sm text-gold-dark">{t('shop.noProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="shop-pay">{t('shop.payment')}</label>
+                    <select id="shop-pay" className="field" value={payment} onChange={(e) => setPayment(e.target.value)}>{shop.payments.map((c) => <option key={c} value={c}>{t(`payment.${c}` as TKey)}</option>)}</select>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="shop-notes">{t('shop.orderNotes')}</label>
+                    <textarea id="shop-notes" className="field min-h-20" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -155,8 +190,10 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
             {idx > 0 && <button type="button" className="btn btn-ghost" onClick={() => setStep(steps[idx - 1])}>{t('common.previous')}</button>}
             {step !== 'summary'
               ? <button type="button" className="btn btn-primary flex-1" onClick={() => setStep(steps[idx + 1])}>{t('common.next')}</button>
-              : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
-            <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>
+              : shop
+                ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || placing} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
+                : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
+            {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>
           {msg && <p className="text-sm mt-3" role="status">{msg}</p>}
         </div>

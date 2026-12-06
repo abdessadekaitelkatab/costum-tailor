@@ -15,10 +15,11 @@ Date: 2026-12-04. Commit: see `git log`.
 8. Payments: only staff with `payments.manage`, cannot exceed the balance, refunds cannot exceed what was paid, paid totals kept in sync, invoice numbering.
 9. Appointments: only free slots inside opening hours, at least 2 hours ahead, no double booking, at most 3 upcoming per customer, customer can cancel own appointment.
 10. Roles and storage: no self-promotion, no promotion above own rank, private storage files only readable by their owner.
+11. Shop (walk-in) clients: only staff with `measurements.manage` can register one, and only with the client's recorded consent. Staff enter their measurements. Only staff with `orders.manage` can place an in-shop order, priced on the server and only with that client's own profile. Customers and tailors without permission cannot see these clients.
 
 **Shared package (`pnpm test`): 7 / 7 passing**: measurement range and unit conversion, money formatting in MAD for FR/AR/EN, RPC error mapping, and a check that the FR, AR and EN dictionaries have exactly the same keys.
 
-**Type checking and build**: `tsc --noEmit` clean in every package, `next build` succeeds (45 routes).
+**Type checking and build**: `tsc --noEmit` clean in every package, `next build` succeeds (51 routes).
 
 **Mobile**: `tsc --noEmit` clean, Android JavaScript bundle exports successfully (`expo export`). Not yet run on a device.
 

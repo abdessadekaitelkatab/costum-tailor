@@ -52,6 +52,8 @@ update public.profiles set role = 'super_admin' where email = 'you@example.com';
 ```
 After that, add team members from `/admin/employees` (they first sign up as customers).
 
+**Clients who come to the shop**: `/admin/customers` → *Nouveau client (boutique)* registers a client with no online account (consent required). Staff then enter the measurements and can place an in-shop order from the client's page.
+
 **Supabase Auth settings** (dashboard → Authentication → URL configuration):
 - Site URL: your public site URL.
 - Redirect URLs: `https://<your-domain>/auth/callback` (and `http://localhost:3000/auth/callback` for local work).
