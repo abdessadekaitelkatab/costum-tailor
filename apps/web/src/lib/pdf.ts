@@ -2,7 +2,7 @@ import 'server-only';
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 
 /** Standard PDF fonts only cover Latin (WinAnsi). Arabic text is not drawable with them, so sheets are produced in FR/EN. */
-const safe = (s: unknown) => String(s ?? '').normalize('NFC').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '?');
+export const safe = (s: unknown) => String(s ?? '').normalize('NFC').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '?');
 
 export async function newDoc(title: string) {
   const doc = await PDFDocument.create();

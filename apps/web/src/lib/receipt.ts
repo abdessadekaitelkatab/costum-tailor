@@ -1,6 +1,7 @@
 import 'server-only';
 import { formatDate, lt, type Locale, type LText } from '@ct/shared';
-import { newDoc, pdfResponse } from '@/lib/pdf';
+import { rgb } from 'pdf-lib';
+import { newDoc, pdfResponse, safe } from '@/lib/pdf';
 import { SITE_URL } from '@/lib/supabase/env';
 
 type L = LText | null;
@@ -27,51 +28,113 @@ export async function receiptPdf(d: ReceiptData, locale: Locale) {
   const dayTime = (iso: string | null) => (iso ? `${day(iso)}  ${formatDate(iso, loc, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' })}` : '-');
   const title = fr ? 'Bon de commande' : 'Order receipt';
 
+  const INK = rgb(0.067, 0.067, 0.067), IVORY = rgb(0.96, 0.95, 0.925), GOLD = rgb(0.71, 0.6, 0.44), STONE = rgb(0.5, 0.48, 0.45), LINE = rgb(0.86, 0.84, 0.8);
   const w = await newDoc(`${title} ${o.order_number}`);
-  w.header([d.company.legal_name, d.company.address ?? d.contact.address, d.contact.phone].filter(Boolean).join(' · ') || 'Tailleur sur mesure', `${title} N° ${o.order_number}`);
+  const P = w.page, M = 36, W = w.w, CW = W - 2 * M;
+  const txt = (s: string, x: number, y: number, size: number, f = w.font, color = INK) => P.drawText(safe(s), { x, y, size, font: f, color });
+  const right = (s: string, xr: number, y: number, size: number, f = w.font, color = INK) => txt(s, xr - f.widthOfTextAtSize(safe(s), size), y, size, f, color);
+  const rule = (y: number, color = LINE, t = 0.6) => P.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: t, color });
+  const label = (s: string, x: number, y: number, color = STONE) => txt(s.toUpperCase(), x, y, 6.5, w.font, color);
+  const wrap = (s: string, size: number, maxW: number) => {
+    const out: string[] = []; let line = '';
+    for (const word of safe(s).split(' ')) { const t2 = line ? `${line} ${word}` : word; if (w.font.widthOfTextAtSize(t2, size) > maxW && line) { out.push(line); line = word; } else line = t2; }
+    if (line) out.push(line); return out;
+  };
 
-  w.boxes([[fr ? 'Client' : 'Client', c.full_name ?? '-'], [fr ? 'Téléphone' : 'Phone', c.phone ?? '-'], [fr ? 'Remise' : 'Handover',
-    o.delivery_method === 'delivery' ? `${fr ? 'Livraison' : 'Delivery'} · ${[o.delivery_address?.city].filter(Boolean).join('')}` : (fr ? 'Retrait en boutique' : 'Pickup')]], { size: 10.5 });
-  if (o.delivery_method === 'delivery' && o.delivery_address?.line1) w.text(`${fr ? 'Adresse' : 'Address'} : ${o.delivery_address.line1}, ${o.delivery_address.city ?? ''}`, { size: 9 });
+  // header band
+  const top = w.h;
+  P.drawRectangle({ x: 0, y: top - 74, width: W, height: 74, color: INK });
+  txt('COSTUM', M, top - 40, 20, w.serif, IVORY);
+  txt('TAILOR', M + w.serif.widthOfTextAtSize('COSTUM ', 20), top - 40, 20, w.serif, GOLD);
+  txt([d.company.address ?? d.contact.address, d.contact.phone].filter(Boolean).join('  ·  ') || (fr ? 'Tailleur sur mesure' : 'Bespoke tailor'), M, top - 56, 7.5, w.font, rgb(0.75, 0.73, 0.7));
+  right(title.toUpperCase(), W - M, top - 30, 7, w.font, GOLD);
+  right(`N° ${o.order_number}`, W - M, top - 46, 14, w.bold, IVORY);
+  right(day(o.created_at), W - M, top - 60, 7.5, w.font, rgb(0.75, 0.73, 0.7));
+  let y = top - 74 - 22;
 
+  // client strip
+  const third = CW / 3;
+  const cells: [string, string][] = [[fr ? 'Client' : 'Client', c.full_name ?? '-'], [fr ? 'Téléphone' : 'Phone', c.phone ?? '-'],
+    [fr ? 'Remise' : 'Handover', o.delivery_method === 'delivery' ? `${fr ? 'Livraison' : 'Delivery'}${o.delivery_address?.city ? ` · ${o.delivery_address.city}` : ''}` : (fr ? 'Retrait en boutique' : 'Pickup in shop')]];
+  cells.forEach(([k, v], i) => { label(k, M + i * third, y); txt(v, M + i * third, y - 13, 10, w.bold); });
+  y -= 22;
+  if (o.delivery_method === 'delivery' && o.delivery_address?.line1) { txt(`${fr ? 'Adresse' : 'Address'} : ${o.delivery_address.line1}`, M, y - 4, 8.5, w.font, STONE); y -= 12; }
+  y -= 6; rule(y); y -= 18;
+
+  // garments
+  const LW = 72;
   for (const it of d.items) {
-    w.y -= 4;
-    w.title(`${lt(it.product, loc)}${it.quantity > 1 ? ` x${it.quantity}` : ''}  ·  ${money(it.line_total)}`);
-    w.line(fr ? 'Tissu' : 'Fabric', `${lt(it.fabric, loc)}${it.sku ? ` (${it.sku})` : ''}`);
+    txt(`${lt(it.product, loc)}${it.quantity > 1 ? `  x${it.quantity}` : ''}`, M, y, 12, w.serif);
+    right(money(it.line_total), W - M, y, 10.5, w.bold);
+    y -= 16;
+    const rows: [string, string][] = [[fr ? 'Tissu' : 'Fabric', `${lt(it.fabric, loc)}${it.sku ? ` (${it.sku})` : ''}`]];
     for (const part of PARTS) {
-      const rows = it.details.filter((x) => x.part === part && (x.text || x.value) && (!x.code || ON_RECEIPT.has(x.code)));
-      if (!rows.length) continue;
-      w.line((fr ? PART_FR : PART_EN)[part], rows.map((x) => `${lt(x.option, loc)} : ${x.text ?? lt(x.value, loc)}`).join('  /  '));
+      const xs = it.details.filter((x) => x.part === part && (x.text || x.value) && (!x.code || ON_RECEIPT.has(x.code)));
+      if (xs.length) rows.push([(fr ? PART_FR : PART_EN)[part], xs.map((x) => `${lt(x.option, loc)} : ${x.text ?? lt(x.value, loc)}`).join('  ·  ')]);
     }
-    if (it.profile) w.line(fr ? 'Mesures' : 'Measurements', it.profile);
+    for (const [k, v] of rows) {
+      label(k, M, y + 1, GOLD);
+      const lines = wrap(v, 8.5, CW - LW);
+      lines.forEach((l, j) => txt(l, M + LW, y - j * 11, 8.5));
+      y -= lines.length * 11 + 4;
+    }
+    y -= 6;
   }
-  if (o.customer_notes) { w.y -= 2; w.line(fr ? 'Notes' : 'Notes', o.customer_notes); }
+  if (o.customer_notes) { label(fr ? 'Notes' : 'Notes', M, y + 1, GOLD); const ls = wrap(o.customer_notes, 8.5, CW - LW); ls.forEach((l, j) => txt(l, M + LW, y - j * 11, 8.5)); y -= ls.length * 11 + 4; }
+  rule(y + 4); y -= 14;
 
-  w.y -= 6;
-  w.boxes([[fr ? 'Date de commande' : 'Order date', day(o.created_at)], [fr ? 'Date d’essai' : 'Fitting', dayTime(o.fitting_at)],
-    [fr ? 'Date d’échéance' : 'Due date', o.due_at ? dayTime(o.due_at) : day(o.estimated_completion)]], { size: 10 });
+  // dates + money in one block
+  const dates: [string, string][] = [[fr ? 'Commande' : 'Order', day(o.created_at)], [fr ? 'Date d’essai' : 'Fitting', dayTime(o.fitting_at)],
+    [fr ? 'Date d’échéance' : 'Due date', o.due_at ? dayTime(o.due_at) : day(o.estimated_completion)]];
+  dates.forEach(([k, v], i) => { label(k, M + i * third, y); txt(v, M + i * third, y - 13, 9.5, w.bold); });
+  y -= 30;
   const rest = Math.max(0, Number(o.total) - Number(o.paid));
-  w.boxes([['Total', money(o.total)], [fr ? 'Avance' : 'Advance', money(o.paid)], [fr ? 'Reste' : 'Balance', money(rest)]], { size: 15, height: 48, dark: 2 });
-  const extra = [Number(o.delivery_fee) ? `${fr ? 'Livraison' : 'Delivery'} ${money(o.delivery_fee)}` : '', Number(o.discount) ? `${fr ? 'Remise' : 'Discount'} -${money(o.discount)}` : ''].filter(Boolean).join(' · ');
-  if (extra) w.text(extra, { size: 8, color: 'stone' });
+  const bh = 40;
+  P.drawRectangle({ x: M, y: y - bh, width: CW, height: bh, borderColor: LINE, borderWidth: 0.6 });
+  P.drawRectangle({ x: M + 2 * third, y: y - bh, width: third, height: bh, color: INK });
+  ([['Total', money(o.total)], [fr ? 'Avance' : 'Advance', money(o.paid)], [fr ? 'Reste à payer' : 'Balance', money(rest)]] as [string, string][]).forEach(([k, v], i) => {
+    const x = M + i * third + 12, dark = i === 2;
+    label(k, x, y - 13, dark ? GOLD : STONE);
+    txt(v, x, y - 31, 13, w.bold, dark ? IVORY : INK);
+    if (i === 1) P.drawLine({ start: { x: M + third, y: y - bh + 8 }, end: { x: M + third, y: y - 8 }, thickness: 0.6, color: LINE });
+  });
+  y -= bh + 8;
+  const extra = [Number(o.delivery_fee) ? `${fr ? 'Livraison' : 'Delivery'} ${money(o.delivery_fee)}` : '', Number(o.discount) ? `${fr ? 'Remise' : 'Discount'} -${money(o.discount)}` : ''].filter(Boolean).join('  ·  ');
+  if (extra) { txt(extra, M, y - 4, 7.5, w.font, STONE); y -= 10; }
+  y -= 10;
 
+  // online follow-up
   if (c.claim_code) {
-    w.title(fr ? 'Suivre votre commande en ligne' : 'Follow your order online');
-    w.text(fr ? `Créez votre compte sur ${SITE_URL}, puis saisissez ce code dans "Mon compte" : vous verrez vos commandes, vos mesures et vos rendez-vous, et vous serez prévenu pour l'essayage et quand votre costume sera prêt.`
-      : `Create your account on ${SITE_URL}, then enter this code in "My account" to see your orders, measurements and appointments.`, { size: 9 });
-    w.y -= 12;
-    w.text(c.claim_code.replace(/(.{5})/, '$1 '), { size: 16, bold: true });
-    w.text(fr ? 'Code personnel : ne le partagez pas.' : 'Personal code: do not share it.', { size: 8, color: 'stone' });
+    const code = c.claim_code.replace(/(.{5})/, '$1 ');
+    const codeW = w.bold.widthOfTextAtSize(code, 14) + 24;
+    const lines = wrap(fr ? `Suivez votre commande en ligne : créez votre compte sur ${SITE_URL.replace(/^https?:\/\//, '')} et saisissez ce code dans "Mon compte".`
+      : `Follow your order online: create your account on ${SITE_URL.replace(/^https?:\/\//, '')} and enter this code in "My account".`, 8, CW - codeW - 28);
+    const hgt = Math.max(36, lines.length * 10 + 16);
+    P.drawRectangle({ x: M, y: y - hgt, width: CW, height: hgt, color: rgb(0.965, 0.95, 0.925) });
+    lines.forEach((l, j) => txt(l, M + 12, y - 15 - j * 10, 8));
+    P.drawRectangle({ x: W - M - codeW - 10, y: y - hgt + 8, width: codeW, height: hgt - 16, borderColor: GOLD, borderWidth: 0.8, color: rgb(1, 1, 1) });
+    txt(code, W - M - codeW - 10 + 12, y - hgt / 2 - 5, 14, w.bold);
+    y -= hgt + 14;
   }
-  w.y -= 18;
-  w.ensure(50);
-  const half = (w.w - 2 * w.m) / 2;
-  w.text(fr ? 'Signature du client' : 'Client signature', { size: 8, color: 'stone' });
-  w.y += 12;
-  w.text(fr ? 'Cachet de l’atelier' : 'Workshop stamp', { size: 8, color: 'stone', x: w.m + half });
-  w.y -= 34;
-  w.text(fr ? 'Les vêtements sur mesure sont confectionnés à vos mesures et ne sont pas repris, sauf défaut de confection. Merci de présenter ce reçu au retrait. Ce reçu n’est pas une facture.'
-    : 'Made-to-measure garments are cut to your measurements and are not returnable, except for workmanship defects. Please bring this receipt at pickup. This receipt is not an invoice.', { size: 7.5, color: 'stone' });
-  w.footer(`COSTUM TAILOR · ${o.order_number}`);
+
+  // signatures
+  y -= 22;
+  P.drawLine({ start: { x: M, y }, end: { x: M + 180, y }, thickness: 0.5, color: STONE });
+  P.drawLine({ start: { x: W - M - 180, y }, end: { x: W - M, y }, thickness: 0.5, color: STONE });
+  label(fr ? 'Signature du client' : 'Client signature', M, y - 10);
+  label(fr ? 'Cachet de l’atelier' : 'Workshop stamp', W - M - 180, y - 10);
+  y -= 26;
+  const legal = wrap(fr ? 'Vêtements confectionnés à vos mesures : non repris, sauf défaut de confection. Présentez ce reçu au retrait. Ce reçu n’est pas une facture.'
+    : 'Garments made to your measurements: not returnable, except for workmanship defects. Bring this receipt at pickup. This receipt is not an invoice.', 6.5, CW);
+  legal.forEach((l, j) => txt(l, M, y - j * 9, 6.5, w.font, STONE));
+  y -= legal.length * 9 + 4;
+  rule(y, LINE, 0.4);
+  txt(`COSTUM TAILOR  ·  ${o.order_number}`, M, y - 11, 6.5, w.font, STONE);
+  y -= 22;
+
+  // trim the page to its content: no empty half page
+  const bottom = Math.max(0, y);
+  P.setMediaBox(0, bottom, W, w.h - bottom);
+  P.setCropBox(0, bottom, W, w.h - bottom);
   return pdfResponse(await w.bytes(), `recu-${o.order_number}.pdf`);
 }
