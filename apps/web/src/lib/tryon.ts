@@ -45,7 +45,8 @@ export async function submitTryOn(sb: Sb, id: string, locale: Locale): Promise<s
   const res = await hf(`https://api.higgsfield.ai/${MODEL}`, { method: 'POST', body: JSON.stringify({ prompt: p.prompt, image_urls: [signed.signedUrl, ...(p.modelUrl ? [p.modelUrl] : [])], resolution: '1.5k', aspect_ratio: '3:4' }) });
   const j = await res.json().catch(() => null) as { request_id?: string; status_url?: string; detail?: unknown; message?: string } | null;
   if (!res.ok || !j?.request_id) {
-    const msg = `HF ${res.status}: ${JSON.stringify(j?.detail ?? j?.message ?? j).slice(0, 300)}`;
+    const raw = JSON.stringify(j?.detail ?? j?.message ?? j);
+    const msg = /not_enough_credits/.test(raw) ? 'Crédit Higgsfield insuffisant : ajoutez du crédit sur open.higgsfield.ai → Billing.' : res.status === 401 ? 'Clé Higgsfield refusée : vérifiez HF_KEY dans Hostinger.' : `HF ${res.status}: ${raw.slice(0, 300)}`;
     await sb.from('try_ons').update({ status: 'failed', error: msg }).eq('id', id);
     return msg;
   }
