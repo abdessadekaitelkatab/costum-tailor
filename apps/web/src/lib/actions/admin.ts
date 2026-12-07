@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { errorKey, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
+import { notifyOrder } from '../notify';
 
 export type AdminState = { error?: string; ok?: string } | undefined;
 const L = (fd: FormData): Locale => (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
@@ -16,7 +17,9 @@ const ltext = (fd: FormData, base: string) => Object.fromEntries((['fr', 'ar', '
 export async function transitionOrder(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
   const { error } = await sb.rpc('transition_order', { p_order: s(fd, 'order_id'), p_to: s(fd, 'to'), p_note: s(fd, 'note') || null });
-  return error ? err(t, error.message) : done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
+  if (error) return err(t, error.message);
+  if (s(fd, 'to') === 'ready') await notifyOrder(sb, s(fd, 'order_id'), 'ready', locale);
+  return done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
 }
 export async function assignOrder(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
@@ -265,12 +268,15 @@ function casablancaIso(local: string): string | null {
 }
 export async function setOrderSchedule(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
-  const { error } = await sb.rpc('set_order_schedule', { p_order: s(fd, 'order_id'), p_fitting_at: casablancaIso(s(fd, 'fitting_at')), p_due_at: casablancaIso(s(fd, 'due_at')) });
+  const { data: before } = await sb.from('orders').select('fitting_at').eq('id', s(fd, 'order_id')).maybeSingle();
+  const fit = casablancaIso(s(fd, 'fitting_at'));
+  const { error } = await sb.rpc('set_order_schedule', { p_order: s(fd, 'order_id'), p_fitting_at: fit, p_due_at: casablancaIso(s(fd, 'due_at')) });
   if (error) return err(t, error.message);
+  if (fit && (!before?.fitting_at || new Date(before.fitting_at).getTime() !== new Date(fit).getTime())) await notifyOrder(sb, s(fd, 'order_id'), 'fitting', locale);
   revalidatePath(`/${locale}/admin/orders/${s(fd, 'order_id')}`);
   return { ok: t('common.saved') };
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string }> {
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
   const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
@@ -290,5 +296,6 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
   }
   const orderId = (data as { order_id: string }).order_id;
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
-  return { orderId };
+  const wa = await notifyOrder(sb, orderId, 'receipt', locale);
+  return { orderId, waSent: wa.sent };
 }

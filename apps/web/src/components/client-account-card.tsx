@@ -25,6 +25,7 @@ export function ClientAccountCard({ locale, orderId, wa, name, order, receiptUrl
           <p>{r.status === 'created' ? t('shop.accountCreated') : t('shop.accountExists')}</p>
           <p className="text-ivory/70" dir="ltr">{r.email}{r.password && <> · <span className="font-mono text-ivory">{r.password}</span></>}</p>
           {r.confirm && <p className="text-ivory/70 text-xs">{t('shop.accountConfirmNote')}</p>}
+          {r.waSent && <p className="text-[#7BE0A0]">{t('shop.waAutoSent')}</p>}
           {wa ? <a className="btn bg-[#25D366] text-ink border-[#25D366] mt-2" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`}>{t('shop.accountSendWa')}</a>
             : <p className="text-ivory/70">{t('shop.waNoPhone')}</p>}
         </div>

@@ -4,8 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 import { makeT, type Locale } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { SITE_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from '../supabase/env';
+import { sendWhatsAppTemplate } from '../whatsapp';
 
-export interface ClientAccountResult { error?: string; status?: 'created' | 'exists'; email?: string; password?: string; confirm?: boolean }
+export interface ClientAccountResult { error?: string; status?: 'created' | 'exists'; email?: string; password?: string; confirm?: boolean; waSent?: boolean }
 
 const ALPHA = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const tempPassword = () => Array.from({ length: 10 }, () => ALPHA[randomInt(ALPHA.length)]).join('');
@@ -35,5 +36,6 @@ export async function createClientAccount(locale: Locale, orderId: string): Prom
   // Supabase answers an already-registered email with a user that has no identities (it does not reveal the account)
   if (!data.user || (data.user.identities ?? []).length === 0) return { status: 'exists', email };
   if (data.session) await anon.auth.signOut();
-  return { status: 'created', email, password, confirm: !data.session };
+  const wa = await sendWhatsAppTemplate(c.phone, 'ct_compte_client', [(c.full_name ?? '').split(' ')[0] || 'client', `${SITE_URL}/${c.locale ?? 'fr'}/login`, email, password]);
+  return { status: 'created', email, password, confirm: !data.session, waSent: wa.sent };
 }

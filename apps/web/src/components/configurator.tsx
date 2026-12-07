@@ -111,7 +111,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
     const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0 });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
-    router.push(`/${locale}/admin/orders/${r.orderId}?new=1`);
+    router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
   }
   async function saveDesign() {
     const sb = supabaseBrowser();

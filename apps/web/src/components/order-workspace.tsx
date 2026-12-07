@@ -9,13 +9,14 @@ import { H, StatusBadge } from './admin-bits';
 import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
+import { waNumber } from '@/lib/phone';
 
 type Area = 'admin' | 'workshop';
 const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as const;
 const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
 
 /** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
-export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean }) {
+export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean }) {
   const t = makeT(locale);
   const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone,is_walk_in)').eq('id', orderId).maybeSingle();
   if (!o) return null;
@@ -46,7 +47,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
     <div>
       {fresh && area === 'admin' && (
         <div className="bg-ink text-ivory p-5 md:p-6 mb-8 flex flex-wrap items-center justify-between gap-4" role="status">
-          <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p></div>
+          <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p>{waSent && <p className="text-sm text-[#7BE0A0] mt-1">{t('shop.waReceiptAutoSent')}</p>}</div>
           <div className="flex flex-wrap gap-2">
             <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} target="_blank" rel="noopener" className="btn bg-gold text-ink border-gold">{t('shop.printReceipt')}</a>
           </div>
@@ -254,14 +255,6 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
 }
 
 /** Moroccan numbers: 06/07 12 34 56 78 or +212 6... -> 2126...; other international numbers kept as typed. */
-function waNumber(phone: string | null) {
-  if (!phone) return null;
-  let d = phone.replace(/[^\d+]/g, '');
-  if (d.startsWith('+')) d = d.slice(1);
-  else if (d.startsWith('00')) d = d.slice(2);
-  else if (/^0[5-7]\d{8}$/.test(d)) d = `212${d.slice(1)}`;
-  return /^\d{9,15}$/.test(d) ? d : null;
-}
 /** ISO instant -> "YYYY-MM-DDTHH:mm" in Casablanca time, for datetime-local inputs. */
 function localInput(iso: string | null): string | undefined {
   if (!iso) return undefined;
