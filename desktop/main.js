@@ -12,7 +12,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1360, height: 880, minWidth: 900, minHeight: 600,
     title: 'COSTUM TAILOR', backgroundColor: '#F5F2EC',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true }, // plugins: built-in PDF viewer for receipts
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isOwn(url)) return { action: 'allow' };
