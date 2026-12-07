@@ -5,6 +5,7 @@ import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { ItemDetails, loadOrderItems, Timeline } from '@/components/order-parts';
+import { TryOnGallery } from '@/components/try-on-card';
 import { ActionForm } from '@/components/forms';
 import { requestAlteration } from '@/lib/actions/account';
 
@@ -29,6 +30,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
       <div className="grid lg:grid-cols-[1fr_300px] gap-10 mt-10">
         <div className="space-y-6 min-w-0">
           {items.map((it) => <ItemDetails key={it.id} item={it} locale={locale} defs={(defs ?? []) as MeasurementDefinition[]} unit={v.unit_pref} />)}
+          <TryOnGallery locale={locale} orderId={o.id} />
           <section className="card p-6">
             <h2 className="font-serif text-2xl">{t('account.alterations')}</h2>
             {alterations?.length ? <ul className="mt-4 space-y-2 text-sm">{alterations.map((a) => <li key={a.id} className="border-b hairline pb-2"><span className="badge me-2">{a.status}</span>{a.description}{a.response && <p className="text-stone mt-1">↳ {a.response}</p>}</li>)}</ul> : <p className="text-stone text-sm mt-2">{t('account.noAlterations')}</p>}

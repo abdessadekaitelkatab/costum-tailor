@@ -9,6 +9,7 @@ import { H, StatusBadge } from './admin-bits';
 import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
+import { TryOnCard } from './try-on-card';
 import { waNumber } from '@/lib/phone';
 
 type Area = 'admin' | 'workshop';
@@ -173,6 +174,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               {o.customer_notes && <p className="pt-2"><span className="text-stone">{t('admin.customerNotes')}:</span> {o.customer_notes}</p>}
             </section>
           )}
+          {area === 'admin' && customer && can(viewer, 'customers.view') && <TryOnCard locale={locale} orderId={o.id} customerId={customer.id} canCreate={can(viewer, 'orders.manage')} />}
           <section className="card p-5 text-sm space-y-1">
             <h2 className="label">{t('shop.schedule')}</h2>
             <p className="flex justify-between gap-3"><span className="text-stone">{t('shop.fittingAt')}</span><span>{o.fitting_at ? formatDate(o.fitting_at, locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '—'}</span></p>
