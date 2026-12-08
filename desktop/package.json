@@ -17,7 +17,7 @@
     "appId": "ma.costumtailor.desktop",
     "productName": "COSTUM TAILOR",
     "files": ["main.js", "config.json"],
-    "mac": { "category": "public.app-category.business", "icon": "build/icon.png", "identity": null, "target": ["dmg"] },
+    "mac": { "category": "public.app-category.business", "icon": "build/icon.png", "identity": "-", "target": ["dmg"] },
     "dmg": { "title": "COSTUM TAILOR" },
     "artifactName": "COSTUM-TAILOR-${version}-mac.${ext}"
   }

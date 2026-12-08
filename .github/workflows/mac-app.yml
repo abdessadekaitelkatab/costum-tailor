@@ -24,6 +24,8 @@ jobs:
           npm install --no-audit --no-fund
           npm run dist:mac
           ls -la dist
+          # ad-hoc signature check (Apple silicon refuses to run unsigned code)
+          for a in dist/*/COSTUM\ TAILOR.app; do codesign --verify --deep --strict --verbose=2 "$a"; done
       - uses: actions/upload-artifact@v4
         with: { name: costum-tailor-mac, path: desktop/dist/*.dmg }
       - name: Publish to the mac-latest release
