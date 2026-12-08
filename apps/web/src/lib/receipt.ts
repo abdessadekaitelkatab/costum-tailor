@@ -20,7 +20,7 @@ const PART_FR: Record<string, string> = { jacket: 'Veste', trousers: 'Pantalon',
 const PART_EN: Record<string, string> = { jacket: 'Jacket', trousers: 'Trousers', waistcoat: 'Waistcoat', shirt: 'Shirt', extras: 'Finishing' };
 
 /** The workshop's order receipt, laid out like the paper one (client, garment details per piece, dates, total / advance / balance). */
-export async function receiptPdf(d: ReceiptData, locale: Locale) {
+export async function receiptPdf(d: ReceiptData, locale: Locale, download = false) {
   const fr = locale !== 'en';
   const loc: Locale = fr ? 'fr' : 'en';
   const o = d.order, c = d.customer;
@@ -136,5 +136,5 @@ export async function receiptPdf(d: ReceiptData, locale: Locale) {
   const bottom = Math.max(0, y);
   P.setMediaBox(0, bottom, W, w.h - bottom);
   P.setCropBox(0, bottom, W, w.h - bottom);
-  return pdfResponse(await w.bytes(), `recu-${o.order_number}.pdf`);
+  return pdfResponse(await w.bytes(), `recu-${o.order_number}.pdf`, download);
 }

@@ -93,4 +93,4 @@ export class Writer {
   footer(s: string) { const pages = this.doc.getPages(); pages.forEach((p, i) => p.drawText(`${safe(s)} · ${i + 1}/${pages.length}`, { x: this.m, y: 24, size: 7, font: this.font, color: STONE })); }
   async bytes() { return this.doc.save(); }
 }
-export const pdfResponse = (bytes: Uint8Array, name: string) => new Response(new Blob([bytes as BlobPart], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^\w.-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } });
+export const pdfResponse = (bytes: Uint8Array, name: string, download = false) => new Response(new Blob([bytes as BlobPart], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="${name.replace(/[^\w.-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } });

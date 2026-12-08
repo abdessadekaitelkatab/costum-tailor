@@ -1,5 +1,6 @@
 // COSTUM TAILOR for macOS: opens the live site in a dedicated window.
 // Pages of the site stay in the app; any other link opens in the default browser.
+const path = require('path');
 const { app, BrowserWindow, shell, Menu } = require('electron');
 const { siteUrl, startPath } = require('./config.json');
 const SITE = new URL(siteUrl);
@@ -21,6 +22,11 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!isOwn(url)) { e.preventDefault(); shell.openExternal(url); }
+  });
+  // Receipts saved from the app go straight to Downloads and are shown in Finder (ready to drop into WhatsApp).
+  win.webContents.session.on('will-download', (_e, item) => {
+    item.setSavePath(path.join(app.getPath('downloads'), item.getFilename()));
+    item.once('done', (_ev, state) => { if (state === 'completed') shell.showItemInFolder(item.getSavePath()); });
   });
   win.loadURL(new URL(startPath, SITE).toString());
 }

@@ -11,5 +11,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const { data } = await sb.rpc('order_receipt', { p_token: token });
   if (!data) return new Response('Not found', { status: 404 });
   const locale: Locale = new URL(req.url).searchParams.get('locale') === 'en' ? 'en' : 'fr';
-  return receiptPdf(data as ReceiptData, locale);
+  return receiptPdf(data as ReceiptData, locale, new URL(req.url).searchParams.get('dl') === '1');
 }

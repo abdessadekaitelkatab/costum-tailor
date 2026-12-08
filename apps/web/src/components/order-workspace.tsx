@@ -3,6 +3,7 @@ import { makeT } from '@ct/shared';
 import type { Sb } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/auth';
 import { can } from '@/lib/auth';
+import { ReceiptShare } from '@/components/receipt-share';
 import { ItemDetails, loadOrderItems, Timeline } from './order-parts';
 import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
@@ -51,6 +52,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p>{waSent && <p className="text-sm text-[#7BE0A0] mt-1">{t('shop.waReceiptAutoSent')}</p>}</div>
           <div className="flex flex-wrap gap-2">
             <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} target="_blank" rel="noopener" className="btn bg-gold text-ink border-gold">{t('shop.printReceipt')}</a>
+            {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} wa={waNumber(customer.phone)} />}
           </div>
           {customer && <div className="basis-full"><ClientAccountCard locale={locale} orderId={o.id} wa={waNumber(customer.phone)} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
             receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} loginUrl={`${SITE_URL}/${locale}/login`} hasEmail={Boolean(customer.email)} /></div>}
@@ -187,7 +189,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               </ActionForm>
             )}
           </section>
-          {customer && area === 'admin' && <WhatsAppPanel locale={locale} phone={customer.phone} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
+          {customer && area === 'admin' && <WhatsAppPanel orderId={o.id} locale={locale} phone={customer.phone} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
             balance={formatMoney(Math.max(0, Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))), locale)} delivery={o.delivery_method === 'delivery'}
             fittingAt={o.fitting_at ?? fitting?.starts_at ?? null} receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} />}
 
@@ -264,7 +266,7 @@ function localInput(iso: string | null): string | undefined {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-function WhatsAppPanel({ locale, phone, name, order, balance, delivery, fittingAt, receiptUrl }: { locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string }) {
+function WhatsAppPanel({ orderId, locale, phone, name, order, balance, delivery, fittingAt, receiptUrl }: { orderId: string; locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string }) {
   const t = makeT(locale);
   const n = waNumber(phone);
   const date = fittingAt ? formatDate(fittingAt, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '';
@@ -279,6 +281,7 @@ function WhatsAppPanel({ locale, phone, name, order, balance, delivery, fittingA
       <h2 className="label">{t('shop.whatsapp')}</h2>
       {n ? <div className="flex flex-wrap gap-2">{msgs.map(([label, text]) => <a key={label} className="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(text)}`}>{label}</a>)}</div>
         : <p className="text-stone">{t('shop.waNoPhone')}</p>}
+      <div className="mt-3"><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} wa={n} /></div>
       <p className="text-xs text-stone mt-3">{t('shop.receiptLink')}:</p>
       <a className="text-xs link-u break-all" dir="ltr" href={receiptUrl} target="_blank" rel="noopener noreferrer">{receiptUrl}</a>
     </section>
