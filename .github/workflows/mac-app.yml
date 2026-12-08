@@ -11,7 +11,7 @@ permissions:
 concurrency: { group: mac-app, cancel-in-progress: true }
 jobs:
   dmg:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # arm64 runners were stuck in GitHub capacity queue; universal build works on Intel too
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
