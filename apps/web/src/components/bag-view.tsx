@@ -6,6 +6,7 @@ import { errorKey, formatMoney, lt, makeT, type TKey } from '@ct/shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag, useBag } from '@/lib/bag';
 import { GarmentArt } from './garment-art';
+import { fabricTexture, isCheck } from './ui';
 
 interface ProductLite { id: string; slug: string; name: LText; gender: Gender; parts: Part[]; is_demo: boolean }
 interface ProfileLite { id: string; name: string; gender: Gender }
@@ -60,7 +61,7 @@ export function BagView({ locale, signedIn }: { locale: Locale; signedIn: boolea
       <ul className="space-y-5">
         {lines.map(({ item, product, fabric, quote, error, missing }) => (
           <li key={item.key} className="card p-5 grid sm:grid-cols-[120px_1fr] gap-5">
-            <div className="bg-[#EFEBE3]">{product && <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} className="w-full" />}</div>
+            <div className="bg-[#EFEBE3]">{product && <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} texture={fabricTexture(fabric)} check={isCheck(fabric)} className="w-full" />}</div>
             <div className="min-w-0">
               <div className="flex justify-between gap-4"><h2 className="font-serif text-2xl">{product ? lt(product.name, locale) : '…'}</h2><span className="num">{quote ? formatMoney(quote.unit_price * item.quantity, locale) : '—'}</span></div>
               <p className="text-sm text-stone">{fabric && lt(fabric.name, locale)} · {item.quantity} × {quote ? formatMoney(quote.unit_price, locale) : '—'}</p>

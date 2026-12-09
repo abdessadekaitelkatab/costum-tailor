@@ -36,6 +36,10 @@ export function ProductCard({ p, locale, color }: { p: PC; locale: Locale; color
   );
 }
 
+/** Fabric photo URL (uploaded photo first), used as the cloth texture on garment drawings. */
+export function fabricTexture(f?: Pick<Fabric, 'image_path' | 'image_url'> | null) { return f ? (f.image_path ? publicStorageUrl(f.image_path) : f.image_url) || null : null; }
+export function isCheck(f?: Pick<Fabric, 'pattern'> | null) { const p = (f?.pattern ?? '').toLowerCase(); return p.includes('carreau') || p.includes('check') || p.includes('galles'); }
+
 export function Swatch({ f, size = 56 }: { f: Pick<Fabric, 'color_hex' | 'image_path' | 'image_url' | 'pattern'>; size?: number }) {
   const src = f.image_path ? publicStorageUrl(f.image_path) : f.image_url;
   const check = (f.pattern ?? '').toLowerCase().includes('carreau') || (f.pattern ?? '').toLowerCase().includes('check');

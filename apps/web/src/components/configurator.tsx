@@ -9,7 +9,7 @@ import { bag } from '@/lib/bag';
 import { staffPlaceOrderAction } from '@/lib/actions/admin';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
-import { Swatch } from './ui';
+import { Swatch, fabricTexture, isCheck } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
 export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string }
@@ -127,7 +127,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   return (
     <div className="grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14">
       <div className="lg:sticky lg:top-20 self-start bg-[#EFEBE3]">
-        <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} style={style} className="w-full max-h-[78vh]" title={t('config.preview')} />
+        <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} texture={fabricTexture(fabric)} check={isCheck(fabric)} style={style} className="w-full max-h-[78vh]" title={t('config.preview')} />
       </div>
       <div>
         <nav className="flex gap-1 overflow-x-auto border-b hairline" aria-label={t('config.title')}>
