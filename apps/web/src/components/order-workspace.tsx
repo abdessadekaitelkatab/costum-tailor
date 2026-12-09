@@ -4,6 +4,7 @@ import type { Sb } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/auth';
 import { can } from '@/lib/auth';
 import { ReceiptShare } from '@/components/receipt-share';
+import { SendToClient } from '@/components/send-to-client';
 import { ItemDetails, loadOrderItems, Timeline } from './order-parts';
 import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
@@ -52,6 +53,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p>{waSent && <p className="text-sm text-[#7BE0A0] mt-1">{t('shop.waReceiptAutoSent')}</p>}</div>
           <div className="flex flex-wrap gap-2">
             <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} target="_blank" rel="noopener" className="btn bg-gold text-ink border-gold">{t('shop.printReceipt')}</a>
+            {customer && <SendToClient dark locale={locale} orderId={o.id} wa={waNumber(customer.phone)} waText={t('shop.waReceiptMsg', { name: (customer.full_name ?? '').split(' ')[0], order: o.order_number, link: `${SITE_URL}/api/receipt/${o.receipt_token}` })} />}
             {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} wa={waNumber(customer.phone)} />}
           </div>
           {customer && <div className="basis-full"><ClientAccountCard locale={locale} orderId={o.id} wa={waNumber(customer.phone)} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
@@ -281,7 +283,7 @@ function WhatsAppPanel({ orderId, locale, phone, name, order, balance, delivery,
       <h2 className="label">{t('shop.whatsapp')}</h2>
       {n ? <div className="flex flex-wrap gap-2">{msgs.map(([label, text]) => <a key={label} className="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(text)}`}>{label}</a>)}</div>
         : <p className="text-stone">{t('shop.waNoPhone')}</p>}
-      <div className="mt-3"><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} wa={n} /></div>
+      <div className="mt-3 flex flex-wrap gap-3 items-start"><SendToClient locale={locale} orderId={orderId} wa={n} waText={msgs[0][1]} /><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} wa={n} /></div>
       <p className="text-xs text-stone mt-3">{t('shop.receiptLink')}:</p>
       <a className="text-xs link-u break-all" dir="ltr" href={receiptUrl} target="_blank" rel="noopener noreferrer">{receiptUrl}</a>
     </section>
