@@ -15,19 +15,23 @@ export default async function ShopOrderPick({ params, searchParams }: { params: 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await requirePermission(locale, 'orders.manage');
   const sb = (await supabaseServer())!;
-  const [{ data: c }, products] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts()]);
+  const [{ data: c }, products, { data: mp }] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts(), sb.from('measurement_profiles').select('gender').eq('user_id', id)]);
   if (!c) notFound();
+  // Models matching the client's measurement profiles come first (an order needs measurements of the same silhouette).
+  const has = new Set((mp ?? []).map((m) => m.gender as string));
+  const genders = (['men', 'women'] as const).slice().sort((a, b) => Number(has.has(b)) - Number(has.has(a)));
   return (
     <div>
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link></p>
       <h1 className="h-display text-4xl mt-1">{t('shop.newOrder')}</h1>
       <p className="text-stone mt-2 text-sm">{t('shop.newOrderLead')}</p>
-      {(['men', 'women'] as const).map((g) => {
+      {genders.map((g) => {
         const list = products.filter((p) => p.gender === g);
         if (!list.length) return null;
         return (
           <section key={g} className="mt-8">
             <h2 className="label">{t(`common.${g}`)}</h2>
+            {has.size > 0 && !has.has(g) && <p className="text-xs text-gold-dark -mt-1 mb-3">{t('shop.noMeasuresFor', { gender: t(`common.${g}`) })}</p>}
             <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
               {list.map((p) => {
                 const img = [...p.images].sort((a, b) => a.sort - b.sort)[0];

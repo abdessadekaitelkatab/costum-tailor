@@ -257,6 +257,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>
+          {shop && step === 'summary' && !profileId && <p className="text-sm mt-3 text-danger" role="alert">{t('shop.blockNoProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/order`}>{t('shop.otherModel')}</a> · <a className="link-u text-ink" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>}
           {msg && <p className="text-sm mt-3 text-danger" role="status">{msg}{shop && profileId && /mesure|measure|قياس/i.test(msg) && <> <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/measurements/${profileId}`}>{t('shop.editMeasurements')} →</a></>}</p>}
         </div>
       </div>
