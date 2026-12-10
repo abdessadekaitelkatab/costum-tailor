@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { errorKey, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { errorKey, MAIN_PATH, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { notifyOrder } from '../notify';
 
@@ -20,6 +20,34 @@ export async function transitionOrder(_: AdminState, fd: FormData): Promise<Admi
   if (error) return err(t, error.message);
   if (s(fd, 'to') === 'ready') await notifyOrder(sb, s(fd, 'order_id'), 'ready', locale);
   return done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
+}
+/** One click on a timeline step: walks the order forward through each step up to `to` (every step is checked by
+ *  transition_order on the server, so rules such as approved measurements still apply). */
+export async function advanceOrderTo(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const id = s(fd, 'order_id'), to = s(fd, 'to');
+  const target = MAIN_PATH.indexOf(to as (typeof MAIN_PATH)[number]);
+  if (target < 0) return err(t);
+  for (let guard = 0; guard < 12; guard++) {
+    const { data: o } = await sb.from('orders').select('status').eq('id', id).maybeSingle();
+    if (!o) return err(t, 'not_found');
+    const cur = o.status as string;
+    if (cur === to) break;
+    let next: string;
+    if (cur === 'alterations_required') next = target >= MAIN_PATH.indexOf('fitting') ? 'fitting' : 'in_production';
+    else { const i = MAIN_PATH.indexOf(cur as (typeof MAIN_PATH)[number]); if (i < 0 || i >= target) return err(t, 'invalid_transition'); next = MAIN_PATH[i + 1]; }
+    const { error } = await sb.rpc('transition_order', { p_order: id, p_to: next, p_note: null });
+    if (error) { revalidatePath(`/${locale}/${s(fd, 'area') || 'admin'}/orders/${id}`); return err(t, error.message); }
+    if (next === 'ready') await notifyOrder(sb, id, 'ready', locale);
+  }
+  return done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${id}`);
+}
+export async function deleteCustomer(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const { error } = await sb.rpc('delete_customer', { p_id: s(fd, 'customer_id') });
+  if (error) return err(t, error.message);
+  revalidatePath(`/${locale}/admin/customers`);
+  return { ok: t('clients.deleted') };
 }
 export async function assignOrder(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);

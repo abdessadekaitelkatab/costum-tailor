@@ -1,6 +1,7 @@
 import type { LText, Locale, MeasurementDefinition, OrderStatus } from '@ct/shared';
 import { displayValue, formatDate, formatMoney, lt, makeT, MAIN_PATH, progressIndex } from '@ct/shared';
 import { GarmentArt } from './garment-art';
+import { StepButton } from './step-button';
 import type { Sb } from '@/lib/supabase/server';
 
 export interface ItemRow {
@@ -15,7 +16,7 @@ export async function loadOrderItems(sb: Sb, orderId: string): Promise<ItemRow[]
   return ((data ?? []) as unknown as (Omit<ItemRow, 'snapshot'> & { snapshot: ItemRow['snapshot'] | ItemRow['snapshot'][] })[]).map((r) => ({ ...r, snapshot: Array.isArray(r.snapshot) ? r.snapshot[0] ?? null : r.snapshot }));
 }
 
-export function Timeline({ status, statuses, history, locale }: { status: string; statuses: OrderStatus[]; history: { to_status: string; created_at: string }[]; locale: Locale }) {
+export function Timeline({ status, statuses, history, locale, advance }: { status: string; statuses: OrderStatus[]; history: { to_status: string; created_at: string }[]; locale: Locale; advance?: { orderId: string; area: string } }) {
   const t = makeT(locale);
   const at = progressIndex(status);
   const when = new Map(history.map((h) => [h.to_status, h.created_at]));
@@ -28,6 +29,8 @@ export function Timeline({ status, statuses, history, locale }: { status: string
           <span className={`absolute -start-[7px] top-1.5 w-3 h-3 rounded-full ${i < at ? 'bg-ink' : i === at ? 'bg-gold ring-4 ring-gold/25' : 'bg-line'}`} />
           <p className={i <= at ? '' : 'text-stone'}>{name(c)}{status === 'alterations_required' && c === 'fitting' && <span className="badge ms-2">{name('alterations_required')}</span>}</p>
           {when.get(c) && <p className="text-xs text-stone">{formatDate(when.get(c)!, locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
+          {advance && i === at + 1 && <StepButton orderId={advance.orderId} area={advance.area} locale={locale} to={c} primary label={`✓ ${t('status.markStep', { step: name(c) })}`} pendingLabel={t('common.saving')} />}
+          {advance && i > at + 1 && <StepButton orderId={advance.orderId} area={advance.area} locale={locale} to={c} label={t('status.jumpTo')} pendingLabel={t('common.saving')} />}
         </li>
       ))}
     </ol>

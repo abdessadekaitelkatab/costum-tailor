@@ -171,7 +171,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
             ) : <p className="text-sm text-stone">—</p>}
           </section>
 
-          <section><h2 className="label">{t('status.timeline')}</h2><Timeline status={o.status} statuses={st} history={history ?? []} locale={locale} /></section>
+          <section><h2 className="label">{t('status.timeline')}</h2><Timeline status={o.status} statuses={st} history={history ?? []} locale={locale} advance={o.status !== 'cancelled' ? { orderId: o.id, area } : undefined} /></section>
 
           {customer && (
             <section className="card p-5 text-sm space-y-1">
