@@ -71,7 +71,7 @@ export const fr = {
     viewOrder: 'Suivre ma commande', bookFitting: 'Prendre rendez-vous', fee: 'Frais de livraison', free: 'Offerts', signInFirst: 'Connectez-vous pour finaliser votre commande.',
   },
   account: {
-    title: 'Mon compte', overview: 'Aperçu', profile: 'Informations personnelles', addresses: 'Adresses', measurements: 'Mesures', designs: 'Mes modèles', orders: 'Mes commandes',
+    live: 'Suivi en direct', title: 'Mon compte', overview: 'Aperçu', profile: 'Informations personnelles', addresses: 'Adresses', measurements: 'Mesures', designs: 'Mes modèles', orders: 'Mes commandes',
     payments: 'Paiements', invoices: 'Factures', appointments: 'Rendez-vous', alterations: 'Retouches', notifications: 'Notifications', settings: 'Paramètres',
     welcome: 'Bonjour {name}', noOrders: 'Vous n’avez pas encore de commande.', startDesign: 'Créer un costume', reorder: 'Commander à nouveau', tracking: 'Suivi',
     orderPlaced: 'Commandée le {date}', estimated: 'Fin estimée', paid: 'Réglé', remaining: 'Reste à payer', requestAlteration: 'Demander une retouche',

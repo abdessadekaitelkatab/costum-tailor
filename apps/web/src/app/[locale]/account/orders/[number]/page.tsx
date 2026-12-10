@@ -5,6 +5,7 @@ import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { ItemDetails, loadOrderItems, Timeline } from '@/components/order-parts';
+import { LiveRefresh } from '@/components/live-refresh';
 import { TryOnGallery } from '@/components/try-on-card';
 import { ActionForm } from '@/components/forms';
 import { requestAlteration } from '@/lib/actions/account';
@@ -43,6 +44,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
           </section>
         </div>
         <aside className="space-y-8">
+          <LiveRefresh label={t('account.live')} />
           <section><h2 className="label">{t('status.timeline')}</h2><Timeline status={o.status} statuses={(statuses ?? []) as OrderStatus[]} history={history ?? []} locale={locale} /></section>
           <section className="card p-5 text-sm space-y-2">
             <div className="flex justify-between"><span>{t('common.total')}</span><span className="num">{formatMoney(o.total, locale)}</span></div>

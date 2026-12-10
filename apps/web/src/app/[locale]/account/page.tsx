@@ -7,6 +7,7 @@ import { Empty } from '@/components/ui';
 import { ActionForm } from '@/components/forms';
 import { claimWalkInRecord } from '@/lib/actions/account';
 
+import { LiveRefresh } from '@/components/live-refresh';
 export default async function AccountHome({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ denied?: string; code?: string }> }) {
   const { locale, t } = await i18n(params);
   const v = await requireViewer(locale);
@@ -22,6 +23,7 @@ export default async function AccountHome({ params, searchParams }: { params: Pr
   return (
     <div>
       {denied && <p className="mb-6 border border-gold/60 bg-gold/10 px-4 py-3 text-sm">{t('admin.noAccess')}</p>}
+      <LiveRefresh label={t('account.live')} />
       <h1 className="h-display text-5xl">{t('account.welcome', { name: (v.full_name ?? '').split(' ')[0] || '' })}</h1>
       <div className="grid sm:grid-cols-3 gap-4 mt-8">
         <Link href={`/${locale}/account/orders`} className="card p-5"><p className="label">{t('account.orders')}</p><p className="font-serif text-4xl">{orders?.length ?? 0}</p></Link>
