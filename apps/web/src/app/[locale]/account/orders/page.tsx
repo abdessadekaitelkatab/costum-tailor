@@ -16,7 +16,7 @@ export default async function Orders({ params }: { params: Promise<{ locale: str
   const st = new Map((statuses as OrderStatus[] ?? []).map((s) => [s.code, s]));
   return (
     <div>
-      <h1 className="h-display text-5xl mb-8">{t('account.orders')}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl mb-8">{t('account.orders')}</h1>
       {orders?.length ? (
         <div className="overflow-x-auto"><table className="table"><thead><tr><th>N°</th><th>{t('admin.items')}</th><th>{t('common.status')}</th><th className="num">{t('common.total')}</th><th className="num">{t('account.remaining')}</th></tr></thead><tbody>
           {orders.map((o) => (

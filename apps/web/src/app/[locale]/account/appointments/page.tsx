@@ -13,7 +13,7 @@ export default async function MyAppointments({ params }: { params: Promise<{ loc
   const { data } = await sb.from('appointments').select('*, order:orders(order_number)').eq('customer_id', v.id).order('starts_at', { ascending: false });
   return (
     <div>
-      <div className="flex justify-between items-end gap-4 mb-8"><h1 className="h-display text-5xl">{t('account.appointments')}</h1><Link href={`/${locale}/appointments`} className="btn btn-primary btn-sm">{t('appt.book')}</Link></div>
+      <div className="flex flex-wrap justify-between items-end gap-4 mb-8"><h1 className="h-display text-4xl sm:text-5xl">{t('account.appointments')}</h1><Link href={`/${locale}/appointments`} className="btn btn-primary btn-sm">{t('appt.book')}</Link></div>
       {data?.length ? <ul className="divide-y hairline border-y hairline">{data.map((a) => (
         <li key={a.id} className="py-4 flex flex-wrap gap-4 justify-between items-center">
           <div><p className="font-medium">{t(`appt.${a.kind}` as 'appt.fitting')}</p><p className="text-sm text-stone">{formatDate(a.starts_at, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' } as Intl.DateTimeFormatOptions)}{a.order?.order_number && ` · ${a.order.order_number}`}</p></div>

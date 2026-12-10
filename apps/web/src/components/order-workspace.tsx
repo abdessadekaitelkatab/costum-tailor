@@ -63,7 +63,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{area === 'admin' ? t('admin.orders') : t('workshop.title')}</p>
-          <h1 className="h-display text-5xl mt-1" dir="ltr">{o.order_number}</h1>
+          <h1 className="h-display text-4xl sm:text-5xl mt-1" dir="ltr">{o.order_number}</h1>
           <p className="text-stone mt-2 text-sm">{t('admin.placed')} {formatDate(o.created_at, locale)}{o.estimated_completion && ` · ${t('account.estimated')}: ${formatDate(o.estimated_completion, locale)}`}</p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">

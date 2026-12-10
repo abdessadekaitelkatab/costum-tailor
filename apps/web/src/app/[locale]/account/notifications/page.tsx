@@ -13,7 +13,7 @@ export default async function Notifications({ params }: { params: Promise<{ loca
   const { data } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(100);
   return (
     <div>
-      <div className="flex justify-between items-end gap-4 mb-8"><h1 className="h-display text-5xl">{t('account.notifications')}</h1>
+      <div className="flex justify-between items-end gap-4 mb-8"><h1 className="h-display text-4xl sm:text-5xl">{t('account.notifications')}</h1>
         <form action={markNotificationsRead}><input type="hidden" name="locale" value={locale} /><button className="btn btn-ghost btn-sm">{t('account.markRead')}</button></form></div>
       {data?.length ? <ul className="divide-y hairline border-y hairline">{data.map((n) => (
         <li key={n.id} className={`py-4 flex gap-4 ${n.read_at ? 'text-stone' : ''}`}>

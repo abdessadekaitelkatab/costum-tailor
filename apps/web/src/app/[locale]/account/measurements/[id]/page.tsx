@@ -24,7 +24,7 @@ export default async function EditProfile({ params, searchParams }: { params: Pr
   return (
     <div>
       <p className="eyebrow">{t('measure.profiles')}</p>
-      <h1 className="h-display text-5xl mt-2">{profile.name}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl mt-2">{profile.name}</h1>
       <p className="text-stone mt-2 mb-6">{profile.is_verified ? t('measure.verified') : t('measure.notVerified')}{parts && ` · ${t('measure.forGarment', { garment: parts.map((p) => t(`parts.${p}`)).join(' + ') })}`}</p>
       <MeasurementEditor locale={locale} profile={profile as MeasurementProfile} definitions={d} values={Object.fromEntries((vals ?? []).map((x) => [x.definition_code, Number(x.value_cm)]))} unit={v.unit_pref} focusParts={parts} next={next} />
       {hist && hist.length > 0 && (

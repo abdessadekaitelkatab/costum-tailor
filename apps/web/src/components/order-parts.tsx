@@ -44,7 +44,7 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
   const name = (code: string) => lt(defs.find((d) => d.code === code)?.name, locale) || code;
   return (
     <article className="card p-5 md:p-6 grid md:grid-cols-[160px_1fr] gap-6">
-      <div className="bg-[#EFEBE3]"><GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} /></div>
+      <div className="bg-[#EFEBE3] max-w-[200px] w-full mx-auto md:max-w-none"><GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} /></div>
       <div className="min-w-0">
         <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><p className="num">{formatMoney(item.line_total, locale)}</p></div>
         <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)} · <span dir="ltr">{f.sku}</span> · {f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>

@@ -14,7 +14,7 @@ export default async function Measurements({ params }: { params: Promise<{ local
   const { data: profiles } = await sb.from('measurement_profiles').select('*, values:measurement_values(count)').order('created_at');
   return (
     <div>
-      <div className="flex flex-wrap justify-between items-end gap-4 mb-2"><h1 className="h-display text-5xl">{t('measure.title')}</h1><Link href={`/${locale}/account/measurements/new`} className="btn btn-primary">{t('measure.newProfile')}</Link></div>
+      <div className="flex flex-wrap justify-between items-end gap-4 mb-2"><h1 className="h-display text-4xl sm:text-5xl">{t('measure.title')}</h1><Link href={`/${locale}/account/measurements/new`} className="btn btn-primary">{t('measure.newProfile')}</Link></div>
       <p className="text-stone mb-8">{t('measure.lead')}</p>
       {profiles?.length ? (
         <ul className="grid sm:grid-cols-2 gap-4">{profiles.map((p) => (

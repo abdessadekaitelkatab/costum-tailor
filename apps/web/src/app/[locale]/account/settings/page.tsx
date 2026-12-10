@@ -11,7 +11,7 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
   const { data: p } = await sb.from('profiles').select('*').eq('id', v.id).single();
   return (
     <div className="max-w-xl">
-      <h1 className="h-display text-5xl mb-8">{t('account.settings')}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl mb-8">{t('account.settings')}</h1>
       <ActionForm action={updateProfile} submit={t('common.save')} pendingLabel={t('common.saving')} className="space-y-5">
         <input type="hidden" name="locale" value={locale} />
         <div><label className="label" htmlFor="fn">{t('auth.fullName')}</label><input id="fn" name="full_name" defaultValue={p?.full_name ?? ''} className="field" /></div>

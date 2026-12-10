@@ -11,7 +11,7 @@ export default async function Addresses({ params }: { params: Promise<{ locale: 
   const { data } = await sb.from('addresses').select('*').order('created_at');
   return (
     <div>
-      <h1 className="h-display text-5xl mb-8">{t('account.addresses')}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl mb-8">{t('account.addresses')}</h1>
       <ul className="grid sm:grid-cols-2 gap-4">{data?.map((a) => (
         <li key={a.id} className="card p-5 text-sm">
           <p className="font-medium">{a.label || a.recipient} {a.is_default && <span className="badge ms-2">{t('account.defaultAddress')}</span>}</p>

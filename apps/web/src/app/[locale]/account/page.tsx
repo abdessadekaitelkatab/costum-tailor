@@ -24,13 +24,13 @@ export default async function AccountHome({ params, searchParams }: { params: Pr
     <div>
       {denied && <p className="mb-6 border border-gold/60 bg-gold/10 px-4 py-3 text-sm">{t('admin.noAccess')}</p>}
       <LiveRefresh label={t('account.live')} />
-      <h1 className="h-display text-5xl">{t('account.welcome', { name: (v.full_name ?? '').split(' ')[0] || '' })}</h1>
-      <div className="grid sm:grid-cols-3 gap-4 mt-8">
-        <Link href={`/${locale}/account/orders`} className="card p-5"><p className="label">{t('account.orders')}</p><p className="font-serif text-4xl">{orders?.length ?? 0}</p></Link>
-        <Link href={`/${locale}/account/measurements`} className="card p-5"><p className="label">{t('account.measurements')}</p><p className="font-serif text-4xl">{profiles ?? 0}</p></Link>
-        <Link href={`/${locale}/account/notifications`} className="card p-5"><p className="label">{t('account.notifications')}</p><p className="font-serif text-4xl">{unread ?? 0}</p></Link>
+      <h1 className="h-display text-4xl sm:text-5xl">{t('account.welcome', { name: (v.full_name ?? '').split(' ')[0] || '' })}</h1>
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-6 sm:mt-8">
+        <Link href={`/${locale}/account/orders`} className="card p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.orders')}</p><p className="font-serif text-3xl sm:text-4xl">{orders?.length ?? 0}</p></Link>
+        <Link href={`/${locale}/account/measurements`} className="card p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.measurements')}</p><p className="font-serif text-3xl sm:text-4xl">{profiles ?? 0}</p></Link>
+        <Link href={`/${locale}/account/notifications`} className="card p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.notifications')}</p><p className="font-serif text-3xl sm:text-4xl">{unread ?? 0}</p></Link>
       </div>
-      <h2 className="font-serif text-3xl mt-12 mb-4">{t('account.orders')}</h2>
+      <h2 className="font-serif text-2xl sm:text-3xl mt-8 sm:mt-12 mb-4">{t('account.orders')}</h2>
       {orders?.length ? (
         <ul className="divide-y hairline border-y hairline">{orders.map((o) => (
           <li key={o.id}><Link href={`/${locale}/account/orders/${o.order_number}`} className="flex flex-wrap gap-4 justify-between py-4 hover:bg-ivory px-2">
@@ -41,7 +41,7 @@ export default async function AccountHome({ params, searchParams }: { params: Pr
         ))}</ul>
       ) : <Empty><p>{t('account.noOrders')}</p></Empty>}
       {v.role === 'customer' && (
-        <section id="link" className="card p-6 mt-10 max-w-xl">
+        <section id="link" className="card p-5 sm:p-6 mt-8 sm:mt-10 max-w-xl">
           <h2 className="font-serif text-2xl">{t('shop.linkTitle')}</h2>
           <p className="text-sm text-stone mt-2">{t('shop.linkLead')}</p>
           <ActionForm action={claimWalkInRecord} submit={t('shop.linkSubmit')} pendingLabel={t('common.saving')} className="mt-4">

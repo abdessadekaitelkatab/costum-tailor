@@ -9,7 +9,7 @@ export default async function NewProfile({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   return (
     <div className="max-w-xl">
-      <h1 className="h-display text-5xl">{t('measure.newProfile')}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl">{t('measure.newProfile')}</h1>
       <p className="text-stone mt-3">{t('measure.lead')}</p>
       <ActionForm action={createMeasurementProfile} submit={t('common.continue')} pendingLabel={t('common.saving')} className="mt-8 space-y-5">
         <input type="hidden" name="locale" value={locale} />

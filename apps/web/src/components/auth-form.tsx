@@ -13,7 +13,7 @@ export function AuthForm({ kind, locale, next }: { kind: Kind; locale: Locale; n
   const title = { signin: t('auth.signInTitle'), signup: t('auth.signUpTitle'), forgot: t('auth.resetTitle'), reset: t('auth.newPassword') }[kind];
   return (
     <div className="max-w-md mx-auto py-16 px-4">
-      <h1 className="h-display text-5xl text-center">{title}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl text-center">{title}</h1>
       <form action={action} className="mt-10 space-y-5">
         <input type="hidden" name="locale" value={locale} />
         {next && <input type="hidden" name="next" value={next} />}
