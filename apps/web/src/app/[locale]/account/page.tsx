@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatDate, formatMoney, lt, type OrderStatus } from '@ct/shared';
+import { formatDate, formatMoney, lt, MAIN_PATH, progressIndex, type OrderStatus } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -32,13 +32,18 @@ export default async function AccountHome({ params, searchParams }: { params: Pr
       </div>
       <h2 className="font-serif text-2xl sm:text-3xl mt-8 sm:mt-12 mb-4">{t('account.orders')}</h2>
       {orders?.length ? (
-        <ul className="divide-y hairline border-y hairline">{orders.map((o) => (
-          <li key={o.id}><Link href={`/${locale}/account/orders/${o.order_number}`} className="flex flex-wrap gap-4 justify-between py-4 hover:bg-ivory px-2">
-            <span><span className="font-medium" dir="ltr">{o.order_number}</span><span className="block text-xs text-stone">{t('account.orderPlaced', { date: formatDate(o.created_at, locale) })}</span></span>
-            <span className="badge self-center">{lt(st.get(o.status)?.name, locale)}</span>
-            <span className="num self-center">{formatMoney(o.total, locale)}</span>
-          </Link></li>
-        ))}</ul>
+        <ul className="space-y-3">{orders.map((o) => { const at = progressIndex(o.status); const pct = o.status === 'cancelled' ? 0 : Math.round(((at + 1) / MAIN_PATH.length) * 100); return (
+          <li key={o.id} className="card p-4 sm:p-5">
+            <div className="flex flex-wrap gap-3 justify-between items-start">
+              <span><span className="font-medium" dir="ltr">{o.order_number}</span><span className="block text-xs text-stone">{t('account.orderPlaced', { date: formatDate(o.created_at, locale) })}</span></span>
+              <span className="badge">{lt(st.get(o.status)?.name, locale)}</span>
+            </div>
+            <div className="h-1.5 bg-line mt-4" aria-hidden><div className="h-1.5 bg-gold" style={{ width: `${pct}%` }} /></div>
+            <div className="flex flex-wrap gap-3 justify-between items-center mt-4">
+              <span className="num">{formatMoney(o.total, locale)}</span>
+              <Link href={`/${locale}/account/orders/${o.order_number}`} className="btn btn-primary btn-sm">{t('account.trackOrder')} →</Link>
+            </div>
+          </li>); })}</ul>
       ) : <Empty><p>{t('account.noOrders')}</p></Empty>}
       {v.role === 'customer' && (
         <section id="link" className="card p-5 sm:p-6 mt-8 sm:mt-10 max-w-xl">

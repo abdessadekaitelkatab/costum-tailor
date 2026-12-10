@@ -72,7 +72,7 @@ export const ar: Dict = {
     viewOrder: 'تتبع طلبي', bookFitting: 'احجز موعدا', fee: 'مصاريف التوصيل', free: 'مجانا', signInFirst: 'سجل الدخول لإتمام طلبك.',
   },
   account: {
-    live: 'تتبع مباشر', title: 'حسابي', overview: 'نظرة عامة', profile: 'المعلومات الشخصية', addresses: 'العناوين', measurements: 'المقاسات', designs: 'تصاميمي', orders: 'طلباتي',
+    trackOrder: 'تتبع طلبي', live: 'تتبع مباشر', title: 'حسابي', overview: 'نظرة عامة', profile: 'المعلومات الشخصية', addresses: 'العناوين', measurements: 'المقاسات', designs: 'تصاميمي', orders: 'طلباتي',
     payments: 'الأداءات', invoices: 'الفواتير', appointments: 'المواعيد', alterations: 'التعديلات', notifications: 'الإشعارات', settings: 'الإعدادات',
     welcome: 'مرحبا {name}', noOrders: 'لا توجد لديك طلبات بعد.', startDesign: 'صمم بدلة', reorder: 'اطلب مرة أخرى', tracking: 'التتبع',
     orderPlaced: 'طلب بتاريخ {date}', estimated: 'الانتهاء المتوقع', paid: 'المؤدى', remaining: 'الباقي', requestAlteration: 'طلب تعديل',

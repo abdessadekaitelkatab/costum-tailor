@@ -72,7 +72,7 @@ export const en: Dict = {
     viewOrder: 'Track my order', bookFitting: 'Book an appointment', fee: 'Delivery fee', free: 'Free', signInFirst: 'Sign in to complete your order.',
   },
   account: {
-    live: 'Live tracking', title: 'My account', overview: 'Overview', profile: 'Personal information', addresses: 'Addresses', measurements: 'Measurements', designs: 'My designs', orders: 'My orders',
+    trackOrder: 'Track my order', live: 'Live tracking', title: 'My account', overview: 'Overview', profile: 'Personal information', addresses: 'Addresses', measurements: 'Measurements', designs: 'My designs', orders: 'My orders',
     payments: 'Payments', invoices: 'Invoices', appointments: 'Appointments', alterations: 'Alterations', notifications: 'Notifications', settings: 'Settings',
     welcome: 'Hello {name}', noOrders: 'You have no orders yet.', startDesign: 'Create a suit', reorder: 'Order again', tracking: 'Tracking',
     orderPlaced: 'Ordered on {date}', estimated: 'Estimated completion', paid: 'Paid', remaining: 'Balance due', requestAlteration: 'Request an alteration',
