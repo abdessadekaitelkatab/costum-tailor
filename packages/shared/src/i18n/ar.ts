@@ -107,7 +107,7 @@ export const ar: Dict = {
     assigned: 'مسند إلى', unassigned: 'غير مسند', recordPayment: 'تسجيل أداء', amount: 'المبلغ', method: 'الطريقة', reference: 'المرجع', kind: 'النوع',
     deposit: 'عربون', balancePay: 'الباقي', full: 'كامل', refund: 'استرجاع', issueInvoice: 'إصدار الفاتورة', techSheet: 'البطاقة التقنية (PDF)',
     internalNotes: 'ملاحظات داخلية', customerNotes: 'تعليمات الزبون', measurementsReview: 'مراجعة المقاسات', approve: 'مصادقة', needsReview: 'تحتاج مراجعة',
-    corrections: 'تصحيحات (سم)', role: 'الدور', inviteInfo: 'لإضافة عضو: ينشئ حساب زبون، ثم تغير دوره هنا.', noAccess: 'ليس لديك صلاحية لهذه الصفحة.',
+    corrections: 'تصحيحات (سم)', role: 'الدور', staffCreate: 'إنشاء حساب للورشة / الفريق', staffCreateLead: 'ينشئ الحساب بكلمة مرور مؤقتة. «رئيس الورشة» يرى كل الطلبات مع القياسات والموديل والثوب والخيارات والتواريخ.', staffCreated: 'تم إنشاء الحساب. أعط هذه المعلومات للشخص:', staffLogin: 'الدخول', staffTempPassword: 'كلمة المرور المؤقتة', staffPasswordNote: 'تظهر مرة واحدة فقط. يمكنه تغييرها بعد أول دخول.', staffAnother: 'إنشاء حساب آخر', staffExists: 'يوجد حساب بهذا البريد: استعمل «تعيين الدور» أسفله.', inviteInfo: 'لإضافة عضو: ينشئ حساب زبون، ثم تغير دوره هنا.', noAccess: 'ليس لديك صلاحية لهذه الصفحة.',
     transitions: 'الانتقالات المسموحة', notify: 'إشعار الزبون', visible: 'مرئي للزبون', paymentMethods: 'طرق الأداء', depositPercent: 'العربون (%)',
     deliveryFee: 'مصاريف التوصيل (درهم)', hours: 'أوقات العمل', contact: 'الاتصال', bank: 'المعلومات البنكية', requiresConfig: 'يتطلب معرفات التاجر',
     filterStatus: 'كل الحالات', searchOrders: 'رقم الطلب، الزبون…', customer: 'الزبون', items: 'القطع', placed: 'بتاريخ', verifyProfile: 'تعليم كمتحقق منه',
@@ -173,7 +173,7 @@ export const ar: Dict = {
     demoData: 'بيانات تجريبية',
   },
   workshop: {
-    title: 'الورشة', myOrders: 'طلباتي', allOrders: 'كل الطلبات', due: 'التسليم في', measurements: 'بطاقة المقاسات', fabric: 'الثوب', design: 'المواصفات',
+    received: 'تاريخ الاستلام', emptyAll: 'لا توجد طلبات جارية.', title: 'الورشة', myOrders: 'طلباتي', allOrders: 'كل الطلبات', due: 'التسليم في', measurements: 'بطاقة المقاسات', fabric: 'الثوب', design: 'المواصفات',
     notes: 'ملاحظات الورشة', addNote: 'إضافة ملاحظة', reportIssue: 'التبليغ عن مشكل', fittingResult: 'نتيجة القياس التجريبي', measurementIssue: 'مشكل في المقاسات',
     requestAlteration: 'طلب تعديل', taskStatus: 'تقدم المهمة', todo: 'للإنجاز', in_progress: 'جارية', blocked: 'متوقفة', done: 'منتهية',
     original: 'إدخال الزبون', corrected: 'مصحح', empty: 'لا توجد طلبات مسندة إليك.', deadline: 'الأجل',

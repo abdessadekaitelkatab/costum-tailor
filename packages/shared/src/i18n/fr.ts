@@ -106,7 +106,7 @@ export const fr = {
     assigned: 'Attribuée à', unassigned: 'Non attribuée', recordPayment: 'Enregistrer un paiement', amount: 'Montant', method: 'Mode', reference: 'Référence', kind: 'Type',
     deposit: 'Acompte', balancePay: 'Solde', full: 'Intégral', refund: 'Remboursement', issueInvoice: 'Émettre la facture', techSheet: 'Fiche technique (PDF)',
     internalNotes: 'Notes internes', customerNotes: 'Instructions client', measurementsReview: 'Vérification des mesures', approve: 'Valider', needsReview: 'À revoir',
-    corrections: 'Corrections (cm)', role: 'Rôle', inviteInfo: 'Pour ajouter un membre : il crée un compte client, puis vous changez son rôle ici.', noAccess: 'Vous n’avez pas accès à cette page.',
+    corrections: 'Corrections (cm)', role: 'Rôle', staffCreate: 'Créer un compte atelier / équipe', staffCreateLead: 'Crée le compte avec un mot de passe provisoire. Le « Chef d’atelier » voit toutes les commandes avec les mesures, le modèle, le tissu, les options et les dates.', staffCreated: 'Compte créé. Donnez ces accès à la personne :', staffLogin: 'Connexion', staffTempPassword: 'Mot de passe provisoire', staffPasswordNote: 'Affiché une seule fois. Elle pourra le changer après sa première connexion.', staffAnother: 'Créer un autre compte', staffExists: 'Un compte existe déjà avec cet e-mail : utilisez « Attribuer un rôle » plus bas.', inviteInfo: 'Pour ajouter un membre : il crée un compte client, puis vous changez son rôle ici.', noAccess: 'Vous n’avez pas accès à cette page.',
     transitions: 'Transitions autorisées', notify: 'Notifier le client', visible: 'Visible client', paymentMethods: 'Moyens de paiement', depositPercent: 'Acompte (%)',
     deliveryFee: 'Frais de livraison (DH)', hours: 'Horaires', contact: 'Contact', bank: 'Coordonnées bancaires', requiresConfig: 'Nécessite des identifiants marchands',
     filterStatus: 'Tous les statuts', searchOrders: 'N° de commande, client…', customer: 'Client', items: 'Articles', placed: 'Passée le', verifyProfile: 'Marquer comme vérifié',
@@ -172,7 +172,7 @@ export const fr = {
     demoData: 'Données de démonstration',
   },
   workshop: {
-    title: 'Atelier', myOrders: 'Mes commandes', allOrders: 'Toutes les commandes', due: 'À rendre le', measurements: 'Fiche de mesures', fabric: 'Tissu', design: 'Spécifications',
+    received: 'Reçue le', emptyAll: 'Aucune commande en cours.', title: 'Atelier', myOrders: 'Mes commandes', allOrders: 'Toutes les commandes', due: 'À rendre le', measurements: 'Fiche de mesures', fabric: 'Tissu', design: 'Spécifications',
     notes: 'Notes de l’atelier', addNote: 'Ajouter une note', reportIssue: 'Signaler un problème', fittingResult: 'Résultat d’essayage', measurementIssue: 'Problème de mesures',
     requestAlteration: 'Demander une retouche', taskStatus: 'Avancement de la tâche', todo: 'À faire', in_progress: 'En cours', blocked: 'Bloquée', done: 'Terminée',
     original: 'Saisie client', corrected: 'Corrigée', empty: 'Aucune commande ne vous est attribuée.', deadline: 'Échéance',

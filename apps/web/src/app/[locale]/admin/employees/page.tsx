@@ -5,6 +5,8 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader, H } from '@/components/admin-bits';
 import { ActionForm } from '@/components/forms';
 import { setEmployeeActive, setRole } from '@/lib/actions/admin';
+import { StaffAccountCard } from '@/components/staff-account-card';
+import { SITE_URL } from '@/lib/supabase/env';
 
 export default async function AdminEmployees({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await i18n(params);
@@ -31,6 +33,7 @@ export default async function AdminEmployees({ params }: { params: Promise<{ loc
             <td>{p.id !== v.id && <form action={setEmployeeActive}><H locale={locale} /><input type="hidden" name="user_id" value={p.id} /><input type="hidden" name="active" value={String(!active)} /><button className="btn btn-ghost btn-sm">{active ? t('common.inactive') : t('common.active')}</button></form>}</td>
           </tr>); })}</tbody>
       </table></div>
+      <StaffAccountCard locale={locale} roles={assignable.filter((r) => r.is_staff).map((r) => ({ code: r.code, name: roleName(r.code) }))} loginUrl={`${SITE_URL}/${locale}/login`} />
       <ActionForm action={setRole} submit={t('admin.setRole')} pendingLabel={t('common.saving')} className="card p-6 mt-8 max-w-2xl" resetOnOk>
         <h2 className="font-serif text-2xl">{t('admin.setRole')}</h2>
         <p className="text-sm text-stone mt-1 mb-4">{t('admin.inviteInfo')} {t('admin.accessHint')}</p>

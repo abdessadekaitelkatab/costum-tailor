@@ -8,6 +8,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale, t } = await i18n(params);
   const v = await getViewer();
   if (v) {
+    // Workshop staff (chef d'atelier, tailleurs) land on the workshop; shop/admin staff on the administration.
+    if (can(v, 'workshop.access') && !can(v, 'orders.manage')) redirect(`/${locale}/workshop`);
     if (can(v, 'orders.view_all') || can(v, 'analytics.view') || can(v, 'customers.view')) redirect(`/${locale}/admin`);
     if (can(v, 'workshop.access')) redirect(`/${locale}/workshop`);
     redirect(`/${locale}/account`);

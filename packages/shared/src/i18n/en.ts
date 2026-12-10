@@ -107,7 +107,7 @@ export const en: Dict = {
     assigned: 'Assigned to', unassigned: 'Unassigned', recordPayment: 'Record a payment', amount: 'Amount', method: 'Method', reference: 'Reference', kind: 'Type',
     deposit: 'Deposit', balancePay: 'Balance', full: 'Full', refund: 'Refund', issueInvoice: 'Issue invoice', techSheet: 'Technical sheet (PDF)',
     internalNotes: 'Internal notes', customerNotes: 'Customer instructions', measurementsReview: 'Measurement review', approve: 'Approve', needsReview: 'Needs review',
-    corrections: 'Corrections (cm)', role: 'Role', inviteInfo: 'To add a member: they create a customer account, then you change their role here.', noAccess: 'You do not have access to this page.',
+    corrections: 'Corrections (cm)', role: 'Role', staffCreate: 'Create a workshop / team account', staffCreateLead: 'Creates the account with a temporary password. The “Workshop manager” sees every order with measurements, model, fabric, options and dates.', staffCreated: 'Account created. Give these details to the person:', staffLogin: 'Sign in', staffTempPassword: 'Temporary password', staffPasswordNote: 'Shown only once. They can change it after their first sign-in.', staffAnother: 'Create another account', staffExists: 'An account already exists with this email: use “Set role” below.', inviteInfo: 'To add a member: they create a customer account, then you change their role here.', noAccess: 'You do not have access to this page.',
     transitions: 'Allowed transitions', notify: 'Notify customer', visible: 'Visible to customer', paymentMethods: 'Payment methods', depositPercent: 'Deposit (%)',
     deliveryFee: 'Delivery fee (MAD)', hours: 'Opening hours', contact: 'Contact', bank: 'Bank details', requiresConfig: 'Requires merchant credentials',
     filterStatus: 'All statuses', searchOrders: 'Order no., customer…', customer: 'Customer', items: 'Items', placed: 'Placed', verifyProfile: 'Mark as verified',
@@ -173,7 +173,7 @@ export const en: Dict = {
     demoData: 'Demo data',
   },
   workshop: {
-    title: 'Workshop', myOrders: 'My orders', allOrders: 'All orders', due: 'Due', measurements: 'Measurement sheet', fabric: 'Fabric', design: 'Specifications',
+    received: 'Received', emptyAll: 'No open orders.', title: 'Workshop', myOrders: 'My orders', allOrders: 'All orders', due: 'Due', measurements: 'Measurement sheet', fabric: 'Fabric', design: 'Specifications',
     notes: 'Workshop notes', addNote: 'Add a note', reportIssue: 'Report an issue', fittingResult: 'Fitting result', measurementIssue: 'Measurement problem',
     requestAlteration: 'Request an alteration', taskStatus: 'Task progress', todo: 'To do', in_progress: 'In progress', blocked: 'Blocked', done: 'Done',
     original: 'Customer entry', corrected: 'Corrected', empty: 'No orders are assigned to you.', deadline: 'Deadline',
