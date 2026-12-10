@@ -14,11 +14,19 @@ const done = (t: ReturnType<typeof makeT>, path: string) => { revalidatePath(pat
 const ltext = (fd: FormData, base: string) => Object.fromEntries((['fr', 'ar', 'en'] as const).map((l) => [l, s(fd, `${base}_${l}`)]).filter(([, v]) => v));
 
 // ---------- orders ----------
+/** When an order is handed over (Livré), whatever is still owed is recorded as paid in the shop. */
+async function settleOnDelivery(sb: NonNullable<Awaited<ReturnType<typeof supabaseServer>>>, orderId: string) {
+  const { data: o } = await sb.from('orders').select('total,amount_paid,amount_refunded').eq('id', orderId).maybeSingle();
+  if (!o) return;
+  const due = Math.round((Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))) * 100) / 100;
+  if (due > 0) await sb.rpc('record_payment', { p_order: orderId, p_kind: Number(o.amount_paid) > 0 ? 'balance' : 'full', p_method: 'in_store', p_amount: due, p_reference: null, p_note: 'Reste payé à la livraison' });
+}
 export async function transitionOrder(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
   const { error } = await sb.rpc('transition_order', { p_order: s(fd, 'order_id'), p_to: s(fd, 'to'), p_note: s(fd, 'note') || null });
   if (error) return err(t, error.message);
   if (s(fd, 'to') === 'ready') await notifyOrder(sb, s(fd, 'order_id'), 'ready', locale);
+  if (s(fd, 'to') === 'delivered') await settleOnDelivery(sb, s(fd, 'order_id'));
   return done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
 }
 /** One click on a timeline step: walks the order forward through each step up to `to` (every step is checked by
@@ -39,6 +47,7 @@ export async function advanceOrderTo(_: AdminState, fd: FormData): Promise<Admin
     const { error } = await sb.rpc('transition_order', { p_order: id, p_to: next, p_note: null });
     if (error) { revalidatePath(`/${locale}/${s(fd, 'area') || 'admin'}/orders/${id}`); return err(t, error.message); }
     if (next === 'ready') await notifyOrder(sb, id, 'ready', locale);
+    if (next === 'delivered') await settleOnDelivery(sb, id);
   }
   return done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${id}`);
 }

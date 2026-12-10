@@ -20,11 +20,18 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const re = /^\d{4}-\d{2}-\d{2}$/;
   const to = re.test(sp.to ?? '') ? sp.to! : iso(new Date());
   const from = re.test(sp.from ?? '') ? sp.from! : iso(new Date(Date.now() - 365 * 864e5));
-  const [{ data: statuses }, { data: recent }, statsRes] = await Promise.all([
+  const [{ data: statuses }, { data: recent }, statsRes, { data: money_orders }] = await Promise.all([
     sb.from('order_statuses').select('code,name').order('sort'),
     can(v, 'orders.view_all') ? sb.from('orders').select('id,order_number,status,total,created_at,customer:profiles!orders_customer_id_fkey(full_name,email)').order('created_at', { ascending: false }).limit(8) : Promise.resolve({ data: [] }),
     can(v, 'analytics.view') ? sb.rpc('admin_stats', { p_from: from, p_to: to }) : Promise.resolve({ data: null }),
+    can(v, 'payments.view') ? sb.from('orders').select('id,order_number,status,total,amount_paid,amount_refunded,created_at,due_at,customer:profiles!orders_customer_id_fkey(full_name),items:order_items(product_snapshot,fabric_snapshot)')
+      .gte('created_at', from).lte('created_at', `${to}T23:59:59`).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(300) : Promise.resolve({ data: null }),
   ]);
+  type MO = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; created_at: string; due_at: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { name?: LText; sku: string } }[] };
+  const mo = (money_orders ?? []) as unknown as MO[];
+  const paidOf = (o: MO) => Number(o.amount_paid) - Number(o.amount_refunded);
+  const restOf = (o: MO) => Math.max(0, Number(o.total) - paidOf(o));
+  const cash = { value: mo.reduce((a, o) => a + Number(o.total), 0), paid: mo.reduce((a, o) => a + paidOf(o), 0), rest: mo.reduce((a, o) => a + restOf(o), 0), delivered: mo.filter((o) => o.status === 'delivered').reduce((a, o) => a + Number(o.total), 0) };
   const s = statsRes.data as Stats | null;
   const money = (n: number) => formatMoney(n, locale);
   const pct = (n: number) => `${(n * 100).toLocaleString(locale, { maximumFractionDigits: 1 })} %`;
@@ -63,7 +70,29 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           </div>
         </>
       )}
-      {(recent?.length ?? 0) > 0 && (
+      {money_orders && (
+        <section className="mt-10">
+          <h2 className="font-serif text-2xl mb-1">{t('cash.title')}</h2>
+          <p className="text-xs text-stone mb-4">{t('cash.lead', { from: formatDate(from, locale), to: formatDate(to, locale) })}</p>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            <Kpi label={t('cash.value')} value={money(cash.value)} hint={t('cash.ordersN', { n: mo.length })} />
+            <Kpi label={t('cash.paid')} value={money(cash.paid)} />
+            <Kpi label={t('cash.rest')} value={money(cash.rest)} hint={t('cash.restHint')} />
+            <Kpi label={t('cash.delivered')} value={money(cash.delivered)} />
+          </div>
+          {mo.length > 0 && <div className="overflow-x-auto card mt-6"><table className="table">
+            <thead><tr><th>N°</th><th>{t('admin.customer')}</th><th>{t('cash.model')}</th><th>{t('common.status')}</th><th>{t('admin.placed')}</th><th>{t('shop.dueAt')}</th><th className="!text-end">{t('common.total')}</th><th className="!text-end">{t('cash.paidCol')}</th><th className="!text-end">{t('cash.restCol')}</th></tr></thead>
+            <tbody>{mo.map((o) => (
+              <tr key={o.id}><td><Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link></td><td>{o.customer?.full_name ?? '—'}</td>
+                <td className="text-xs">{o.items.map((i) => `${lt(i.product_snapshot.name, locale)} · ${lt(i.fabric_snapshot.name, locale) || i.fabric_snapshot.sku}`).join(', ')}</td>
+                <td><StatusBadge code={o.status} statuses={st} locale={locale} /></td><td>{formatDate(o.created_at, locale)}</td><td>{o.due_at ? formatDate(o.due_at, locale) : '—'}</td>
+                <td className="num">{money(o.total)}</td><td className="num">{money(paidOf(o))}</td><td className={`num ${restOf(o) > 0 ? 'text-danger' : 'text-ok'}`}>{restOf(o) > 0 ? money(restOf(o)) : t('cash.settled')}</td></tr>
+            ))}</tbody>
+            <tfoot><tr className="font-medium"><td colSpan={6}>{t('common.total')}</td><td className="num">{money(cash.value)}</td><td className="num">{money(cash.paid)}</td><td className="num">{money(cash.rest)}</td></tr></tfoot>
+          </table></div>}
+        </section>
+      )}
+      {(recent?.length ?? 0) > 0 && !money_orders && (
         <section className="mt-10">
           <h2 className="font-serif text-2xl mb-4">{t('admin.recent')}</h2>
           <div className="overflow-x-auto card"><table className="table">
