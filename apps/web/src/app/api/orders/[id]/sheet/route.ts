@@ -12,7 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!v) return new Response('Unauthorized', { status: 401 });
   if (!can(v, 'workshop.access') && !can(v, 'orders.view_all')) return new Response('Forbidden', { status: 403 });
   const sb = (await supabaseServer())!;
-  const { data: o } = await sb.from('orders').select('id,order_number,status,created_at,estimated_completion,customer_notes,delivery_method').eq('id', id).maybeSingle();
+  const { data: o } = await sb.from('orders').select('id,order_number,status,created_at,estimated_completion,fitting_at,due_at,customer_notes,delivery_method,customer:profiles!orders_customer_id_fkey(full_name,phone,email)').eq('id', id).maybeSingle();
   if (!o) return new Response('Not found', { status: 404 });
   const q = new URL(req.url).searchParams.get('locale');
   const locale: Locale = q === 'en' ? 'en' : 'fr'; // standard PDF fonts cannot draw Arabic
@@ -27,15 +27,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const rank = (c: string) => (defs ?? []).findIndex((d) => d.code === c);
   const w = await newDoc(`${t('admin.techSheet')} ${o.order_number}`);
   w.header(t('brand.tagline'), o.order_number);
+  const cu = (Array.isArray(o.customer) ? o.customer[0] : o.customer) as { full_name: string | null; phone: string | null; email: string | null } | null;
+  const dt = (x: string | null) => x ? formatDate(x, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '-';
+  const assigned = (tasks as unknown as { assignee: { full_name: string | null } | null }[] ?? []).map((k) => k.assignee?.full_name).filter(Boolean).join(', ');
+  w.title(t('admin.customer'));
+  w.pairs([[t('shop.fullName'), cu?.full_name || '-'], [t('common.phone'), cu?.phone || '-'], ...(cu?.email ? [[t('common.email'), cu.email] as [string, string]] : []), [t('shop.handover'), o.delivery_method === 'delivery' ? t('shop.delivery') : t('shop.pickup')]]);
+  w.title(t('shop.schedule'));
   w.pairs([
-    [t('admin.placed'), formatDate(o.created_at, locale)], [t('account.estimated'), o.estimated_completion ? formatDate(o.estimated_completion, locale) : '-'],
-    [t('workshop.deadline'), (tasks ?? []).map((k) => k.due_date).filter(Boolean).sort()[0] ?? '-'],
-    [t('admin.assigned'), (tasks as unknown as { assignee: { full_name: string | null } | null }[] ?? []).map((k) => k.assignee?.full_name).filter(Boolean).join(', ') || '-'],
+    [t('admin.placed'), dt(o.created_at)], [t('shop.fittingAt'), dt(o.fitting_at)],
+    [t('shop.dueAt'), dt(o.due_at ?? o.estimated_completion)], ...(assigned ? [[t('admin.assigned'), assigned] as [string, string]] : []),
   ]);
   for (const it of items) {
     const p = it.product_snapshot, f = it.fabric_snapshot;
     w.title(`${lt(p.name, locale)} x${it.quantity}`);
-    w.pairs([[t('workshop.fabric'), `${f.sku} · ${lt(f.name, locale)}`], [t('admin.composition'), `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m2` : ''}`], [t('admin.color'), lt(f.color_name, locale) || f.color_hex || '-'], [t('admin.parts'), p.parts.map((x) => t(`parts.${x}`)).join(' + ')]]);
+    w.pairs([[t('workshop.fabric'), lt(f.name, locale) || f.sku], [t('admin.sku'), f.sku], [t('admin.composition'), `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m2` : ''}`], [t('admin.color'), lt(f.color_name, locale) || f.color_hex || '-'], [t('admin.parts'), p.parts.map((x) => t(`parts.${x}`)).join(' + ')]]);
     w.title(t('workshop.design'));
     w.pairs(it.customizations.map((c) => [lt(c.option_name, locale), c.text_value ?? lt(c.value_name, locale)] as [string, string]));
     if (it.snapshot) {

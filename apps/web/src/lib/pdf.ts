@@ -33,18 +33,25 @@ export class Writer {
     const size = opts.size ?? 10, f = opts.bold ? this.bold : this.font, x = opts.x ?? this.m, maxW = opts.maxWidth ?? this.w - this.m - x;
     for (const line of this.wrap(safe(s), f, size, maxW)) { this.ensure(size + 4); this.page.drawText(line, { x, y: this.y, size, font: f, color: opts.color === 'stone' ? STONE : INK }); this.y -= size + 4; }
   }
-  /** Two-column key/value rows, flowing in `cols` columns. */
+  /** Two-column key/value rows, flowing in `cols` columns. Long values wrap (nothing is cut off). */
   pairs(rows: [string, string][], cols = 2) {
-    const colW = (this.w - 2 * this.m) / cols, lh = 15;
+    const colW = (this.w - 2 * this.m) / cols, lh = 12;
     for (let i = 0; i < rows.length; i += cols) {
-      this.ensure(lh);
-      rows.slice(i, i + cols).forEach(([k, v], j) => {
-        const x = this.m + j * colW;
-        this.page.drawText(this.fit(safe(k), this.font, 9, colW * 0.6), { x, y: this.y, size: 9, font: this.font, color: STONE });
-        const vv = this.fit(safe(v), this.bold, 9, colW * 0.38); const vw = this.bold.widthOfTextAtSize(vv, 9);
-        this.page.drawText(vv, { x: x + colW - 10 - vw, y: this.y, size: 9, font: this.bold, color: INK });
+      const cells = rows.slice(i, i + cols).map(([k, v]) => {
+        const key = safe(k), kw = Math.min(this.font.widthOfTextAtSize(key, 9), colW * 0.5);
+        const keyLines = this.wrap(key, this.font, 9, colW * 0.5);
+        const valLines = this.wrap(safe(v), this.bold, 9, colW - 20 - kw - 8);
+        return { keyLines, valLines };
       });
-      this.y -= 4; this.page.drawLine({ start: { x: this.m, y: this.y }, end: { x: this.w - this.m, y: this.y }, thickness: 0.25, color: rgb(0.89, 0.87, 0.83) }); this.y -= lh - 4;
+      const n = Math.max(...cells.map((c) => Math.max(c.keyLines.length, c.valLines.length)));
+      this.ensure(n * lh + 4);
+      cells.forEach(({ keyLines, valLines }, j) => {
+        const x = this.m + j * colW;
+        keyLines.forEach((l, r) => this.page.drawText(l, { x, y: this.y - r * lh, size: 9, font: this.font, color: STONE }));
+        valLines.forEach((l, r) => { const vw = this.bold.widthOfTextAtSize(l, 9); this.page.drawText(l, { x: x + colW - 16 - vw, y: this.y - r * lh, size: 9, font: this.bold, color: INK }); });
+      });
+      this.y -= (n - 1) * lh + 4;
+      this.page.drawLine({ start: { x: this.m, y: this.y }, end: { x: this.w - this.m, y: this.y }, thickness: 0.25, color: rgb(0.89, 0.87, 0.83) }); this.y -= 11;
     }
   }
   /** Table with fixed column ratios; the last column is right-aligned. */
