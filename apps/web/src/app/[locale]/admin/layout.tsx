@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Permission } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
+import { TableLabels } from '@/components/table-labels';
 import { can, requireViewer } from '@/lib/auth';
 import { isConfigured } from '@/lib/supabase/env';
 import { NotConfigured } from '@/components/ui';
@@ -25,11 +26,12 @@ export default async function AdminLayout({ children, params }: { children: Reac
     ['/settings', t('admin.settings'), can(v, 'settings.manage')],
   ];
   return (
-    <div className="container-x pt-10 pb-20 grid lg:grid-cols-[200px_1fr] gap-10">
+    <div className="container-x pt-5 lg:pt-10 pb-20 grid lg:grid-cols-[200px_1fr] gap-5 lg:gap-10">
+      <TableLabels />
       <aside>
         <p className="eyebrow">{t('admin.title')}</p>
-        <nav className="mt-4 flex lg:flex-col gap-1 overflow-x-auto text-sm" aria-label={t('admin.title')}>
-          {nav.filter(([, , ok]) => ok).map(([href, label]) => <Link key={href} href={`/${locale}/admin${href}`} className="px-3 py-2 hover:bg-ivory whitespace-nowrap">{label}</Link>)}
+        <nav className="mt-3 lg:mt-4 flex lg:flex-col gap-1 overflow-x-auto text-sm -mx-1 px-1 pb-1 snap-x" aria-label={t('admin.title')}>
+          {nav.filter(([, , ok]) => ok).map(([href, label]) => <Link key={href} href={`/${locale}/admin${href}`} className="px-3 py-2 hover:bg-ivory whitespace-nowrap border hairline lg:border-0 bg-white lg:bg-transparent snap-start">{label}</Link>)}
           {can(v, 'workshop.access') && <Link href={`/${locale}/workshop`} className="px-3 py-2 hover:bg-ivory whitespace-nowrap text-gold-dark">{t('nav.workshop')} →</Link>}
         </nav>
       </aside>

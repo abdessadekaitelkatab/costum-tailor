@@ -52,6 +52,16 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   .table th { text-align: start; font-weight: 500; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--color-stone); padding: .7rem .75rem; border-bottom: 1px solid var(--color-line); }
   .table td { padding: .8rem .75rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+  /* Phones: each row becomes a card, each cell "label ... value" (labels come from TableLabels). */
+  @media (max-width: 767px) {
+    .table thead { display: none; }
+    .table, .table tbody, .table tfoot, .table tr { display: block; width: 100%; }
+    .table tr { padding: .6rem 0; border-bottom: 1px solid var(--color-line); }
+    .table td { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border: 0; padding: .3rem .9rem; text-align: end !important; }
+    .table td::before { content: attr(data-label); flex: none; max-width: 45%; text-align: start; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--color-stone); padding-top: .15rem; }
+    .table td:not([data-label])::before, .table td[data-label=""]::before { content: none; }
+    .table td:first-child { font-size: 1rem; }
+  }
   .num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
   .link-u { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .3s; }
   .link-u:hover { background-size: 100% 1px; }
