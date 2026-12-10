@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Locale, MeasurementDefinition, MeasurementProfile, Part, Unit } from '@ct/shared';
+import { groupByMeasure } from '@ct/shared';
 import { checkMeasurement, displayValue, lt, makeT, parseInput, toUnit } from '@ct/shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { MeasureFigure } from './measure-figure';
@@ -109,7 +110,12 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
         <div className="grid lg:grid-cols-[280px_1fr] gap-10 mt-8">
           <div className="hidden lg:block"><div className="sticky top-24"><MeasureFigure active={defs.find((d) => d.code === focus)?.illustration} gender={profile.gender} className="w-full" />{focus && <p className="text-sm mt-3 text-stone">{lt(defs.find((d) => d.code === focus)?.instructions, locale)}</p>}</div></div>
           <div>
-            <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">{defs.map((d) => field(d))}</div>
+            {groupByMeasure(defs, (d) => d.code).map(({ group, items }) => (
+              <fieldset key={group} className="mb-6">
+                <legend className="font-serif text-xl tracking-wide uppercase border-b border-ink w-full pb-1 mb-3">{t(`measure.group_${group}`)}</legend>
+                <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">{items.map((d) => field(d))}</div>
+              </fieldset>
+            ))}
             {quick ? (
               <>
                 {invalid.length > 0 && <p className="text-danger text-sm mt-4" role="alert">{t('measure.fixFirst')}: {invalid.map((d) => lt(d.name, locale)).join(', ')}</p>}

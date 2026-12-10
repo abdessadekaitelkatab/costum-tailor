@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { displayValue, formatDate, formatMoney, lt, type LText } from '@ct/shared';
+import { displayValue, groupByMeasure, formatDate, formatMoney, lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -65,9 +65,14 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
                   : can(v, 'measurements.manage') ? <form action={verifyProfile}><H locale={locale} /><input type="hidden" name="profile_id" value={p.id} /><input type="hidden" name="customer_id" value={c.id} /><button className="btn btn-ghost btn-sm">{t('admin.verifyProfile')}</button></form>
                   : <span className="badge">{t('measure.notVerified')}</span>}
               </div>
-              <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 text-sm mt-3">
-                {[...(p.values as { definition_code: string; value_cm: number }[])].sort((a, b) => order(a.definition_code) - order(b.definition_code)).map((m) => <div key={m.definition_code} className="flex justify-between border-b hairline py-1"><dt className="text-stone">{nm(m.definition_code)}</dt><dd className="num">{displayValue(m.value_cm, 'cm')} cm</dd></div>)}
-              </dl>
+              <div className="grid md:grid-cols-2 gap-x-10 mt-3">
+                {groupByMeasure([...(p.values as { definition_code: string; value_cm: number }[])].sort((a, b) => order(a.definition_code) - order(b.definition_code)), (m) => m.definition_code).map(({ group, items }) => (
+                  <div key={group}>
+                    <p className="label !mb-1 mt-2">{t(`measure.group_${group}`)}</p>
+                    <dl className="text-sm">{items.map((m) => <div key={m.definition_code} className="flex justify-between border-b hairline py-1"><dt className="text-stone">{nm(m.definition_code)}</dt><dd className="num">{displayValue(m.value_cm, 'cm')} cm</dd></div>)}</dl>
+                  </div>
+                ))}
+              </div>
             </section>
           ))}
         </div>

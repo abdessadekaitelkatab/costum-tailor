@@ -1,4 +1,4 @@
-import { displayValue, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
+import { displayValue, groupByMeasure, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
 import { makeT } from '@ct/shared';
 import type { Sb } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/auth';
@@ -84,14 +84,19 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                   <p className="text-xs text-stone mt-2">{t('admin.unitNote')}{it.snapshot.height_cm ? ` · ${t('measure.height')}: ${it.snapshot.height_cm}` : ''}{it.snapshot.fit_preference ? ` · ${t('measure.fit')}: ${it.snapshot.fit_preference}` : ''}</p>
                   <ActionForm action={reviewMeasurements} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4">
                     {ctx}<input type="hidden" name="snapshot_id" value={it.snapshot.id} />
+                    {groupByMeasure(Object.entries(it.snapshot.values_cm).sort(([a], [b]) => dl.findIndex((d) => d.code === a) - dl.findIndex((d) => d.code === b)), ([k]) => k).map(({ group, items: rows }) => (
+                    <div key={group} className="mb-4">
+                    <p className="label !mb-2">{t(`measure.group_${group}`)}</p>
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {Object.entries(it.snapshot.values_cm).map(([k, v]) => (
+                      {rows.map(([k, v]) => (
                         <label key={k} className="text-sm">
                           <span className="flex justify-between text-stone"><span>{nm(k)}</span><span className="num">{displayValue(v, 'cm')} cm</span></span>
                           <input name={`fix_${k}`} inputMode="decimal" defaultValue={it.snapshot!.corrected_values_cm?.[k] ?? ''} placeholder={String(v)} className="field !min-h-10 mt-1" />
                         </label>
                       ))}
                     </div>
+                    </div>
+                    ))}
                     <div className="grid sm:grid-cols-[200px_1fr] gap-3 mt-4">
                       <select name="status" defaultValue={it.snapshot.status === 'approved' ? 'approved' : 'needs_review'} className="field" aria-label={t('common.status')}>
                         <option value="approved">{t('admin.approve')}</option><option value="needs_review">{t('admin.needsReview')}</option>

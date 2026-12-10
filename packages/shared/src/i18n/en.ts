@@ -47,6 +47,7 @@ export const en: Dict = {
     added: 'Added to bag.', designName: 'Design name',
   },
   measure: {
+    group_jacket: 'Jacket', group_trousers: 'Trousers', group_other: 'Other measurements', 
     saveAndStyle: 'Save and choose the model and style →', fixFirst: 'Fix first',
     title: 'My measurements', lead: 'Your measurements stay private. A tailor checks them before any cutting.', newProfile: 'New measurement profile', profiles: 'Measurement profiles',
     profileName: 'Profile name', profileNamePh: 'e.g. Me, My husband, Wedding suit', gender: 'Silhouette', height: 'Height (cm)', weight: 'Weight (kg)', fit: 'Preferred fit',

@@ -1,4 +1,4 @@
-import { displayValue, formatDate, lt, makeT, type Locale, type LText } from '@ct/shared';
+import { displayValue, groupByMeasure, formatDate, lt, makeT, type Locale, type LText } from '@ct/shared';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getViewer, can } from '@/lib/auth';
 import { loadOrderItems } from '@/components/order-parts';
@@ -42,11 +42,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       const s = it.snapshot;
       w.title(`${t('workshop.measurements')} · ${s.profile_name ?? ''} · ${s.status === 'approved' ? t('measure.verified') : t('measure.notVerified')}`);
       if (s.height_cm || s.fit_preference) w.text(`${s.height_cm ? `${t('measure.height')}: ${s.height_cm}  ` : ''}${s.fit_preference ? `${t('measure.fit')}: ${s.fit_preference}` : ''}`, { color: 'stone', size: 9 });
-      const rows = Object.entries(s.values_cm).sort(([a], [b]) => rank(a) - rank(b)).map(([k, val]) => {
-        const c = s.corrected_values_cm?.[k];
-        return [nm(k), c != null ? `${displayValue(c, 'cm')} cm (${t('workshop.original')}: ${displayValue(val, 'cm')})` : `${displayValue(val, 'cm')} cm`] as [string, string];
-      });
-      w.pairs(rows);
+      for (const { group, items } of groupByMeasure(Object.entries(s.values_cm).sort(([a], [b]) => rank(a) - rank(b)), ([k]) => k)) {
+        w.text(t(`measure.group_${group}`).toUpperCase(), { size: 9 });
+        w.pairs(items.map(([k, val]) => {
+          const c = s.corrected_values_cm?.[k];
+          return [nm(k), c != null ? `${displayValue(c, 'cm')} cm (${t('workshop.original')}: ${displayValue(val, 'cm')})` : `${displayValue(val, 'cm')} cm`] as [string, string];
+        }));
+      }
       if (s.review_note) w.text(s.review_note, { size: 9, color: 'stone' });
     }
   }

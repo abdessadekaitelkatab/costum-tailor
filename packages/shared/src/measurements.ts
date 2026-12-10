@@ -32,3 +32,14 @@ export function parseInput(raw: string, unit: Unit): number | null {
   const n = Number(t);
   return Number.isFinite(n) ? Math.round(fromUnit(n, unit) * 10) / 10 : null;
 }
+
+/** Paper-sheet grouping: LA VESTE (v_*) then LE PANTALON (p_*), anything else after. */
+export type MeasureGroup = 'jacket' | 'trousers' | 'other';
+export const MEASURE_GROUPS: MeasureGroup[] = ['jacket', 'trousers', 'other'];
+export function measureGroup(code: string): MeasureGroup {
+  return code.startsWith('v_') ? 'jacket' : code.startsWith('p_') ? 'trousers' : 'other';
+}
+/** Splits items into the paper-sheet groups (order kept, empty groups dropped). */
+export function groupByMeasure<T>(items: T[], code: (x: T) => string): { group: MeasureGroup; items: T[] }[] {
+  return MEASURE_GROUPS.map((g) => ({ group: g, items: items.filter((x) => measureGroup(code(x)) === g) })).filter((x) => x.items.length);
+}
