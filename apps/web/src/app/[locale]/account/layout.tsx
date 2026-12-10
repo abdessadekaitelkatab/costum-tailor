@@ -18,9 +18,9 @@ export default async function AccountLayout({ children, params }: { children: Re
     ['/appointments', t('account.appointments')], ['/addresses', t('account.addresses')], ['/notifications', t('account.notifications')], ['/settings', t('account.settings')],
   ];
   return (
-    <div className="container-x pt-5 lg:pt-10 grid lg:grid-cols-[220px_1fr] gap-5 lg:gap-10">
+    <div className="container-x pt-5 lg:pt-10 grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)] gap-5 lg:gap-10">
       <TableLabels />
-      <aside>
+      <aside className="min-w-0">
         <p className="eyebrow">{t('account.title')}</p>
         <p className="font-serif text-xl lg:text-2xl mt-1 lg:mt-2 break-words">{v.full_name ?? v.email}</p>
         <nav className="mt-3 lg:mt-6 flex lg:flex-col gap-1 overflow-x-auto text-sm -mx-1 px-1 pb-1 snap-x">

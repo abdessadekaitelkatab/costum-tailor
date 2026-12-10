@@ -26,9 +26,9 @@ export default async function AdminLayout({ children, params }: { children: Reac
     ['/settings', t('admin.settings'), can(v, 'settings.manage')],
   ];
   return (
-    <div className="container-x pt-5 lg:pt-10 pb-20 grid lg:grid-cols-[200px_1fr] gap-5 lg:gap-10">
+    <div className="container-x pt-5 lg:pt-10 pb-20 grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[200px_minmax(0,1fr)] gap-5 lg:gap-10">
       <TableLabels />
-      <aside>
+      <aside className="min-w-0">
         <p className="eyebrow">{t('admin.title')}</p>
         <nav className="mt-3 lg:mt-4 flex lg:flex-col gap-1 overflow-x-auto text-sm -mx-1 px-1 pb-1 snap-x" aria-label={t('admin.title')}>
           {nav.filter(([, , ok]) => ok).map(([href, label]) => <Link key={href} href={`/${locale}/admin${href}`} className="px-3 py-2 hover:bg-ivory whitespace-nowrap border hairline lg:border-0 bg-white lg:bg-transparent snap-start">{label}</Link>)}

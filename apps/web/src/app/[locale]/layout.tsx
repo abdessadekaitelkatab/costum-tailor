@@ -22,7 +22,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const { locale } = await i18n(params);
   return (
     <html lang={locale} dir={dir(locale)} className={`${bodoni.variable} ${jost.variable} ${plexAr.variable} ${naskh.variable}`}>
-      <body className="min-h-dvh flex flex-col">
+      <body className="min-h-dvh flex flex-col overflow-x-clip">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-ink focus:text-ivory focus:p-3">Skip</a>
         <Header locale={locale} />
         <main id="main" className="flex-1">{children}</main>
