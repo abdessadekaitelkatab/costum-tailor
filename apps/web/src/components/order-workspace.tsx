@@ -5,11 +5,12 @@ import type { Viewer } from '@/lib/auth';
 import { can } from '@/lib/auth';
 import { ReceiptShare } from '@/components/receipt-share';
 import { SendToClient } from '@/components/send-to-client';
+import { assignPieces } from '@/lib/actions/pay';
 import { ItemDetails, loadOrderItems, RetoucheLines, Timeline, WorkTags } from './order-parts';
 import { ATELIERS, MAKES } from '@ct/shared';
 import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
-import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
+import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
 import { TryOnCard } from './try-on-card';
@@ -30,7 +31,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
     sb.from('order_statuses').select('*').order('sort'),
     sb.from('production_status_history').select('id,from_status,to_status,note,created_at').eq('order_id', o.id).order('created_at'),
     sb.rpc('allowed_transitions', { p_order: o.id }),
-    sb.from('production_tasks').select('id,status,due_date,stage,assigned_to,assignee:profiles!production_tasks_assigned_to_fkey(full_name)').eq('order_id', o.id).order('created_at'),
+    sb.from('production_tasks').select('id,status,due_date,stage,assigned_to,pieces,assignee:profiles!production_tasks_assigned_to_fkey(full_name)').eq('order_id', o.id).order('created_at'),
     can(viewer, 'orders.assign') ? sb.rpc('list_workshop_staff') : Promise.resolve({ data: [] }),
     sb.from('production_notes').select('id,kind,body,created_at,author:profiles!production_notes_author_id_fkey(full_name)').eq('order_id', o.id).order('created_at', { ascending: false }),
     sb.from('alterations').select('*').eq('order_id', o.id).order('created_at'),
@@ -38,6 +39,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
     seeMoney ? sb.from('payments').select('*').eq('order_id', o.id).order('created_at') : Promise.resolve({ data: [] }),
     seeMoney ? sb.from('invoices').select('id,invoice_number,issued_at').eq('order_id', o.id) : Promise.resolve({ data: [] }),
   ]);
+  const orderPieces = o.service === 'retouche' ? ['retouche'] : [...new Set(items.flatMap((it) => (it.product_snapshot as { parts?: string[] }).parts ?? []))];
   const { data: fitting } = await sb.from('appointments').select('starts_at').eq('order_id', o.id).eq('kind', 'fitting').in('status', ['booked', 'confirmed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle();
   const st = (statuses ?? []) as OrderStatus[];
   const dl = (defs ?? []) as MeasurementDefinition[];
@@ -217,9 +219,10 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
 
           <section className="card p-5 text-sm">
             <h2 className="label">{t('admin.tasks')}</h2>
-            {(tasks ?? []).length ? <ul className="space-y-3">{(tasks as unknown as { id: string; status: string; due_date: string | null; assigned_to: string | null; assignee: { full_name: string | null } | null }[]).map((k) => (
+            {(tasks ?? []).length ? <ul className="space-y-3">{(tasks as unknown as { id: string; status: string; due_date: string | null; assigned_to: string | null; pieces: string[] | null; assignee: { full_name: string | null } | null }[]).map((k) => (
               <li key={k.id}>
                 <p>{k.assignee?.full_name ?? t('admin.unassigned')}{k.due_date && <span className="text-stone"> · {t('workshop.deadline')} {formatDate(k.due_date, locale)}</span>}</p>
+                <p className="text-xs text-gold-dark">{k.pieces ? k.pieces.map((p) => t(`paie.piece_${p}` as 'paie.piece_jacket')).join(' · ') : t('paie.allPieces')}</p>
                 {(k.assigned_to === viewer.id || can(viewer, 'orders.assign')) ? (
                   <form action={updateTask} className="flex gap-2 mt-1">{ctx}<input type="hidden" name="task_id" value={k.id} />
                     <select name="status" defaultValue={k.status} className="field !min-h-9 text-sm" aria-label={t('workshop.taskStatus')}>{TASK.map((s) => <option key={s} value={s}>{t(`workshop.${s}`)}</option>)}</select>
@@ -228,9 +231,15 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               </li>
             ))}</ul> : <p className="text-stone">{t('admin.unassigned')}</p>}
             {can(viewer, 'orders.assign') && (staff ?? []).length > 0 && (
-              <ActionForm action={assignOrder} submit={t('admin.assign')} pendingLabel={t('common.saving')} className="mt-4 border-t hairline pt-4">
+              <ActionForm action={assignPieces} submit={t('admin.assign')} pendingLabel={t('common.saving')} className="mt-4 border-t hairline pt-4">
                 {ctx}
                 <select name="tailor" required className="field" aria-label={t('admin.assign')}>{(staff as { id: string; full_name: string | null; role: string }[]).map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.id.slice(0, 8)} · {p.role}</option>)}</select>
+                <fieldset className="mt-3"><legend className="label">{t('paie.assignPieces')}</legend>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {orderPieces.map((p) => <label key={p} className="flex items-center gap-2"><input type="checkbox" name="pieces" value={p} className="accent-[#B69A6A] w-4 h-4" />{t(`paie.piece_${p}` as 'paie.piece_jacket')}</label>)}
+                  </div>
+                  <p className="text-xs text-stone mt-1.5">{t('paie.assignHint')}</p>
+                </fieldset>
                 <label className="label mt-2" htmlFor="due">{t('workshop.deadline')}</label><input id="due" type="date" name="due" className="field" />
               </ActionForm>
             )}

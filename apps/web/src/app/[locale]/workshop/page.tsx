@@ -6,6 +6,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader, StatusBadge } from '@/components/admin-bits';
 import { Empty } from '@/components/ui';
 import { WorkTags } from '@/components/order-parts';
+import { MyEarnings } from '@/components/my-earnings';
 
 type Task = { id: string; status: string; due_date: string | null; order: { id: string; order_number: string; status: string; estimated_completion: string | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] } | null };
 
@@ -37,6 +38,7 @@ export default async function Workshop({ params, searchParams }: { params: Promi
     return (
       <div>
         <AdminHeader eyebrow={t('workshop.title')} title={t('workshop.allOrders')} image="/models/atelier-tailor.webp" lead={t('pages.workshopLead')} />
+        <MyEarnings locale={locale} userId={v.id} />
         <nav className="flex flex-wrap gap-2 mb-6">
           <Link href="?all=0" className="chip">{t('workshop.myOrders')}</Link>
           <Link href="?" className="chip is-on">{t('workshop.allOrders')} ({orders.length})</Link>
@@ -65,6 +67,7 @@ export default async function Workshop({ params, searchParams }: { params: Promi
   return (
     <div>
       <AdminHeader eyebrow={t('workshop.title')} title={showAll ? t('workshop.allOrders') : t('workshop.myOrders')} image="/models/atelier-tape.webp" lead={t('pages.workshopLead')} />
+      <MyEarnings locale={locale} userId={v.id} />
       {can(v, 'orders.view_all') && (
         <nav className="flex gap-2 mb-6">
           <Link href="?all=0" className="chip is-on">{t('workshop.myOrders')}</Link>

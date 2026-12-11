@@ -608,3 +608,48 @@ select pg_temp.expect_error('select public.cash_summary(''agadir'', current_date
 do $$ begin if exists (select 1 from public.expenses) then raise exception 'customer can read expenses'; end if; end $$;
 select pg_temp.expect_error('insert into public.expenses(atelier, category, label, amount) values (''agadir'', ''other'', ''x'', 1)', 'row-level security');
 reset role;
+
+\echo '-- tailors paid by the piece'
+insert into public.orders(order_number, customer_id, subtotal, total, payment_method, delivery_method, atelier, make)
+values ('CT-TEST-PAY', '11111111-1111-4111-8111-111111111111', 3000, 3000, 'in_store', 'pickup', 'casablanca', 'handmade');
+insert into public.order_items(order_id, product_snapshot, fabric_snapshot, quantity, unit_price, line_total, price_breakdown)
+select id, '{"name":{"fr":"Costume"},"parts":["jacket","trousers"]}', '{"sku":"X"}', 2, 1500, 3000, '{}' from public.orders where order_number = 'CT-TEST-PAY';
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+update public.tailor_rates set machine = 300, handmade = 500 where piece = 'jacket';
+update public.tailor_rates set machine = 100, handmade = 150 where piece = 'trousers';
+select public.assign_pieces((select id from public.orders where order_number = 'CT-TEST-PAY'), :t1, null) \g /dev/null
+select public.assign_pieces((select id from public.orders where order_number = 'CT-TEST-PAY'), :t2, array['trousers']) \g /dev/null
+select pg_temp.expect_error(format('select public.assign_pieces(%L, %L, array[''hat''])', (select id from public.orders where order_number = 'CT-TEST-PAY'), '33333333-3333-4333-8333-333333333333'), 'invalid_items');
+reset role;
+do $$ declare o uuid := (select id from public.orders where order_number = 'CT-TEST-PAY'); begin
+  if (select pieces from public.production_tasks where order_id = o and assigned_to = '33333333-3333-4333-8333-333333333333') <> array['jacket'] then
+    raise exception 'jacket not left to t1: %', (select array_agg(row(assigned_to, pieces)) from public.production_tasks where order_id = o); end if;
+  if (select pieces from public.production_tasks where order_id = o and assigned_to = '44444444-4444-4444-8444-444444444444') <> array['trousers'] then raise exception 'trousers not given to t2'; end if;
+  update public.orders set status = 'ready' where id = o;
+  if (select amount from public.tailor_earnings where order_id = o and tailor_id = '33333333-3333-4333-8333-333333333333') <> 1000 then
+    raise exception 't1 earning wrong: %', (select array_agg(row(tailor_id, amount, lines)) from public.tailor_earnings where order_id = o); end if;
+  if (select amount from public.tailor_earnings where order_id = o and tailor_id = '44444444-4444-4444-8444-444444444444') <> 300 then raise exception 't2 earning wrong'; end if;
+  update public.tailor_rates set handmade = 999 where piece = 'jacket';
+  if (select amount from public.tailor_earnings where order_id = o and tailor_id = '33333333-3333-4333-8333-333333333333') <> 1000 then raise exception 'earning changed with the rate'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.give_tailor_advance(:t1, 200, 'casablanca', 'cash', 'avance') \g /dev/null
+select pg_temp.expect_error(format('select public.give_tailor_advance(%L, 0, %L)', '33333333-3333-4333-8333-333333333333', 'casablanca'), 'invalid_amount');
+select set_config('test.payout', public.pay_tailor(:t1, (now() at time zone 'Africa/Casablanca')::date, 'casablanca', 'cash')::text, false) \g /dev/null
+select pg_temp.expect_error(format('select public.pay_tailor(%L, current_date, %L)', '33333333-3333-4333-8333-333333333333', 'casablanca'), 'invalid_amount');
+reset role;
+do $$ declare p public.tailor_payouts; begin
+  select * into p from public.tailor_payouts where id = current_setting('test.payout')::uuid;
+  if p.gross <> 1000 or p.advances <> 200 or p.net <> 800 or p.expense_id is null then raise exception 'payout wrong: %', row_to_json(p); end if;
+  if (select count(*) from public.expenses where category = 'salaries' and atelier = 'casablanca') <> 2 then raise exception 'salary expenses not written'; end if;
+  if exists (select 1 from public.tailor_earnings where tailor_id = '33333333-3333-4333-8333-333333333333' and payout_id is null) then raise exception 'earnings left unpaid'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin
+  if (select count(*) from public.tailor_earnings) <> 1 then raise exception 'tailor sees other earnings: %', (select count(*) from public.tailor_earnings); end if;
+end $$;
+select pg_temp.expect_error(format('select public.pay_tailor(%L, current_date, %L)', '33333333-3333-4333-8333-333333333333', 'casablanca'), 'not_allowed');
+reset role;
