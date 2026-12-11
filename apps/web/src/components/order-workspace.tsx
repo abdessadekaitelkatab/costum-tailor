@@ -5,10 +5,11 @@ import type { Viewer } from '@/lib/auth';
 import { can } from '@/lib/auth';
 import { ReceiptShare } from '@/components/receipt-share';
 import { SendToClient } from '@/components/send-to-client';
-import { ItemDetails, loadOrderItems, Timeline } from './order-parts';
+import { ItemDetails, loadOrderItems, RetoucheLines, Timeline, WorkTags } from './order-parts';
+import { ATELIERS, MAKES } from '@ct/shared';
 import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
-import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
+import { addProductionNote, assignOrder, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
 import { TryOnCard } from './try-on-card';
@@ -65,6 +66,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <p className="eyebrow">{area === 'admin' ? t('admin.orders') : t('workshop.title')}</p>
           <h1 className="h-display text-4xl sm:text-5xl mt-1" dir="ltr">{o.order_number}</h1>
           <p className="text-stone mt-2 text-sm">{t('admin.placed')} {formatDate(o.created_at, locale)}{o.estimated_completion && ` · ${t('account.estimated')}: ${formatDate(o.estimated_completion, locale)}`}</p>
+          <WorkTags order={o} locale={locale} className="mt-3" />
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <StatusBadge code={o.status} statuses={st} locale={locale} />
@@ -75,6 +77,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
 
       <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-8 mt-8">
         <div className="space-y-6 min-w-0">
+          {o.service === 'retouche' && <RetoucheLines lines={(o.retouche_lines ?? []) as { label: string; price: number }[]} locale={locale} showPrices={seeMoney} />}
           {items.map((it) => (
             <div key={it.id} className="space-y-3">
               <ItemDetails item={it} locale={locale} defs={dl} />
@@ -184,6 +187,18 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
             </section>
           )}
           {area === 'admin' && customer && can(viewer, 'customers.view') && <TryOnCard locale={locale} orderId={o.id} customerId={customer.id} canCreate={can(viewer, 'orders.manage')} />}
+          {area === 'admin' && can(viewer, 'orders.manage') && (
+            <section className="card p-5 text-sm">
+              <h2 className="label">{t('work.orderWork')}</h2>
+              <ActionForm action={setOrderWork} submit={t('common.save')} pendingLabel={t('common.saving')}>
+                {ctx}
+                <div className={`grid gap-2 ${o.service === 'retouche' ? '' : 'grid-cols-2'}`}>
+                  <select name="atelier" defaultValue={o.atelier ?? ''} className="field !min-h-10" aria-label={t('work.atelier')}><option value="">{t('work.noAtelier')}</option>{ATELIERS.map((a) => <option key={a} value={a}>{t(`work.${a}`)}</option>)}</select>
+                  {o.service !== 'retouche' && <select name="make" defaultValue={o.make ?? ''} className="field !min-h-10" aria-label={t('work.make')}><option value="">{t('work.make')}</option>{MAKES.map((m) => <option key={m} value={m}>{t(`work.${m}`)}</option>)}</select>}
+                </div>
+              </ActionForm>
+            </section>
+          )}
           <section className="card p-5 text-sm space-y-1">
             <h2 className="label">{t('shop.schedule')}</h2>
             <p className="flex justify-between gap-3"><span className="text-stone">{t('shop.fittingAt')}</span><span>{o.fitting_at ? formatDate(o.fitting_at, locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '—'}</span></p>

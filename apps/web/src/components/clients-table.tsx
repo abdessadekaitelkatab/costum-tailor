@@ -6,7 +6,7 @@ import { makeT, type Locale } from '@ct/shared';
 import { deleteCustomers } from '@/lib/actions/admin';
 import { BulkBar, downloadCsv, toast, useConfirm } from './lux-ui';
 
-export interface ClientRow { id: string; full_name: string | null; email: string | null; phone: string | null; created: string; walkIn: boolean; orders: number; profiles: number; source?: string | null }
+export interface ClientRow { id: string; full_name: string | null; email: string | null; phone: string | null; created: string; walkIn: boolean; orders: number; profiles: number; source?: string | null; work?: string | null }
 
 /** Clients list that fits the screen (no sideways scroll), with row selection and bulk actions. */
 export function ClientsTable({ locale, rows, canDelete }: { locale: Locale; rows: ClientRow[]; canDelete: boolean }) {
@@ -19,8 +19,8 @@ export function ClientsTable({ locale, rows, canDelete }: { locale: Locale; rows
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const chosen = rows.filter((r) => sel.has(r.id));
   function exportCsv() {
-    downloadCsv('clients.csv', [[t('common.name'), t('common.email'), t('common.phone'), t('admin.totalOrders'), t('measure.profiles'), t('common.date')],
-      ...chosen.map((r) => [r.full_name, r.email, r.phone, r.orders, r.profiles, r.created])]);
+    downloadCsv('clients.csv', [[t('common.name'), t('common.email'), t('common.phone'), t('work.intake'), t('admin.totalOrders'), t('measure.profiles'), t('common.date')],
+      ...chosen.map((r) => [r.full_name, r.email, r.phone, r.work ?? '', r.orders, r.profiles, r.created])]);
     toast(t('clients.exported', { n: chosen.length }));
   }
   async function remove() {
@@ -48,7 +48,7 @@ export function ClientsTable({ locale, rows, canDelete }: { locale: Locale; rows
           <tr key={c.id} className={sel.has(c.id) ? '!bg-gold/10' : ''}>
             <td data-label=" "><input type="checkbox" aria-label={c.full_name ?? ''} checked={sel.has(c.id)} onChange={() => toggle(c.id)} className="accent-[#B69A6A] w-4 h-4" /></td>
             <td className="min-w-0"><span className="flex items-center gap-2 min-w-0"><Link className="link-u font-medium truncate" href={`/${locale}/admin/customers/${c.id}`}>{c.full_name ?? '—'}</Link>{c.walkIn && <span className="badge !text-[0.6rem] shrink-0">{t('shop.walkIn')}</span>}</span>
-              <span className="md:hidden block text-xs text-stone truncate" dir="ltr">{[c.phone, c.email].filter(Boolean).join(' · ')}</span>{c.source && <span className="block text-[11px] text-gold-dark truncate">{t('source.via', { s: c.source })}</span>}</td>
+              <span className="md:hidden block text-xs text-stone truncate" dir="ltr">{[c.phone, c.email].filter(Boolean).join(' · ')}</span>{(c.work || c.source) && <span className="block text-[11px] text-gold-dark truncate">{[c.work, c.source ? t('source.via', { s: c.source }) : ''].filter(Boolean).join(' · ')}</span>}</td>
             <td className="hidden md:table-cell"><span className="block truncate" dir="ltr">{c.email ?? '—'}</span><span className="block text-xs text-stone" dir="ltr">{c.phone ?? '—'}</span></td>
             <td className="num">{c.orders}</td><td className="num">{c.profiles}</td><td className="whitespace-nowrap">{c.created}</td>
           </tr>

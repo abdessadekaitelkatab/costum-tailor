@@ -16,13 +16,17 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
   const sb = (await supabaseServer())!;
   const [d, { data: c }, pms] = await Promise.all([getProduct(slug), sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getPaymentMethods()]);
   if (!d || !c) notFound();
-  const { data: profiles } = await sb.from('measurement_profiles').select('id,name').eq('user_id', id).eq('gender', d.product.gender).order('created_at');
+  const [{ data: profiles }, { data: intake }] = await Promise.all([
+    sb.from('measurement_profiles').select('id,name').eq('user_id', id).eq('gender', d.product.gender).order('created_at'),
+    sb.from('profiles').select('atelier,make_request').eq('id', id).maybeSingle(),
+  ]);
+  const ik = intake as { atelier: string | null; make_request: string | null } | null;
   return (
     <div>
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link> · <Link className="link-u" href={`/${locale}/admin/customers/${id}/order`}>{t('shop.newOrder')}</Link></p>
       <h1 className="h-display text-4xl mt-1 mb-8">{lt(d.product.name, locale)}</h1>
       <Configurator locale={locale} product={d.product} fabrics={d.fabrics} options={d.options} signedIn
-        shop={{ customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: `/${locale}/admin/customers/${id}/measurements/new` }} />
+        shop={{ customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: `/${locale}/admin/customers/${id}/measurements/new`, atelier: ik?.atelier, make: ik?.make_request }} />
     </div>
   );
 }

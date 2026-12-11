@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Fabric, Locale, Quote, Selections } from '@ct/shared';
-import { errorKey, formatMoney, lt, makeT, type TKey } from '@ct/shared';
+import { ATELIERS, MAKES, errorKey, formatMoney, lt, makeT, type TKey } from '@ct/shared';
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
@@ -12,7 +12,7 @@ import { hasOptionArt, OptionArt } from './option-art';
 import { Swatch, fabricTexture, imageSrc, isCheck } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
-export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string }
+export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null }
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
@@ -58,6 +58,8 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const [fittingAt, setFittingAt] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [advance, setAdvance] = useState('');
+  const [atelier, setAtelier] = useState(shop?.atelier ?? '');
+  const [make, setMake] = useState(shop?.make ?? '');
 
   const steps = useMemo(() => ['fabric', ...(['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const).filter((p) => options.some((o) => o.part === p)), 'summary'], [options]);
   const [step, setStep] = useState('fabric');
@@ -110,7 +112,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   async function placeShopOrder() {
     if (!shop || !quote || !profileId || !payment) return;
     setPlacing(true); setMsg(null);
-    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0 });
+    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
     router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
@@ -224,6 +226,14 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
                       <p className="text-sm text-gold-dark">{t('shop.noProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>
                     )}
                   </div>
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    {([['atelier', ATELIERS, atelier, setAtelier], ['make', MAKES, make, setMake]] as const).map(([k, codes, val, set]) => (
+                      <fieldset key={k}>
+                        <legend className="label">{t(`work.${k}`)}</legend>
+                        <div className="flex gap-2">{codes.map((c) => <button key={c} type="button" aria-pressed={val === c} onClick={() => set(c)} className={`flex-1 px-3 py-2.5 border rounded-lg text-sm ${val === c ? 'bg-ink text-ivory border-ink' : 'hairline bg-white hover:border-gold'}`}>{t(`work.${c}`)}</button>)}</div>
+                      </fieldset>
+                    ))}
+                  </div>
                   <div>
                     <label className="label" htmlFor="shop-pay">{t('shop.payment')}</label>
                     <select id="shop-pay" className="field" value={payment} onChange={(e) => setPayment(e.target.value)}>{shop.payments.map((c) => <option key={c} value={c}>{t(`payment.${c}` as TKey)}</option>)}</select>
@@ -269,7 +279,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
             {step !== 'summary'
               ? <button type="button" className="btn btn-primary flex-1" onClick={() => setStep(steps[idx + 1])}>{t('common.next')}</button>
               : shop
-                ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || placing || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
+                ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>

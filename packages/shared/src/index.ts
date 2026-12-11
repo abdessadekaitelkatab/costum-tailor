@@ -6,3 +6,4 @@ export * from './status';
 export * from './i18n';
 export * from './schemas';
 export * from './sources';
+export * from './ateliers';

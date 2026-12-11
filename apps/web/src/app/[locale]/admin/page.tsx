@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CLIENT_SOURCES, formatDate, formatMoney, lt, type LText } from '@ct/shared';
+import { ATELIERS, CLIENT_SOURCES, formatDate, formatMoney, isAtelier, lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -10,13 +10,13 @@ import { SourceIcon } from '@/components/source-picker';
 interface Stats {
   revenue: number; booked_value: number; orders: number; pending: number; in_production: number; completed: number; cancelled: number; customers: number; returning_customers: number;
   avg_order_value: number; cancellation_rate: number; alteration_rate: number; avg_production_days: number | null; by_status: Record<string, number>;
-  monthly: { month: string; orders: number; value: number }[]; top_products: { name: LText; slug: string; qty: number; value: number }[]; top_fabrics: { sku: string; name: LText; qty: number }[];
+  monthly: { month: string; orders: number; value: number }[]; by_service?: { costume: number; retouche: number; handmade: number; machine: number }; top_products: { name: LText; slug: string; qty: number; value: number }[]; top_fabrics: { sku: string; name: LText; qty: number }[];
 }
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const PRESETS = ['30', '90', '365', 'ytd'] as const;
 const STATUS_ICON: Record<string, string> = { received: 'bag', measurements_validated: 'check', in_production: 'scissors', fitting: 'hanger', alterations_required: 'scissors', ready: 'sparkle', shipped: 'external', delivered: 'check', cancelled: 'cancel' };
 
-export default async function Dashboard({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ from?: string; to?: string; p?: string }> }) {
+export default async function Dashboard({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ from?: string; to?: string; p?: string; at?: string }> }) {
   const { locale, t } = await i18n(params);
   const sp = await searchParams;
   const v = await requireViewer(locale);
@@ -30,14 +30,16 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const prevTo = iso(new Date(Date.parse(from) - 864e5));
   const prevFrom = iso(new Date(Date.parse(from) - (span + 1) * 864e5));
   const analytics = can(v, 'analytics.view');
+  const at = isAtelier(sp.at) ? sp.at : '';
+  const atQ = at ? `&at=${at}` : '';
   const [{ data: statuses }, { data: recent }, statsRes, prevRes, { data: money_orders }, { data: sources }] = await Promise.all([
     sb.from('order_statuses').select('code,name').order('sort'),
-    can(v, 'orders.view_all') ? sb.from('orders').select('id,order_number,status,total,created_at,customer:profiles!orders_customer_id_fkey(full_name,email)').order('created_at', { ascending: false }).limit(6) : Promise.resolve({ data: [] }),
-    analytics ? sb.rpc('admin_stats', { p_from: from, p_to: to }) : Promise.resolve({ data: null }),
-    analytics ? sb.rpc('admin_stats', { p_from: prevFrom, p_to: prevTo }) : Promise.resolve({ data: null }),
+    can(v, 'orders.view_all') ? sb.from('orders').select('id,order_number,status,total,created_at,customer:profiles!orders_customer_id_fkey(full_name,email)').match(at ? { atelier: at } : {}).order('created_at', { ascending: false }).limit(6) : Promise.resolve({ data: [] }),
+    analytics ? sb.rpc('admin_stats', { p_from: from, p_to: to, p_atelier: at || null }) : Promise.resolve({ data: null }),
+    analytics ? sb.rpc('admin_stats', { p_from: prevFrom, p_to: prevTo, p_atelier: at || null }) : Promise.resolve({ data: null }),
     can(v, 'payments.view') ? sb.from('orders').select('id,order_number,status,total,amount_paid,amount_refunded,created_at,due_at,customer:profiles!orders_customer_id_fkey(full_name),items:order_items(product_snapshot,fabric_snapshot)')
-      .gte('created_at', from).lte('created_at', `${to}T23:59:59`).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(300) : Promise.resolve({ data: null }),
-    can(v, 'customers.view') ? sb.from('profiles').select('acquisition_source').eq('role', 'customer').gte('created_at', from).lte('created_at', `${to}T23:59:59`).limit(2000) : Promise.resolve({ data: null }),
+      .gte('created_at', from).lte('created_at', `${to}T23:59:59`).neq('status', 'cancelled').match(at ? { atelier: at } : {}).order('created_at', { ascending: false }).limit(300) : Promise.resolve({ data: null }),
+    can(v, 'customers.view') ? sb.from('profiles').select('acquisition_source').match(at ? { atelier: at } : {}).eq('role', 'customer').gte('created_at', from).lte('created_at', `${to}T23:59:59`).limit(2000) : Promise.resolve({ data: null }),
   ]);
   type MO = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; created_at: string; due_at: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { name?: LText; sku: string } }[] };
   const mo = (money_orders ?? []) as unknown as MO[];
@@ -100,9 +102,16 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             </div>
             <form className="flex items-center gap-1 rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full overflow-x-auto">
               <Icon name="calendar" size={16} className="text-gold-soft ms-2 me-1" />
-              {PRESETS.map((p) => <Link key={p} href={`?p=${p}`} className={`px-3 py-1.5 rounded-full whitespace-nowrap transition ${preset === p ? 'bg-gold text-ink' : 'text-ivory/75 hover:text-ivory'}`}>{periodLabel[p]}</Link>)}
+              {PRESETS.map((p) => <Link key={p} href={`?p=${p}${atQ}`} className={`px-3 py-1.5 rounded-full whitespace-nowrap transition ${preset === p ? 'bg-gold text-ink' : 'text-ivory/75 hover:text-ivory'}`}>{periodLabel[p]}</Link>)}
             </form>
           </div>
+          <nav aria-label={t('work.atelier')} className="flex items-center gap-1 self-start rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full overflow-x-auto -mt-4">
+            <Icon name="pin" size={16} className="text-gold-soft ms-2 me-1" />
+            {[['', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
+              const q = new URLSearchParams({ ...(preset === 'custom' ? { p: 'custom', from, to } : { p: preset }), ...(k ? { at: k } : {}) });
+              return <Link key={k || 'all'} href={`?${q}`} className={`px-3 py-1.5 rounded-full whitespace-nowrap transition ${at === k ? 'bg-gold text-ink' : 'text-ivory/75 hover:text-ivory'}`}>{label}</Link>;
+            })}
+          </nav>
           <div className="flex flex-wrap items-center gap-2">
             {can(v, 'measurements.manage') && <Link href={`/${locale}/admin/customers/new`} className="btn btn-gold btn-sm"><Icon name="plus" size={15} strokeWidth={1.8} />{t('shop.newClient')}</Link>}
             {can(v, 'orders.view_all') && <Link href={`/${locale}/admin/orders`} className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold">{t('admin.orders')}<Icon name="arrow" size={14} /></Link>}
@@ -119,8 +128,9 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <label className="text-xs text-stone">{t('admin.fromDate')}<input type="date" name="from" defaultValue={from} className="field !min-h-10 mt-1" /></label>
             <label className="text-xs text-stone">{t('admin.toDate')}<input type="date" name="to" defaultValue={to} className="field !min-h-10 mt-1" /></label>
             <input type="hidden" name="p" value="custom" />
+            {at && <input type="hidden" name="at" value={at} />}
             <button className="btn btn-primary btn-sm">{t('admin.apply')}</button>
-            <a href={`/api/admin/export?kind=orders&from=${from}&to=${to}&locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.exportCsv')}</a>
+            <a href={`/api/admin/export?kind=orders&from=${from}&to=${to}&locale=${locale}${atQ}`} className="btn btn-ghost btn-sm">{t('admin.exportCsv')}</a>
           </form>
         </details>
       ) : null}
@@ -217,6 +227,24 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
                   <span className="min-w-0 flex-1"><span className="block text-sm font-medium truncate">{lt(p.name, locale)}</span><span className="block text-xs text-stone">{p.qty} × · {money(p.value)}</span></span>
                 </li>))}</ol>
             ) : <Empty text={t('admin.noStats')} />}
+          </section>
+        )}
+        {s?.by_service && (
+          <section className={panel}>
+            <h2 className={`${h2} mb-1`}><Icon name="suit" size={22} className="text-gold-dark" />{t('work.byService')}</h2>
+            <p className="text-xs text-stone mb-5">{t('work.byServiceLead')}{at ? ` · ${t('work.atelier')} ${t(`work.${at}`)}` : ''}</p>
+            <ul className="space-y-4 text-sm">
+              {([['costume', 'suit', s.by_service.costume, t('work.suitsMade', { m: s.by_service.machine, h: s.by_service.handmade })], ['retouche', 'scissors', s.by_service.retouche, '']] as const).map(([k, ic, n, sub]) => {
+                const max = Math.max(1, s.by_service!.costume, s.by_service!.retouche);
+                return (
+                  <li key={k}>
+                    <div className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-3"><Icon name={ic} size={18} className="text-gold-dark" /><span className="font-medium">{t(`work.${k}`)}</span><span className="tabular-nums font-medium">{n}</span></div>
+                    <span className="block h-1.5 bg-[#EFE8DC] rounded-full overflow-hidden mt-2 ms-[34px]"><span className="block h-full rounded-full bg-gradient-to-r from-[#9C7F52] to-gold" style={{ width: `${(n / max) * 100}%` }} /></span>
+                    {sub && <span className="block text-xs text-stone mt-1.5 ms-[34px]">{sub}</span>}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
         {sources && (

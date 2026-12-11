@@ -4,7 +4,7 @@ import { formatDate, formatMoney, lt, type MeasurementDefinition, type OrderStat
 import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { ItemDetails, loadOrderItems, Timeline } from '@/components/order-parts';
+import { ItemDetails, loadOrderItems, RetoucheLines, Timeline, WorkTags } from '@/components/order-parts';
 import { LiveRefresh } from '@/components/live-refresh';
 import { TryOnGallery } from '@/components/try-on-card';
 import { ActionForm } from '@/components/forms';
@@ -28,8 +28,10 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
       <p className="eyebrow"><Link href={`/${locale}/account/orders`} className="link-u">{t('account.orders')}</Link></p>
       <h1 className="h-display text-4xl sm:text-5xl mt-2" dir="ltr">{o.order_number}</h1>
       <p className="text-stone mt-2">{t('account.orderPlaced', { date: formatDate(o.created_at, locale) })}{o.estimated_completion && ` · ${t('account.estimated')}: ${formatDate(o.estimated_completion, locale)}`}</p>
+      <WorkTags order={o} locale={locale} className="mt-3" />
       <div className="grid xl:grid-cols-[minmax(0,1fr)_300px] gap-8 lg:gap-10 mt-6 lg:mt-10">
         <div className="space-y-6 min-w-0">
+          {o.service === 'retouche' && <RetoucheLines lines={(o.retouche_lines ?? []) as { label: string; price: number }[]} locale={locale} />}
           {items.map((it) => <ItemDetails key={it.id} item={it} locale={locale} defs={(defs ?? []) as MeasurementDefinition[]} unit={v.unit_pref} />)}
           <TryOnGallery locale={locale} orderId={o.id} />
           <section className="card p-6">

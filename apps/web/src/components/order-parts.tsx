@@ -80,3 +80,38 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
     </div></article>
   );
 }
+
+/** Workshop + kind of work for one order: "Agadir · Costume · Fait main" / "Casablanca · Retouche". */
+export function WorkTags({ order, locale, className = '' }: { order: { atelier?: string | null; service?: string | null; make?: string | null }; locale: Locale; className?: string }) {
+  const t = makeT(locale);
+  const at = order.atelier === 'casablanca' || order.atelier === 'agadir' ? order.atelier : null;
+  const svc = order.service === 'retouche' ? 'retouche' : 'costume';
+  const mk = svc === 'costume' && (order.make === 'machine' || order.make === 'handmade') ? order.make : null;
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
+      {at && <span className="badge">{t('work.atelier')} {t(`work.${at}`)}</span>}
+      <span className={`badge ${svc === 'retouche' ? '!border-gold !text-gold-dark' : ''}`}>{t(svc === 'retouche' ? 'work.retouche' : 'work.costumeShort')}{mk ? ` · ${t(`work.${mk}`)}` : ''}</span>
+    </span>
+  );
+}
+
+/** Alteration jobs of a "retouche" order, with prices when the viewer may see money. */
+export function RetoucheLines({ lines, locale, showPrices = true }: { lines: { label: string; price: number }[]; locale: Locale; showPrices?: boolean }) {
+  const t = makeT(locale);
+  const total = lines.reduce((a, l) => a + Number(l.price), 0);
+  return (
+    <article className="card p-5 md:p-6">
+      <p className="eyebrow">{t('work.retouche')}</p>
+      <h2 className="font-serif text-2xl mt-1">{t('work.lines')}</h2>
+      <ul className="mt-4 divide-y divide-line text-sm">
+        {lines.map((l, i) => (
+          <li key={i} className="flex items-start justify-between gap-4 py-2.5">
+            <span className="flex gap-3 min-w-0"><span className="text-gold-dark num w-5 shrink-0">{i + 1}.</span><span className="break-words">{l.label}</span></span>
+            {showPrices && <span className="num whitespace-nowrap">{formatMoney(Number(l.price), locale)}</span>}
+          </li>
+        ))}
+      </ul>
+      {showPrices && <p className="flex justify-between border-t border-ink pt-3 mt-1 text-sm font-medium"><span>{t('common.total')}</span><span className="num">{formatMoney(total, locale)}</span></p>}
+    </article>
+  );
+}

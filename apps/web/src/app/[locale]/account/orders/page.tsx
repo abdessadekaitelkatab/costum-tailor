@@ -10,7 +10,7 @@ export default async function Orders({ params }: { params: Promise<{ locale: str
   const v = await requireViewer(locale);
   const sb = (await supabaseServer())!;
   const [{ data: orders }, { data: statuses }] = await Promise.all([
-    sb.from('orders').select('id,order_number,status,total,amount_paid,amount_refunded,created_at,estimated_completion, items:order_items(product_snapshot,quantity)').eq('customer_id', v.id).order('created_at', { ascending: false }),
+    sb.from('orders').select('id,order_number,status,total,amount_paid,amount_refunded,created_at,estimated_completion,service,retouche_lines, items:order_items(product_snapshot,quantity)').eq('customer_id', v.id).order('created_at', { ascending: false }),
     sb.from('order_statuses').select('*'),
   ]);
   const st = new Map((statuses as OrderStatus[] ?? []).map((s) => [s.code, s]));
@@ -22,7 +22,7 @@ export default async function Orders({ params }: { params: Promise<{ locale: str
           {orders.map((o) => (
             <tr key={o.id}>
               <td><Link className="underline" href={`/${locale}/account/orders/${o.order_number}`} dir="ltr">{o.order_number}</Link><div className="text-xs text-stone">{formatDate(o.created_at, locale)}</div></td>
-              <td>{(o.items as { product_snapshot: { name: Record<string, string> }; quantity: number }[]).map((i) => `${lt(i.product_snapshot.name, locale)} ×${i.quantity}`).join(', ')}</td>
+              <td>{o.service === 'retouche' ? `${t('work.retouche')} : ${((o.retouche_lines ?? []) as { label: string }[]).map((l) => l.label).join(', ')}` : (o.items as { product_snapshot: { name: Record<string, string> }; quantity: number }[]).map((i) => `${lt(i.product_snapshot.name, locale)} ×${i.quantity}`).join(', ')}</td>
               <td><span className="badge">{lt(st.get(o.status)?.name, locale)}</span></td>
               <td className="num">{formatMoney(o.total, locale)}</td>
               <td className="num">{formatMoney(Math.max(0, o.total - (o.amount_paid - o.amount_refunded)), locale)}</td>

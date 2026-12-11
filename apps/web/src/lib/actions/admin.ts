@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { errorKey, isClientSource, MAIN_PATH, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { errorKey, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { notifyOrder } from '../notify';
 
@@ -287,8 +287,23 @@ export async function createWalkInClient(_: AdminState, fd: FormData): Promise<A
   });
   if (error) return err(t, error.message);
   if (isClientSource(s(fd, 'source'))) await sb.rpc('set_client_source', { p_id: data as string, p_source: s(fd, 'source') });
+  const service = isService(s(fd, 'service')) ? s(fd, 'service') : 'costume';
+  await sb.rpc('set_client_intake', { p_id: data as string, p_atelier: isAtelier(s(fd, 'atelier')) ? s(fd, 'atelier') : null, p_service: service, p_make: isMake(s(fd, 'make')) ? s(fd, 'make') : null });
   revalidatePath(`/${locale}/admin/customers`);
-  redirect(`/${locale}/admin/customers/${data as string}/measurements/new`);
+  redirect(`/${locale}/admin/customers/${data as string}/${service === 'retouche' ? 'retouche' : 'measurements/new'}`);
+}
+export async function setClientIntake(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const id = s(fd, 'customer_id');
+  const { error } = await sb.rpc('set_client_intake', { p_id: id, p_atelier: isAtelier(s(fd, 'atelier')) ? s(fd, 'atelier') : null,
+    p_service: isService(s(fd, 'service')) ? s(fd, 'service') : null, p_make: isMake(s(fd, 'make')) ? s(fd, 'make') : null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/customers/${id}`);
+}
+export async function setOrderWork(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const id = s(fd, 'order_id');
+  const { error } = await sb.rpc('set_order_work', { p_order: id, p_atelier: isAtelier(s(fd, 'atelier')) ? s(fd, 'atelier') : null, p_make: isMake(s(fd, 'make')) ? s(fd, 'make') : null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${id}`);
 }
 export async function setClientSource(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
@@ -333,7 +348,22 @@ export async function setOrderSchedule(_: AdminState, fd: FormData): Promise<Adm
   revalidatePath(`/${locale}/admin/orders/${s(fd, 'order_id')}`);
   return { ok: t('common.saved') };
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
+export async function staffPlaceRetoucheAction(input: { locale: Locale; customerId: string; lines: { label: string; price: number }[]; atelier: string; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
+  const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
+  const t = makeT(locale);
+  const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
+  const lines = (input.lines ?? []).slice(0, 20).map((l) => ({ label: String(l.label ?? '').slice(0, 200), price: Number.isFinite(l.price) && l.price > 0 ? Math.round(l.price * 100) / 100 : 0 }));
+  const { data, error } = await sb.rpc('staff_place_retouche', { p_customer: input.customerId, p_lines: lines, p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
+    p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
+    p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0,
+    p_atelier: isAtelier(input.atelier) ? input.atelier : null });
+  if (error) return err(t, error.message);
+  const orderId = (data as { order_id: string }).order_id;
+  revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
+  const wa = await notifyOrder(sb, orderId, 'receipt', locale);
+  return { orderId, waSent: wa.sent };
+}
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
   const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
@@ -352,6 +382,7 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
     return err(t, error.message);
   }
   const orderId = (data as { order_id: string }).order_id;
+  if (isAtelier(input.atelier) || isMake(input.make)) await sb.rpc('set_order_work', { p_order: orderId, p_atelier: isAtelier(input.atelier) ? input.atelier : null, p_make: isMake(input.make) ? input.make : null });
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   return { orderId, waSent: wa.sent };

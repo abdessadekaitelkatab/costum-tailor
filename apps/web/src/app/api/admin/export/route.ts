@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { CLIENT_SOURCES, groupByMeasure, lt, makeT, type LText, type Locale } from '@ct/shared';
+import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale } from '@ct/shared';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can, getViewer } from '@/lib/auth';
 
@@ -55,20 +55,25 @@ export async function GET(req: Request) {
 
   if (kind === 'orders') {
     if (!can(v, 'orders.view_all') && !can(v, 'analytics.view')) return new Response('Forbidden', { status: 403 });
-    let q = sb.from('orders').select('id,order_number,status,created_at,fitting_at,due_at,estimated_completion,subtotal,discount,delivery_fee,total,deposit_required,amount_paid,amount_refunded,payment_method,delivery_method,customer_notes,internal_notes,cancelled_reason,customer:profiles!orders_customer_id_fkey(full_name,email,phone,is_walk_in,acquisition_source),items:order_items(quantity,unit_price,line_total,product_snapshot,fabric_snapshot,customizations:order_customizations(option_name,value_name,text_value,price_supplement)),payments(kind,method,amount,status,created_at,note)')
+    let q = sb.from('orders').select('id,order_number,status,created_at,atelier,service,make,retouche_lines,fitting_at,due_at,estimated_completion,subtotal,discount,delivery_fee,total,deposit_required,amount_paid,amount_refunded,payment_method,delivery_method,customer_notes,internal_notes,cancelled_reason,customer:profiles!orders_customer_id_fkey(full_name,email,phone,is_walk_in,acquisition_source),items:order_items(quantity,unit_price,line_total,product_snapshot,fabric_snapshot,customizations:order_customizations(option_name,value_name,text_value,price_supplement)),payments(kind,method,amount,status,created_at,note)')
       .order('created_at', { ascending: false }).limit(10000);
     if (re.test(sp.get('from') ?? '')) q = q.gte('created_at', sp.get('from')!);
     if (re.test(sp.get('to') ?? '')) q = q.lt('created_at', new Date(new Date(sp.get('to')!).getTime() + 864e5).toISOString());
     if (/^[a-z_]+$/.test(sp.get('status') ?? '')) q = q.eq('status', sp.get('status')!);
+    if (isAtelier(sp.get('at'))) q = q.eq('atelier', sp.get('at')!);
+    if (isService(sp.get('svc'))) q = q.eq('service', sp.get('svc')!);
     const { data, error } = await q;
     if (error) return new Response('Error', { status: 500 });
     type It = { quantity: number; unit_price: number; line_total: number; product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText; composition?: string }; customizations: { option_name: LText; value_name: LText | null; text_value: string | null; price_supplement: number }[] };
-    type R = { id: string; order_number: string; status: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; deposit_required: number; amount_paid: number; amount_refunded: number; payment_method: string; delivery_method: string; customer_notes: string | null; internal_notes: string | null; cancelled_reason: string | null;
+    type R = { id: string; order_number: string; status: string; created_at: string; atelier: string | null; service: string; make: string | null; retouche_lines: { label: string; price: number }[]; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; deposit_required: number; amount_paid: number; amount_refunded: number; payment_method: string; delivery_method: string; customer_notes: string | null; internal_notes: string | null; cancelled_reason: string | null;
       customer: { full_name: string | null; email: string | null; phone: string | null; is_walk_in: boolean; acquisition_source: string | null } | null; items: It[]; payments: { kind: string; method: string; amount: number; status: string; created_at: string; note: string | null }[] };
     const rows = (data ?? []) as unknown as R[];
     const src = (c: string | null | undefined) => (c && (CLIENT_SOURCES as readonly string[]).includes(c) ? t(`source.${c as 'other'}`) : '');
+    const atName = (a: string | null | undefined) => (isAtelier(a) ? t(`work.${a}`) : '');
+    const mkName = (m: string | null | undefined) => (m === 'machine' || m === 'handmade' ? t(`work.${m}`) : '');
     addSheet(wb, t('admin.orders'), [
       { header: 'N°', key: 'n', width: 14 }, { header: t('admin.placed'), key: 'created', date: 'datetime', width: 17 }, { header: t('common.status'), key: 'status', width: 20 },
+      { header: t('work.atelier'), key: 'atelier', width: 14 }, { header: t('work.service'), key: 'service', width: 18 }, { header: t('work.make'), key: 'make', width: 12 },
       { header: t('admin.customer'), key: 'client', width: 24 }, { header: t('common.phone'), key: 'phone', width: 15 }, { header: t('common.email'), key: 'email', width: 28 },
       { header: t('clients.type'), key: 'type', width: 14 }, { header: t('source.label'), key: 'source', width: 16 },
       { header: t('export.models'), key: 'models', width: 30 }, { header: t('export.fabrics'), key: 'fabrics', width: 30 },
@@ -78,17 +83,19 @@ export async function GET(req: Request) {
       { header: t('export.paymentMethod'), key: 'pm', width: 16 }, { header: t('export.delivery'), key: 'dm', width: 14 },
       { header: t('export.customerNotes'), key: 'cn', width: 30 }, { header: t('export.internalNotes'), key: 'inotes', width: 30 }, { header: t('export.cancelReason'), key: 'cr', width: 22 },
     ], rows.map((o) => { const paid = Number(o.amount_paid) - Number(o.amount_refunded); return {
-      n: o.order_number, created: day(o.created_at), status: stName(o.status), client: o.customer?.full_name, phone: o.customer?.phone, email: o.customer?.email,
+      n: o.order_number, created: day(o.created_at), status: stName(o.status), atelier: atName(o.atelier), service: t(o.service === 'retouche' ? 'work.retouche' : 'work.costume'), make: mkName(o.make), client: o.customer?.full_name, phone: o.customer?.phone, email: o.customer?.email,
       type: o.customer ? (o.customer.is_walk_in ? t('clients.filterShop') : t('clients.filterOnline')) : '', source: src(o.customer?.acquisition_source),
-      models: o.items.map((i) => `${i.quantity}× ${lt(i.product_snapshot.name, locale)}`).join('\n'), fabrics: o.items.map((i) => `${lt(i.fabric_snapshot.name, locale) || ''} (${i.fabric_snapshot.sku})`).join('\n'),
+      models: o.service === 'retouche' ? (o.retouche_lines ?? []).map((l) => l.label).join('\n') : o.items.map((i) => `${i.quantity}× ${lt(i.product_snapshot.name, locale)}`).join('\n'), fabrics: o.items.map((i) => `${lt(i.fabric_snapshot.name, locale) || ''} (${i.fabric_snapshot.sku})`).join('\n'),
       fitting: day(o.fitting_at), due: day(o.due_at), est: day(o.estimated_completion),
       subtotal: Number(o.subtotal), discount: Number(o.discount), fee: Number(o.delivery_fee), total: Number(o.total), deposit: Number(o.deposit_required), paid, rest: Math.max(0, Number(o.total) - paid),
       pm: o.payment_method, dm: o.delivery_method, cn: o.customer_notes, inotes: o.internal_notes, cr: o.cancelled_reason }; }));
     addSheet(wb, t('export.itemsSheet'), [
-      { header: 'N°', key: 'n', width: 14 }, { header: t('admin.customer'), key: 'client', width: 24 }, { header: t('export.models'), key: 'model', width: 26 }, { header: t('common.quantity'), key: 'qty', width: 8 },
+      { header: 'N°', key: 'n', width: 14 }, { header: t('work.atelier'), key: 'atelier', width: 14 }, { header: t('admin.customer'), key: 'client', width: 24 }, { header: t('work.service'), key: 'service', width: 18 }, { header: t('work.make'), key: 'make', width: 12 }, { header: t('export.models'), key: 'model', width: 26 }, { header: t('common.quantity'), key: 'qty', width: 8 },
       { header: t('export.fabrics'), key: 'fabric', width: 26 }, { header: 'SKU', key: 'sku', width: 14 }, { header: t('admin.composition'), key: 'comp', width: 20 },
       { header: t('account.customizations'), key: 'opts', width: 60 }, { header: t('export.unitPrice'), key: 'unit', money: true, width: 15 }, { header: t('common.total'), key: 'line', money: true, width: 15 },
-    ], rows.flatMap((o) => o.items.map((i) => ({ n: o.order_number, client: o.customer?.full_name, model: lt(i.product_snapshot.name, locale), qty: i.quantity, fabric: lt(i.fabric_snapshot.name, locale), sku: i.fabric_snapshot.sku, comp: i.fabric_snapshot.composition,
+    ], rows.flatMap((o) => o.service === 'retouche'
+      ? (o.retouche_lines ?? []).map((l) => ({ n: o.order_number, atelier: atName(o.atelier), client: o.customer?.full_name, service: t('work.retouche'), model: l.label, qty: 1, unit: Number(l.price), line: Number(l.price) }))
+      : o.items.map((i) => ({ n: o.order_number, atelier: atName(o.atelier), client: o.customer?.full_name, service: t('work.costume'), make: mkName(o.make), model: lt(i.product_snapshot.name, locale), qty: i.quantity, fabric: lt(i.fabric_snapshot.name, locale), sku: i.fabric_snapshot.sku, comp: i.fabric_snapshot.composition,
       opts: i.customizations.map((c) => `${lt(c.option_name, locale)} : ${c.text_value ?? lt(c.value_name, locale)}${Number(c.price_supplement) ? ` (+${c.price_supplement})` : ''}`).join('\n'), unit: Number(i.unit_price), line: Number(i.line_total) }))));
     addSheet(wb, t('export.paymentsSheet'), [
       { header: 'N°', key: 'n', width: 14 }, { header: t('admin.customer'), key: 'client', width: 24 }, { header: t('common.date'), key: 'date', date: 'datetime', width: 17 },
@@ -97,21 +104,24 @@ export async function GET(req: Request) {
     name = 'commandes';
   } else if (kind === 'customers') {
     if (!can(v, 'customers.view')) return new Response('Forbidden', { status: 403 });
-    let q = sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,acquisition_source,cp:customer_profiles(gender,notes),orders:orders!orders_customer_id_fkey(order_number,total,status,amount_paid,amount_refunded,created_at)')
+    let q = sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,acquisition_source,atelier,service_request,make_request,cp:customer_profiles(gender,notes),orders:orders!orders_customer_id_fkey(order_number,total,status,amount_paid,amount_refunded,created_at)')
       .eq('role', 'customer').order('created_at', { ascending: false }).limit(10000);
     const term = (sp.get('q') ?? '').trim().slice(0, 60).replace(/[%,()]/g, ' ');
     if (term) q = q.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
     if (sp.get('type') === 'shop') q = q.eq('is_walk_in', true);
     if (sp.get('type') === 'online') q = q.eq('is_walk_in', false);
     if ((CLIENT_SOURCES as readonly string[]).includes(sp.get('src') ?? '')) q = q.eq('acquisition_source', sp.get('src')!);
+    if (isAtelier(sp.get('at'))) q = q.eq('atelier', sp.get('at')!);
+    if (isService(sp.get('svc'))) q = q.eq('service_request', sp.get('svc')!);
     const { data } = await q;
-    type C = { id: string; full_name: string | null; email: string | null; phone: string | null; locale: string; unit_pref: string; marketing_consent: boolean; created_at: string; is_walk_in: boolean; claim_code: string | null; acquisition_source: string | null;
+    type C = { id: string; full_name: string | null; email: string | null; phone: string | null; locale: string; unit_pref: string; marketing_consent: boolean; created_at: string; is_walk_in: boolean; claim_code: string | null; acquisition_source: string | null; atelier: string | null; service_request: string | null; make_request: string | null;
       cp: { gender: string | null; notes: string | null } | { gender: string | null; notes: string | null }[] | null; orders: { order_number: string; total: number; status: string; amount_paid: number; amount_refunded: number; created_at: string }[] };
     let rows = (data ?? []) as unknown as C[];
     if (sp.get('orders') === 'with') rows = rows.filter((r) => r.orders.length > 0);
     if (sp.get('orders') === 'none') rows = rows.filter((r) => r.orders.length === 0);
     addSheet(wb, t('admin.customers'), [
       { header: t('common.name'), key: 'name', width: 26 }, { header: t('common.phone'), key: 'phone', width: 15 }, { header: t('common.email'), key: 'email', width: 28 },
+      { header: t('work.atelier'), key: 'atelier', width: 14 }, { header: t('work.request'), key: 'request', width: 18 }, { header: t('work.make'), key: 'make', width: 12 },
       { header: t('clients.type'), key: 'type', width: 14 }, { header: t('source.label'), key: 'source', width: 18 }, { header: t('shop.gender'), key: 'gender', width: 12 },
       { header: t('export.createdAt'), key: 'created', date: 'datetime', width: 17 }, { header: t('clients.orders'), key: 'orders', width: 11 }, { header: t('export.orderNumbers'), key: 'nums', width: 22 },
       { header: t('export.totalValue'), key: 'value', money: true, width: 16 }, { header: t('cash.paidCol'), key: 'paid', money: true, width: 15 }, { header: t('cash.restCol'), key: 'rest', money: true, width: 15 },
@@ -122,7 +132,8 @@ export async function GET(req: Request) {
       const live = c.orders.filter((o) => o.status !== 'cancelled');
       const value = live.reduce((s, o) => s + Number(o.total), 0), paid = live.reduce((s, o) => s + Number(o.amount_paid) - Number(o.amount_refunded), 0);
       const last = [...c.orders].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.created_at;
-      return { name: c.full_name, phone: c.phone, email: c.email, type: c.is_walk_in ? t('clients.filterShop') : t('clients.filterOnline'),
+      return { name: c.full_name, phone: c.phone, email: c.email, atelier: isAtelier(c.atelier) ? t(`work.${c.atelier}`) : '',
+        request: isService(c.service_request) ? t(`work.${c.service_request}`) : '', make: c.service_request !== 'retouche' && (c.make_request === 'machine' || c.make_request === 'handmade') ? t(`work.${c.make_request}`) : '', type: c.is_walk_in ? t('clients.filterShop') : t('clients.filterOnline'),
         source: c.acquisition_source && (CLIENT_SOURCES as readonly string[]).includes(c.acquisition_source) ? t(`source.${c.acquisition_source as 'other'}`) : '',
         gender: cp?.gender === 'men' || cp?.gender === 'women' ? t(`common.${cp.gender}`) : '', created: day(c.created_at), orders: live.length, nums: c.orders.map((o) => o.order_number).join(', '),
         value, paid, rest: Math.max(0, value - paid), last: day(last), code: c.claim_code, locale: (c.locale ?? '').toUpperCase(), unit: c.unit_pref, mkt: c.marketing_consent ? t('common.yes') : t('common.no'), notes: cp?.notes };

@@ -6,7 +6,8 @@ import { SITE_URL } from '@/lib/supabase/env';
 
 type L = LText | null;
 export interface ReceiptData {
-  order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null };
+  order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null;
+    atelier?: string | null; service?: string | null; make?: string | null; retouche_lines?: { label: string; price: number }[] | null };
   customer: { full_name: string | null; phone: string | null; email: string | null; claim_code: string | null };
   items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
   company: Record<string, string>; contact: Record<string, string>;
@@ -26,7 +27,10 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   const o = d.order, c = d.customer;
   const day = (iso: string | null) => (iso ? formatDate(iso, loc, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' }) : '-');
   const dayTime = (iso: string | null) => (iso ? `${day(iso)}  ${formatDate(iso, loc, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' })}` : '-');
-  const title = fr ? 'Bon de commande' : 'Order receipt';
+  const retouche = o.service === 'retouche';
+  const title = retouche ? (fr ? 'Bon de retouche' : 'Alteration receipt') : (fr ? 'Bon de commande' : 'Order receipt');
+  const atelierName = o.atelier === 'casablanca' ? 'Casablanca' : o.atelier === 'agadir' ? 'Agadir' : '';
+  const makeName = o.make === 'handmade' ? (fr ? 'Fait main' : 'Hand made') : o.make === 'machine' ? 'Machine' : '';
 
   const INK = rgb(0.067, 0.067, 0.067), IVORY = rgb(0.96, 0.95, 0.925), GOLD = rgb(0.71, 0.6, 0.44), STONE = rgb(0.5, 0.48, 0.45), LINE = rgb(0.86, 0.84, 0.8);
   const w = await newDoc(`${title} ${o.order_number}`);
@@ -47,7 +51,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   txt('COSTUM', M, top - 40, 20, w.serif, IVORY);
   txt('TAILOR', M + w.serif.widthOfTextAtSize('COSTUM ', 20), top - 40, 20, w.serif, GOLD);
   txt([d.company.address ?? d.contact.address, d.contact.phone].filter(Boolean).join('  ·  ') || (fr ? 'Tailleur sur mesure' : 'Bespoke tailor'), M, top - 56, 7.5, w.font, rgb(0.75, 0.73, 0.7));
-  right(title.toUpperCase(), W - M, top - 30, 7, w.font, GOLD);
+  right(`${title}${atelierName ? `  ·  Atelier ${atelierName}` : ''}`.toUpperCase(), W - M, top - 30, 7, w.font, GOLD);
   right(`N° ${o.order_number}`, W - M, top - 46, 14, w.bold, IVORY);
   right(day(o.created_at), W - M, top - 60, 7.5, w.font, rgb(0.75, 0.73, 0.7));
   let y = top - 74 - 22;
@@ -63,11 +67,24 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
 
   // garments
   const LW = 72;
+  if (retouche) {
+    txt(fr ? 'Retouche' : 'Alteration', M, y, 12, w.serif);
+    y -= 16;
+    for (const ln of o.retouche_lines ?? []) {
+      const lines = wrap(ln.label, 9, CW - LW - 90);
+      lines.forEach((l, j) => txt(l, M + 10, y - j * 11, 9));
+      right(money(ln.price), W - M, y, 9.5, w.bold);
+      P.drawCircle({ x: M + 3, y: y + 3, size: 1.2, color: GOLD });
+      y -= lines.length * 11 + 5;
+    }
+    y -= 6;
+  }
   for (const it of d.items) {
     txt(`${lt(it.product, loc)}${it.quantity > 1 ? `  x${it.quantity}` : ''}`, M, y, 12, w.serif);
     right(money(it.line_total), W - M, y, 10.5, w.bold);
     y -= 16;
     const rows: [string, string][] = [[fr ? 'Tissu' : 'Fabric', `${lt(it.fabric, loc)}${it.sku ? ` (${it.sku})` : ''}`]];
+    if (makeName) rows.push([fr ? 'Fabrication' : 'Make', makeName]);
     for (const part of PARTS) {
       const xs = it.details.filter((x) => x.part === part && (x.text || x.value) && (!x.code || ON_RECEIPT.has(x.code)));
       if (xs.length) rows.push([(fr ? PART_FR : PART_EN)[part], xs.map((x) => `${lt(x.option, loc)} : ${x.text ?? lt(x.value, loc)}`).join('  ·  ')]);
@@ -124,8 +141,11 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   label(fr ? 'Signature du client' : 'Client signature', M, y - 10);
   label(fr ? 'Cachet de l’atelier' : 'Workshop stamp', W - M - 180, y - 10);
   y -= 26;
-  const legal = wrap(fr ? 'Vêtements confectionnés à vos mesures : non repris, sauf défaut de confection. Présentez ce reçu au retrait. Ce reçu n’est pas une facture.'
-    : 'Garments made to your measurements: not returnable, except for workmanship defects. Bring this receipt at pickup. This receipt is not an invoice.', 6.5, CW);
+  const legal = wrap(retouche
+    ? (fr ? 'Retouches faites sur vos vêtements : merci de les vérifier au retrait. Présentez ce reçu au retrait. Ce reçu n’est pas une facture.'
+      : 'Alterations made on your garments: please check them at pickup. Bring this receipt at pickup. This receipt is not an invoice.')
+    : (fr ? 'Vêtements confectionnés à vos mesures : non repris, sauf défaut de confection. Présentez ce reçu au retrait. Ce reçu n’est pas une facture.'
+      : 'Garments made to your measurements: not returnable, except for workmanship defects. Bring this receipt at pickup. This receipt is not an invoice.'), 6.5, CW);
   legal.forEach((l, j) => txt(l, M, y - j * 9, 6.5, w.font, STONE));
   y -= legal.length * 9 + 4;
   rule(y, LINE, 0.4);

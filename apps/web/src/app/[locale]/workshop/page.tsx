@@ -1,14 +1,15 @@
 import Link from 'next/link';
-import { formatDate, lt, type LText } from '@ct/shared';
+import { ATELIERS, formatDate, isAtelier, lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader, StatusBadge } from '@/components/admin-bits';
 import { Empty } from '@/components/ui';
+import { WorkTags } from '@/components/order-parts';
 
 type Task = { id: string; status: string; due_date: string | null; order: { id: string; order_number: string; status: string; estimated_completion: string | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string } }[] } | null };
 
-export default async function Workshop({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ all?: string }> }) {
+export default async function Workshop({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ all?: string; at?: string }> }) {
   const { locale, t } = await i18n(params);
   const sp = await searchParams;
   const v = await requireViewer(locale);
@@ -22,17 +23,27 @@ export default async function Workshop({ params, searchParams }: { params: Promi
   const rows = ((data ?? []) as unknown as Task[]).filter((r) => r.order && !['delivered', 'cancelled'].includes(r.order.status));
   const today = new Date().toISOString().slice(0, 10);
   if (showAll) {
-    const { data: od } = await sb.from('orders').select('id,order_number,status,created_at,fitting_at,due_at,estimated_completion,customer:profiles!orders_customer_id_fkey(full_name),items:order_items(product_snapshot,fabric_snapshot)')
+    // Staff see their own workshop first (Casablanca / Agadir); "all" shows both.
+    const { data: me } = await sb.from('profiles').select('atelier').eq('id', v.id).maybeSingle();
+    const mine = (me as { atelier?: string | null } | null)?.atelier;
+    const at = sp.at === 'all' ? '' : isAtelier(sp.at) ? sp.at : isAtelier(mine) ? mine : '';
+    let oq = sb.from('orders').select('id,order_number,status,created_at,fitting_at,due_at,estimated_completion,atelier,service,make,retouche_lines,customer:profiles!orders_customer_id_fkey(full_name),items:order_items(product_snapshot,fabric_snapshot)')
       .not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).limit(300);
-    type O = { id: string; order_number: string; status: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] };
+    if (at) oq = oq.eq('atelier', at);
+    const { data: od } = await oq;
+    type O = { id: string; order_number: string; status: string; created_at: string; atelier: string | null; service: string; make: string | null; retouche_lines: { label: string }[]; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] };
     const orders = (od ?? []) as unknown as O[];
     const dt = (x: string) => formatDate(x, locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' });
     return (
       <div>
         <AdminHeader eyebrow={t('workshop.title')} title={t('workshop.allOrders')} image="/models/atelier-tailor.webp" lead={t('pages.workshopLead')} />
-        <nav className="flex gap-2 mb-6">
+        <nav className="flex flex-wrap gap-2 mb-6">
           <Link href="?all=0" className="chip">{t('workshop.myOrders')}</Link>
           <Link href="?" className="chip is-on">{t('workshop.allOrders')} ({orders.length})</Link>
+          <span className="w-px bg-line mx-1" aria-hidden />
+          {[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => (
+            <Link key={k} href={`?at=${k}`} className={`chip ${(k === 'all' ? !at : at === k) ? 'is-on' : ''}`}>{label}</Link>
+          ))}
         </nav>
         {orders.length === 0 ? <Empty>{t('workshop.emptyAll')}</Empty> : (
           <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{orders.map((o) => { const due = o.due_at ?? o.estimated_completion; const late = due && due.slice(0, 10) < today; return (
@@ -40,7 +51,8 @@ export default async function Workshop({ params, searchParams }: { params: Promi
               <Link href={`/${locale}/workshop/orders/${o.id}`} className="card kpi p-5 block hover:border-gold transition-colors h-full">
                 <div className="flex justify-between items-start gap-2"><p className="font-serif text-2xl" dir="ltr">{o.order_number}</p><StatusBadge code={o.status} statuses={(statuses ?? []) as { code: string; name: LText }[]} locale={locale} /></div>
                 <p className="text-sm font-medium mt-1">{o.customer?.full_name ?? '—'}</p>
-                <ul className="text-sm mt-1">{o.items.map((i, k) => <li key={k}>{lt(i.product_snapshot.name, locale)} · <span className="text-stone">{lt(i.fabric_snapshot.name, locale) || i.fabric_snapshot.sku}</span></li>)}</ul>
+                <WorkTags order={o} locale={locale} className="mt-2" />
+                <ul className="text-sm mt-2">{o.service === 'retouche' ? (o.retouche_lines ?? []).map((l, k) => <li key={k}>{l.label}</li>) : o.items.map((i, k) => <li key={k}>{lt(i.product_snapshot.name, locale)} · <span className="text-stone">{lt(i.fabric_snapshot.name, locale) || i.fabric_snapshot.sku}</span></li>)}</ul>
                 <p className="text-xs text-stone mt-3">{t('workshop.received')}: {dt(o.created_at)}</p>
                 {o.fitting_at && <p className="text-xs text-stone">{t('shop.fittingAt')}: {dt(o.fitting_at)}</p>}
                 <p className={`text-sm mt-1 ${late ? 'text-danger' : ''}`}>{t('shop.dueAt')}: {due ? dt(due) : '—'}</p>

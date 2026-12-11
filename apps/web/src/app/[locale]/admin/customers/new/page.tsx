@@ -4,10 +4,14 @@ import { requirePermission } from '@/lib/auth';
 import { createWalkInClient } from '@/lib/actions/admin';
 import { ActionForm } from '@/components/forms';
 import { SourcePicker } from '@/components/source-picker';
+import { IntakePicker } from '@/components/intake-picker';
+import { supabaseServer } from '@/lib/supabase/server';
 
 export default async function NewWalkInClient({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await i18n(params);
-  await requirePermission(locale, 'measurements.manage');
+  const v = await requirePermission(locale, 'measurements.manage');
+  const sb = (await supabaseServer())!;
+  const { data: me } = await sb.from('profiles').select('atelier').eq('id', v.id).maybeSingle();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
   return (
     <div className="max-w-3xl">
@@ -16,6 +20,7 @@ export default async function NewWalkInClient({ params }: { params: Promise<{ lo
       <p className="text-stone mt-3 text-sm">{t('shop.newClientLead')}</p>
       <ActionForm action={createWalkInClient} submit={t('shop.create')} pendingLabel={t('common.saving')} className="mt-8 space-y-5">
         <input type="hidden" name="locale" value={locale} />
+        <section className="card !shadow-none p-5 sm:p-6 bg-ivory/60"><IntakePicker locale={locale} atelier={(me as { atelier?: string | null } | null)?.atelier} /></section>
         <div className="max-w-[12rem]"><label className="label" htmlFor="sheet_date">{t('shop.sheetDate')}</label><input id="sheet_date" name="sheet_date" type="date" required defaultValue={today} max={today} className="field" /></div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className="label" htmlFor="last_name">{t('shop.lastName')}</label><input id="last_name" name="last_name" required maxLength={60} className="field" autoComplete="off" /></div>

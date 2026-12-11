@@ -492,3 +492,46 @@ set role authenticated;
 select public.clear_own_temp_password() \g /dev/null
 reset role;
 do $$ begin if exists (select 1 from public.staff_credentials where user_id = '44444444-4444-4444-8444-444444444444') then raise exception 'temp password not cleared'; end if; end $$;
+
+\echo '-- workshops (Casablanca / Agadir) and alterations'
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.set_client_intake(:c1, 'agadir', 'costume', 'handmade') \g /dev/null
+select pg_temp.expect_error(format('select public.set_client_intake(%L, %L, null, null)', '11111111-1111-4111-8111-111111111111', 'rabat'), 'invalid_atelier');
+select pg_temp.expect_error(format('select public.staff_place_retouche(%L, %L::jsonb)', '11111111-1111-4111-8111-111111111111', '[]'), 'invalid_items');
+select pg_temp.expect_error(format('select public.staff_place_retouche(%L, %L::jsonb)', '11111111-1111-4111-8111-111111111111', '[{"label":"Ourlet","price":-5}]'), 'invalid_amount');
+select set_config('test.ret', (public.staff_place_retouche(:c1, '[{"label":"Ourlet pantalon","price":"80"},{"label":"Reprendre taille veste","price":150.5}]'::jsonb,
+  'in_store', null, 'fr', 'pickup', null, null, null, null, 50))->>'order_id', false) \g /dev/null
+reset role;
+do $$ declare o public.orders; begin
+  select * into o from public.orders where id = current_setting('test.ret')::uuid;
+  if o.service <> 'retouche' or o.atelier <> 'agadir' or o.make is not null then raise exception 'retouche order fields wrong: % % %', o.service, o.atelier, o.make; end if;
+  if o.total <> 230.5 or jsonb_array_length(o.retouche_lines) <> 2 then raise exception 'retouche total wrong: %', o.total; end if;
+  if o.amount_paid <> 50 then raise exception 'advance not recorded: %', o.amount_paid; end if;
+  if o.receipt_token is null then raise exception 'no receipt token'; end if;
+end $$;
+-- a suit order takes the client's workshop and requested make
+insert into public.orders(order_number, customer_id, subtotal, total, payment_method, delivery_method)
+values ('CT-TEST-MAKE', '11111111-1111-4111-8111-111111111111', 0, 0, 'in_store', 'pickup');
+do $$ begin
+  if not exists (select 1 from public.orders where order_number = 'CT-TEST-MAKE' and atelier = 'agadir' and make = 'handmade' and service = 'costume') then
+    raise exception 'order intake defaults not applied'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.set_order_work((select id from public.orders where order_number = 'CT-TEST-MAKE'), 'casablanca', 'machine') \g /dev/null
+do $$ begin
+  if (public.admin_stats(current_date - 1, current_date, 'agadir')->>'orders')::int < 1 then raise exception 'agadir stats empty'; end if;
+  if (public.admin_stats(current_date - 1, current_date, 'agadir')->'by_service'->>'retouche')::int < 1 then raise exception 'retouche not counted'; end if;
+  if (public.admin_stats(current_date - 1, current_date, 'casablanca')->'by_service'->>'machine')::int <> 1 then raise exception 'casablanca machine count wrong'; end if;
+end $$;
+select pg_temp.expect_error(format('select public.set_order_work(%L, %L, null)', current_setting('test.ret'), 'paris'), 'invalid_atelier');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.set_staff_atelier(%L, %L)', '44444444-4444-4444-8444-444444444444', 'agadir'), 'not_allowed');
+reset role;
+do $$ begin
+  if (public.order_receipt((select receipt_token from public.orders where id = current_setting('test.ret')::uuid))->'order'->>'service') <> 'retouche' then raise exception 'receipt lacks service'; end if;
+end $$;

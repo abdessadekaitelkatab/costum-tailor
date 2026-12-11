@@ -6,7 +6,7 @@ import { makeT, type Locale } from '@ct/shared';
 import { deleteOrders } from '@/lib/actions/admin';
 import { BulkBar, downloadCsv, toast, useConfirm } from './lux-ui';
 
-export interface OrderRow { id: string; number: string; customer: string; contact: string; statusLabel: string; statusTone: 'ok' | 'danger' | 'new' | ''; items: number; placed: string; due: string; total: string; rest: string; restOpen: boolean }
+export interface OrderRow { id: string; number: string; customer: string; contact: string; statusLabel: string; statusTone: 'ok' | 'danger' | 'new' | ''; items: number; placed: string; due: string; total: string; rest: string; restOpen: boolean; work?: string }
 
 const TONE = { ok: '!text-ok !border-ok/40', danger: '!text-danger !border-danger/40', new: '!border-gold !text-gold-dark', '': '' };
 
@@ -21,8 +21,8 @@ export function OrdersTable({ locale, rows, canDelete }: { locale: Locale; rows:
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const chosen = rows.filter((r) => sel.has(r.id));
   function exportCsv() {
-    downloadCsv('commandes.csv', [['N°', t('admin.customer'), t('common.status'), t('admin.items'), t('admin.placed'), t('account.estimated'), t('common.total'), t('account.remaining')],
-      ...chosen.map((r) => [r.number, r.customer, r.statusLabel, r.items, r.placed, r.due, r.total, r.rest])]);
+    downloadCsv('commandes.csv', [['N°', t('work.service'), t('admin.customer'), t('common.status'), t('admin.items'), t('admin.placed'), t('account.estimated'), t('common.total'), t('account.remaining')],
+      ...chosen.map((r) => [r.number, r.work ?? '', r.customer, r.statusLabel, r.items, r.placed, r.due, r.total, r.rest])]);
     toast(t('ordersBulk.exported', { n: chosen.length }));
   }
   async function remove() {
@@ -52,7 +52,7 @@ export function OrdersTable({ locale, rows, canDelete }: { locale: Locale; rows:
           <tr key={o.id} className={sel.has(o.id) ? '!bg-gold/10' : ''}>
             <td data-label=" "><input type="checkbox" aria-label={o.number} checked={sel.has(o.id)} onChange={() => toggle(o.id)} className={box} /></td>
             <td data-label="N°" className="whitespace-nowrap"><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.number}</Link>
-              <span className="xl:hidden block text-xs text-stone">{o.placed}</span></td>
+              <span className="xl:hidden block text-xs text-stone">{o.placed}</span>{o.work && <span className="block text-[11px] text-gold-dark truncate">{o.work}</span>}</td>
             <td data-label={t('admin.customer')} className="min-w-0"><span className="block truncate font-medium">{o.customer}</span><span className="block text-xs text-stone truncate" dir="ltr">{o.contact} · {o.items} {t('admin.items').toLowerCase()}</span></td>
             <td data-label={t('common.status')}><span className={`badge max-w-full overflow-hidden text-ellipsis ${TONE[o.statusTone]}`}>{o.statusLabel}</span></td>
             <td className="hidden xl:table-cell whitespace-nowrap">{o.placed}</td>

@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
-import { makeT, type Locale } from '@ct/shared';
+import { isAtelier, makeT, type Locale } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { SITE_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from '../supabase/env';
 
@@ -51,6 +51,9 @@ export async function updateEmployee(_: { error?: string; ok?: string } | undefi
   const hired = String(fd.get('hired_on') ?? '');
   const { error: e2 } = await sb.from('employee_profiles').upsert({ user_id: id, job_title: String(fd.get('job_title') ?? '').trim().slice(0, 80) || null, active: fd.get('active') === 'on', hired_on: /^\d{4}-\d{2}-\d{2}$/.test(hired) ? hired : null });
   if (e2) return { error: t('common.error') };
+  const at = String(fd.get('atelier') ?? '');
+  const { error: e3 } = await sb.rpc('set_staff_atelier', { p_id: id, p_atelier: isAtelier(at) ? at : null });
+  if (e3) return { error: t('common.error') };
   revalidatePath(`/${locale}/admin/employees`); revalidatePath(`/${locale}/admin/employees/${id}`);
   return { ok: t('common.saved') };
 }
