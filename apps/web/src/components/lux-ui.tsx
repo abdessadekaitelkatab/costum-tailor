@@ -83,3 +83,8 @@ export function downloadCsv(name: string, rows: (string | number | null | undefi
   const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+/** GET filter form: a change in any <select> applies the filters at once (the search field applies on Enter). */
+export function FilterForm({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <form className={className} onChange={(e) => { if ((e.target as HTMLElement).tagName === 'SELECT') (e.currentTarget as HTMLFormElement).requestSubmit(); }}>{children}</form>;
+}

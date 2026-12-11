@@ -6,6 +6,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader } from '@/components/admin-bits';
 import { OrdersTable } from '@/components/orders-table';
 import { Icon } from '@/components/lux-icons';
+import { FilterForm } from '@/components/lux-ui';
 
 type Row = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; created_at: string; estimated_completion: string | null; payment_method: string; customer: { full_name: string | null; email: string | null } | null; items: { id: string }[] };
 const PAGE = 50;
@@ -33,19 +34,22 @@ export default async function AdminOrders({ params, searchParams }: { params: Pr
   const qs = (p: number) => `?${new URLSearchParams({ ...(sp.status ? { status: sp.status } : {}), ...(term ? { q: term } : {}), page: String(p) })}`;
   const fmt = (d: string) => formatDate(d, locale, { day: 'numeric', month: 'short', year: 'numeric' });
   const tone = (c: string) => (c === 'cancelled' ? 'danger' : ['ready', 'shipped', 'delivered'].includes(c) ? 'ok' : c === 'received' ? 'new' : '') as 'ok' | 'danger' | 'new' | '';
-  const chip = (code: string, label: string) => <Link key={code || 'all'} href={`?${new URLSearchParams({ ...(code ? { status: code } : {}), ...(term ? { q: term } : {}) })}`} className={`chip ${(sp.status ?? '') === code ? 'is-on' : ''}`}>{label}</Link>;
   return (
     <div>
       <AdminHeader eyebrow={t('admin.title')} title={t('admin.orders')} image="/models/atelier-tailor.webp" lead={t('pages.ordersLead', { n: count ?? 0 })}>
         <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/api/admin/export?kind=orders${sp.status ? `&status=${sp.status}` : ''}`}>{t('admin.exportCsv')}</a>
       </AdminHeader>
-      <form className="flex flex-wrap gap-3 mb-4">
-        <label className="search-pill !bg-white !border-line flex-1 min-w-[16rem] max-w-md"><Icon name="search" size={17} className="text-stone" />
-          <input name="q" defaultValue={term} placeholder={t('admin.searchOrders')} className="bg-transparent outline-none flex-1 text-sm" aria-label={t('common.search')} /></label>
-        {sp.status && <input type="hidden" name="status" value={sp.status} />}
-        <button className="btn btn-primary btn-sm">{t('common.search')}</button>
-      </form>
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-1 px-1">{[chip('', t('admin.filterStatus')), ...st.map((x) => chip(x.code, lt(x.name, locale)))]}</div>
+      <FilterForm className="card !shadow-none p-4 sm:p-5 mb-5 grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_auto] items-end">
+        <div><label className="label" htmlFor="f-q">{t('common.search')}</label>
+          <div className="relative"><Icon name="search" size={17} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-stone pointer-events-none" />
+            <input id="f-q" name="q" type="search" defaultValue={term} placeholder={t('admin.searchOrders')} className="field !min-h-11 !ps-10" /></div></div>
+        <div><label className="label" htmlFor="f-st">{t('common.status')}</label>
+          <select id="f-st" name="status" defaultValue={sp.status ?? ''} className="field !min-h-11"><option value="">{t('admin.filterStatus')}</option>{st.map((x) => <option key={x.code} value={x.code}>{lt(x.name, locale)}</option>)}</select></div>
+        <div className="sm:col-span-2 lg:col-span-1 flex gap-2">
+          <button className="btn btn-primary btn-sm !min-h-11 flex-1 lg:flex-none">{t('common.filter')}</button>
+          {(term || sp.status) && <Link href="?" className="btn btn-ghost btn-sm !min-h-11 flex-1 lg:flex-none">{t('common.reset')}</Link>}
+        </div>
+      </FilterForm>
       {rows.length === 0 ? <div className="empty-state"><Icon name="orders" size={26} className="text-gold" /><p className="font-serif text-2xl">{t('pages.noOrders')}</p><p className="text-sm text-stone">{t('pages.noOrdersLead')}</p></div> : (
         <OrdersTable locale={locale} canDelete={can(v, 'employees.manage')} rows={rows.map((o) => {
           const rest = Math.max(0, o.total - (o.amount_paid - o.amount_refunded));

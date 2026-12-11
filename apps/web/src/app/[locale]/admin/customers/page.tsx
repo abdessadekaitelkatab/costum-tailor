@@ -5,7 +5,7 @@ import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader } from '@/components/admin-bits';
 import { Icon } from '@/components/lux-icons';
-import { SourceIcon } from '@/components/source-picker';
+import { FilterForm } from '@/components/lux-ui';
 import { ClientsTable } from '@/components/clients-table';
 
 type SP = { q?: string; type?: string; orders?: string; sort?: string; src?: string };
@@ -28,29 +28,29 @@ export default async function AdminCustomers({ params, searchParams }: { params:
   let rows = (data ?? []) as unknown as { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; is_walk_in: boolean; acquisition_source: string | null; orders: { id: string }[]; mp: { id: string }[] }[];
   if (ord === 'with') rows = rows.filter((r) => r.orders.length > 0);
   if (ord === 'none') rows = rows.filter((r) => r.orders.length === 0);
-  const href = (patch: Partial<SP>) => { const p = new URLSearchParams(Object.entries({ q, type, orders: ord, sort, src, ...patch }).filter(([, x]) => x && x !== 'recent') as [string, string][]); const s = p.toString(); return s ? `?${s}` : '?'; };
-  const chip = (on: boolean, label: React.ReactNode, to: string, key?: string) => <Link key={key ?? String(label)} href={to} className={`chip ${on ? 'is-on' : ''}`}>{label}</Link>;
   return (
     <div>
       <AdminHeader eyebrow={t('admin.title')} title={t('admin.customers')} image="/models/atelier-tape.webp" lead={t('clients.count', { n: rows.length })}
         action={can(v, 'measurements.manage') ? { href: `/${locale}/admin/customers/new`, label: t('shop.newClient') } : undefined}>
         <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href="/api/admin/export?kind=customers">{t('admin.exportCsv')}</a>
       </AdminHeader>
-      <form className="flex flex-wrap gap-3 mb-5">
-        <label className="search-pill !bg-white !border-line flex-1 min-w-[16rem] max-w-md"><Icon name="search" size={17} className="text-stone" />
-          <input name="q" defaultValue={q} placeholder={`${t('common.name')}, ${t('common.email')}, ${t('common.phone')}`} className="bg-transparent outline-none flex-1 text-sm" aria-label={t('common.search')} /></label>
-        {type && <input type="hidden" name="type" value={type} />}{ord && <input type="hidden" name="orders" value={ord} />}{sort !== 'recent' && <input type="hidden" name="sort" value={sort} />}{src && <input type="hidden" name="src" value={src} />}
-        <button className="btn btn-primary btn-sm">{t('common.search')}</button>
-      </form>
-      <div className="card !shadow-none p-4 mb-5 space-y-3 text-sm">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="flex flex-wrap items-center gap-2"><span className="label !mb-0 w-20">{t('clients.type')}</span>{[chip(!type, t('clients.filterAll'), href({ type: '' })), chip(type === 'shop', t('clients.filterShop'), href({ type: 'shop' })), chip(type === 'online', t('clients.filterOnline'), href({ type: 'online' }))]}</div>
-          <div className="flex flex-wrap items-center gap-2"><span className="label !mb-0">{t('clients.orders')}</span>{[chip(!ord, t('clients.filterAll'), href({ orders: '' })), chip(ord === 'with', t('clients.filterWithOrders'), href({ orders: 'with' })), chip(ord === 'none', t('clients.filterNoOrders'), href({ orders: 'none' }))]}</div>
-          <div className="flex flex-wrap items-center gap-2"><span className="label !mb-0">{t('clients.sort')}</span>{[chip(sort === 'recent', t('clients.sortRecent'), href({ sort: 'recent' })), chip(sort === 'name', t('clients.sortName'), href({ sort: 'name' }))]}</div>
+      <FilterForm className="card !shadow-none p-4 sm:p-5 mb-5 grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 items-end">
+        <div className="col-span-2 lg:col-span-3"><label className="label" htmlFor="f-q">{t('common.search')}</label>
+          <div className="relative"><Icon name="search" size={17} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-stone pointer-events-none" />
+            <input id="f-q" name="q" type="search" defaultValue={q} placeholder={`${t('common.name')}, ${t('common.email')}, ${t('common.phone')}`} className="field !min-h-11 !ps-10" /></div></div>
+        <div className="col-span-2 lg:col-span-1 order-last lg:order-none flex gap-2">
+          <button className="btn btn-primary btn-sm !min-h-11 flex-1">{t('common.filter')}</button>
+          {(q || type || ord || src || sort !== 'recent') && <Link href="?" className="btn btn-ghost btn-sm !min-h-11 flex-1">{t('common.reset')}</Link>}
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1"><span className="label !mb-0 w-20 shrink-0">{t('source.label')}</span>
-          {[chip(!src, t('clients.filterAll'), href({ src: '' }), 'src-all'), ...CLIENT_SOURCES.map((c) => chip(src === c, <><SourceIcon code={c} size={14} />{t(`source.${c}`)}</>, href({ src: c }), c))]}</div>
-      </div>
+        <div><label className="label" htmlFor="f-type">{t('clients.type')}</label>
+          <select id="f-type" name="type" defaultValue={type} className="field !min-h-11"><option value="">{t('clients.filterAll')}</option><option value="shop">{t('clients.filterShop')}</option><option value="online">{t('clients.filterOnline')}</option></select></div>
+        <div><label className="label" htmlFor="f-ord">{t('clients.orders')}</label>
+          <select id="f-ord" name="orders" defaultValue={ord} className="field !min-h-11"><option value="">{t('clients.filterAll')}</option><option value="with">{t('clients.filterWithOrders')}</option><option value="none">{t('clients.filterNoOrders')}</option></select></div>
+        <div><label className="label" htmlFor="f-src">{t('source.label')}</label>
+          <select id="f-src" name="src" defaultValue={src} className="field !min-h-11"><option value="">{t('clients.filterAll')}</option>{CLIENT_SOURCES.map((c) => <option key={c} value={c}>{t(`source.${c}`)}</option>)}</select></div>
+        <div><label className="label" htmlFor="f-sort">{t('clients.sort')}</label>
+          <select id="f-sort" name="sort" defaultValue={sort} className="field !min-h-11"><option value="recent">{t('clients.sortRecent')}</option><option value="name">{t('clients.sortName')}</option></select></div>
+      </FilterForm>
       {rows.length === 0 ? <div className="empty-state"><Icon name="customers" size={26} className="text-gold" /><p className="font-serif text-2xl">{t('pages.noClients')}</p><p className="text-sm text-stone">{t('pages.noClientsLead')}</p></div> : (
         <ClientsTable locale={locale} canDelete={canDelete} rows={rows.map((c) => ({ id: c.id, full_name: c.full_name, email: c.email, phone: c.phone, created: formatDate(c.created_at, locale, { day: 'numeric', month: 'short', year: 'numeric' }), walkIn: c.is_walk_in, orders: c.orders.length, profiles: c.mp.length, source: isClientSource(c.acquisition_source) ? t(`source.${c.acquisition_source}`) : null }))} />
       )}

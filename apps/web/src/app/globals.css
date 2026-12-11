@@ -53,6 +53,10 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .btn[disabled], .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
   .field { display: block; width: 100%; min-height: 46px; padding: .65rem .95rem; background: #fff; border: 1px solid var(--color-line); font-size: 15px; color: var(--color-ink); border-radius: 8px; transition: border-color .2s, box-shadow .2s; }
   .field:hover { border-color: #D6CBB9; }
+  select.field { appearance: none; -webkit-appearance: none; padding-inline: .85rem 2rem; cursor: pointer; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23857F75' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .8rem center; }
+  html[dir="rtl"] select.field { background-position: left .8rem center; padding-inline: .85rem 2rem; }
   .field:focus { border-color: var(--color-gold); outline: none; box-shadow: 0 0 0 4px rgb(182 154 106 / .14); }
   @media (max-width: 767px) { .field { font-size: 16px; } }
   .label { display: block; font-size: .7rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--color-stone); margin-bottom: .4rem; }
