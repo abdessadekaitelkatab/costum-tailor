@@ -54,6 +54,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           return [nm(k), c != null ? `${displayValue(c, 'cm')} cm (${t('workshop.original')}: ${displayValue(val, 'cm')})` : `${displayValue(val, 'cm')} cm`] as [string, string];
         }));
       }
+      if (s.source?.notes) { w.text(t('measure.observation').toUpperCase(), { size: 9 }); w.text(s.source.notes, { size: 9 }); }
       if (s.review_note) w.text(s.review_note, { size: 9, color: 'stone' });
     }
   }

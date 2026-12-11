@@ -22,7 +22,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
   const [{ data: c }, { data: orders }, { data: profiles }, { data: defs }, { data: statuses }, { data: addresses }, { data: appts }, { data: intakeRow }] = await Promise.all([
     sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,acquisition_source,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
     sb.from('orders').select('id,order_number,status,total,created_at,service').eq('customer_id', id).order('created_at', { ascending: false }),
-    sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,values:measurement_values(definition_code,value_cm)').eq('user_id', id).order('created_at'),
+    sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,notes,values:measurement_values(definition_code,value_cm)').eq('user_id', id).order('created_at'),
     sb.from('measurement_definitions').select('code,name,sort').order('sort'),
     sb.from('order_statuses').select('code,name'),
     sb.from('addresses').select('id,label,recipient,line1,city,phone,is_default').eq('user_id', id),
@@ -101,6 +101,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
                   </div>
                 ))}
               </div>
+              {p.notes && <p className="text-sm mt-4 rounded-lg bg-[#F3EEE6] px-3 py-2 whitespace-pre-line"><span className="text-[11px] uppercase tracking-[0.14em] text-gold-dark me-2">{t('measure.observation')}</span>{p.notes}</p>}
             </section>
           ))}
         </div>

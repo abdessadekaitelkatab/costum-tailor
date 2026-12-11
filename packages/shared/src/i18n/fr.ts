@@ -46,7 +46,7 @@ export const fr = {
     added: 'Ajouté au panier.', designName: 'Nom du modèle',
   },
   measure: {
-    group_jacket: 'La veste', group_trousers: 'Le pantalon', group_other: 'Autres mesures', 
+    group_jacket: 'La veste', observation: 'Observation', observationPh: 'Ex. : épaule droite plus basse, préfère un pantalon taille haute, ventre…', group_trousers: 'Le pantalon', group_other: 'Autres mesures', 
     saveAndStyle: 'Enregistrer et choisir le modèle et le style →', fixFirst: 'Corrigez d’abord',
     title: 'Mes mesures', lead: 'Vos mesures restent privées. Un tailleur les vérifie avant toute coupe.', newProfile: 'Nouveau profil de mesures', profiles: 'Profils de mesures',
     profileName: 'Nom du profil', profileNamePh: 'Ex. : Moi, Mon mari, Costume de mariage', gender: 'Silhouette', height: 'Taille (cm)', weight: 'Poids (kg)', fit: 'Aisance préférée',

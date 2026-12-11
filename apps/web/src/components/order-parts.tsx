@@ -11,10 +11,10 @@ export interface ItemRow {
   fabric_snapshot: { sku: string; name: LText; composition: string; weight_gsm: number | null; color_name: LText; color_hex: string | null; texture: string | null };
   customizations: { option_code: string; option_name: LText; value_code: string | null; value_name: LText | null; text_value: string | null; price_supplement: number }[];
   product?: { images: { storage_path: string | null; external_url: string | null; alt: LText; sort: number }[] } | null;
-  snapshot: { id: string; profile_name: string | null; gender: string; values_cm: Record<string, number>; corrected_values_cm: Record<string, number> | null; status: string; review_note: string | null; height_cm: number | null; fit_preference: string | null } | null;
+  snapshot: { id: string; profile_name: string | null; gender: string; values_cm: Record<string, number>; corrected_values_cm: Record<string, number> | null; status: string; review_note: string | null; height_cm: number | null; fit_preference: string | null; source?: { notes: string | null } | null } | null;
 }
 export async function loadOrderItems(sb: Sb, orderId: string): Promise<ItemRow[]> {
-  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,corrected_values_cm,status,review_note,height_cm,fit_preference)').eq('order_id', orderId).order('created_at');
+  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,corrected_values_cm,status,review_note,height_cm,fit_preference,source:measurement_profiles(notes))').eq('order_id', orderId).order('created_at');
   return ((data ?? []) as unknown as (Omit<ItemRow, 'snapshot'> & { snapshot: ItemRow['snapshot'] | ItemRow['snapshot'][] })[]).map((r) => ({ ...r, snapshot: Array.isArray(r.snapshot) ? r.snapshot[0] ?? null : r.snapshot }));
 }
 
@@ -74,6 +74,7 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
                 </dl>
               </div>
             ))}
+            {item.snapshot.source?.notes && <p className="text-sm mt-3 rounded-lg bg-[#F3EEE6] px-3 py-2 whitespace-pre-line"><span className="text-[11px] uppercase tracking-[0.14em] text-gold-dark me-2">{t('measure.observation')}</span>{item.snapshot.source.notes}</p>}
           </>
         )}
       </div>

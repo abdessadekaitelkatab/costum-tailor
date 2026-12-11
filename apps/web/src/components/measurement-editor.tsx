@@ -21,6 +21,7 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
   const [confirming, setConfirming] = useState(false);
   const [checked, setChecked] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [notes, setNotes] = useState(profile.notes ?? '');
 
   const cm = (code: string) => parseInput(raw[code] ?? '', unit);
   // staff entering the paper sheet in the shop: one click saves and moves on to the model and style (no confirmation dialog)
@@ -44,7 +45,9 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
     const deletes = defs.filter((d) => status(d) === 'empty' && initialValues[d.code] != null).map((d) => d.code);
     const r1 = upserts.length ? await sb.from('measurement_values').upsert(upserts, { onConflict: 'profile_id,definition_code' }) : { error: null };
     const r2 = deletes.length ? await sb.from('measurement_values').delete().eq('profile_id', profile.id).in('definition_code', deletes) : { error: null };
-    if (r1.error || r2.error) return setState('error');
+    const n = notes.trim().slice(0, 2000);
+    const r3 = n !== (profile.notes ?? '').trim() ? await sb.from('measurement_profiles').update({ notes: n || null }).eq('id', profile.id) : { error: null };
+    if (r1.error || r2.error || r3.error) return setState('error');
     setState('saved'); setConfirming(false);
     router.refresh();
     if (next) router.push(next);
@@ -116,6 +119,10 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
                 <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">{items.map((d) => field(d))}</div>
               </fieldset>
             ))}
+            {quick && <div className="mb-2">
+              <label htmlFor="m-observation" className="font-serif text-xl tracking-wide uppercase border-b border-ink w-full pb-1 mb-3 block">{t('measure.observation')}</label>
+              <textarea id="m-observation" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={4} placeholder={t('measure.observationPh')} className="field min-h-28" />
+            </div>}
             {quick ? (
               <>
                 {invalid.length > 0 && <p className="text-danger text-sm mt-4" role="alert">{t('measure.fixFirst')}: {invalid.map((d) => lt(d.name, locale)).join(', ')}</p>}

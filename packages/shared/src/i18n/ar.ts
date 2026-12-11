@@ -47,7 +47,7 @@ export const ar: Dict = {
     added: 'أضيف إلى السلة.', designName: 'اسم التصميم',
   },
   measure: {
-    group_jacket: 'السترة', group_trousers: 'السروال', group_other: 'قياسات أخرى', 
+    group_jacket: 'السترة', observation: 'ملاحظة', observationPh: 'مثال: الكتف الأيمن أخفض، يفضل سروالا بخصر عال…', group_trousers: 'السروال', group_other: 'قياسات أخرى', 
     saveAndStyle: 'حفظ واختيار الموديل والستايل ←', fixFirst: 'صحح أولا',
     title: 'مقاساتي', lead: 'مقاساتك تبقى خاصة. يتحقق منها خياط قبل أي تفصيل.', newProfile: 'ملف مقاسات جديد', profiles: 'ملفات المقاسات',
     profileName: 'اسم الملف', profileNamePh: 'مثال: أنا، زوجي، بدلة العرس', gender: 'القوام', height: 'الطول (سم)', weight: 'الوزن (كلغ)', fit: 'الراحة المفضلة',
