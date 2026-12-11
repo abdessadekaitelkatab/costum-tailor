@@ -25,7 +25,7 @@ export function StaffAccountCard({ locale, roles, loginUrl }: { locale: Locale; 
           <p>{t('common.email')}: <span dir="ltr" className="select-all">{r.email}</span></p>
           <p>{t('admin.staffTempPassword')}: <span dir="ltr" className="font-mono select-all">{r.password}</span></p>
           <p className="text-xs text-stone">{t('admin.staffPasswordNote')}</p>
-          <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setR(null)}>{t('admin.staffAnother')}</button>
+          <div className="flex flex-wrap gap-2 mt-2">{r.id && <a href={`/${locale}/admin/employees/${r.id}`} className="btn btn-primary btn-sm">{t('staff.open')}</a>}<button type="button" className="btn btn-ghost btn-sm" onClick={() => setR(null)}>{t('admin.staffAnother')}</button></div>
         </div>
       ) : (
         <form action={go} className="grid sm:grid-cols-2 gap-3">

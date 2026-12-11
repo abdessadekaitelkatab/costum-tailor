@@ -85,7 +85,7 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
       </div>
 
       {mode === 'guided' && cur && (
-        <div className="grid md:grid-cols-[1fr_1.1fr] gap-10 mt-8">
+        <div className="grid md:grid-cols-[minmax(0,1fr)_1.1fr] gap-10 mt-8">
           <MeasureFigure active={cur.illustration} gender={profile.gender} className="w-full max-w-sm mx-auto" />
           <div>
             <p className="eyebrow">{i + 1} / {defs.length}</p>

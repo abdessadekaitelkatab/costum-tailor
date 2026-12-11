@@ -1,5 +1,5 @@
 import type { LText, Locale, MeasurementDefinition, OrderStatus } from '@ct/shared';
-import { displayValue, formatDate, formatMoney, lt, makeT, MAIN_PATH, progressIndex } from '@ct/shared';
+import { displayValue, formatDate, formatMoney, groupByMeasure, lt, makeT, MAIN_PATH, progressIndex } from '@ct/shared';
 import { GarmentArt } from './garment-art';
 import { imageSrc } from './ui';
 import { StepButton } from './step-button';
@@ -47,8 +47,8 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
   const prod = Array.isArray(item.product) ? item.product[0] : item.product;
   const photo = [...(prod?.images ?? [])].sort((a, b) => a.sort - b.sort)[0];
   return (
-    <article className="card p-5 md:p-6 grid md:grid-cols-[180px_1fr] gap-6">
-      <div className="relative bg-[#EFEBE3] max-w-[220px] w-full mx-auto md:max-w-none rounded-lg overflow-hidden self-start">
+    <article className="card p-5 md:p-6 @container"><div className="grid @lg:grid-cols-[170px_minmax(0,1fr)] gap-6">
+      <div className="relative bg-[#EFEBE3] max-w-[220px] w-full mx-auto @lg:max-w-none rounded-lg overflow-hidden self-start">
         {photo
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={imageSrc(photo as never)} alt={lt(p.name, locale)} loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
@@ -59,19 +59,24 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
         <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><p className="num">{formatMoney(item.line_total, locale)}</p></div>
         <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)} · <span dir="ltr">{f.sku}</span> · {f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
         <h4 className="label mt-5">{t('account.customizations')}</h4>
-        <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">{item.customizations.map((c) => <div key={c.option_code} className="flex justify-between gap-3 border-b hairline py-1"><dt className="text-stone">{lt(c.option_name, locale)}</dt><dd className="text-end">{c.text_value ?? lt(c.value_name, locale)}</dd></div>)}</dl>
+        <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-0.5 text-sm">{item.customizations.map((c) => <div key={c.option_code} className="flex justify-between items-baseline gap-3 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0">{lt(c.option_name, locale)}</dt><dd className="text-end min-w-0 break-words">{c.text_value ?? lt(c.value_name, locale)}</dd></div>)}</dl>
         {showMeasurements && item.snapshot && (
           <>
             <h4 className="label mt-5">{t('account.measurementsSnapshot')} · {item.snapshot.profile_name} <span className={`badge ms-2 ${item.snapshot.status === 'approved' ? '!text-ok' : ''}`}>{item.snapshot.status === 'approved' ? t('measure.verified') : t('measure.notVerified')}</span></h4>
-            <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 text-sm">
-              {Object.entries(item.snapshot.values_cm).map(([k, v]) => {
-                const c = item.snapshot!.corrected_values_cm?.[k];
-                return <div key={k} className="flex justify-between gap-3 border-b hairline py-1"><dt className="text-stone">{name(k)}</dt><dd className="num">{c != null ? <><s className="text-stone me-1">{displayValue(v, unit)}</s>{displayValue(c, unit)}</> : displayValue(v, unit)} {unit}</dd></div>;
-              })}
-            </dl>
+            {groupByMeasure(Object.entries(item.snapshot.values_cm).sort(([a], [b]) => defs.findIndex((d) => d.code === a) - defs.findIndex((d) => d.code === b)), ([k]) => k).map(({ group, items }) => (
+              <div key={group} className="mt-2">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-gold-dark mb-1">{t(`measure.group_${group}`)}</p>
+                <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10.5rem),1fr))] gap-x-6 gap-y-0.5 text-sm">
+                  {items.map(([k, v]) => {
+                    const c = item.snapshot!.corrected_values_cm?.[k];
+                    return <div key={k} className="flex justify-between items-baseline gap-2 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0 break-words">{name(k)}</dt><dd className="num shrink-0">{c != null ? <><s className="text-stone me-1">{displayValue(v, unit)}</s>{displayValue(c, unit)}</> : displayValue(v, unit)} {unit}</dd></div>;
+                  })}
+                </dl>
+              </div>
+            ))}
           </>
         )}
       </div>
-    </article>
+    </div></article>
   );
 }

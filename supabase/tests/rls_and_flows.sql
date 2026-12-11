@@ -473,3 +473,22 @@ reset role;
 do $$ begin
   if (select acquisition_source from public.profiles where id = '11111111-1111-4111-8111-111111111111') <> 'instagram' then raise exception 'source not saved'; end if;
 end $$;
+
+\echo '-- staff credentials: admins only, erased when the employee sets a password'
+reset role;
+select set_config('request.jwt.claims', '', false) \g /dev/null
+insert into public.staff_credentials(user_id, login_email, temp_password) values (:t2, 't2@test.local', 'Temp12345');
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin if exists (select 1 from public.staff_credentials) then raise exception 'tailor can read credentials'; end if; end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin if not exists (select 1 from public.staff_credentials where temp_password = 'Temp12345') then raise exception 'admin cannot read credentials'; end if; end $$;
+select public.staff_account_info(:t2) \g /dev/null
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t2)::text, false) \g /dev/null
+set role authenticated;
+select public.clear_own_temp_password() \g /dev/null
+reset role;
+do $$ begin if exists (select 1 from public.staff_credentials where user_id = '44444444-4444-4444-8444-444444444444') then raise exception 'temp password not cleared'; end if; end $$;

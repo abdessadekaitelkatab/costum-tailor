@@ -63,7 +63,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
           </ActionForm>
         </details>
       )}
-      <div className="grid xl:grid-cols-[1fr_320px] gap-8 mt-8">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_320px] gap-8 mt-8">
         <div className="space-y-6 min-w-0">
           <h2 className="font-serif text-2xl">{t('measure.profiles')}</h2>
           {(profiles ?? []).length === 0 && <p className="text-stone text-sm">{t('common.empty')}</p>}

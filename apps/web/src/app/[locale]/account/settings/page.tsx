@@ -2,6 +2,7 @@ import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { updateProfile } from '@/lib/actions/account';
+import { resetAction } from '@/lib/actions/auth';
 import { ActionForm } from '@/components/forms';
 
 export default async function Settings({ params }: { params: Promise<{ locale: string }> }) {
@@ -22,6 +23,11 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
           <div><label className="label" htmlFor="up">{t('account.unitPref')}</label><select id="up" name="unit_pref" defaultValue={p?.unit_pref} className="field"><option value="cm">cm</option><option value="in">inches</option></select></div>
         </div>
         <label className="flex gap-2 items-center text-sm"><input type="checkbox" name="marketing" defaultChecked={p?.marketing_consent} className="accent-[#111]" />{t('account.marketing')}</label>
+      </ActionForm>
+      <ActionForm action={resetAction} submit={t('staff.changePassword')} pendingLabel={t('common.saving')} className="mt-12 border-t hairline pt-6" resetOnOk>
+        <h2 className="font-serif text-2xl mb-4">{t('staff.changePassword')}</h2>
+        <input type="hidden" name="locale" value={locale} />
+        <label className="label" htmlFor="npw">{t('staff.newPassword')}</label><input id="npw" name="password" type="password" minLength={8} required autoComplete="new-password" className="field" />
       </ActionForm>
       <section className="mt-12 border-t hairline pt-6"><h2 className="font-serif text-2xl">{t('account.deleteAccount')}</h2><p className="text-sm text-stone mt-2">{t('account.deleteAccountInfo')}</p></section>
     </div>

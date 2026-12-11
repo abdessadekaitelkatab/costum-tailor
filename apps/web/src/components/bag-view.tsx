@@ -57,7 +57,7 @@ export function BagView({ locale, signedIn }: { locale: Locale; signedIn: boolea
   const { items, lines, profiles, loading, total, ready } = useBagLines(locale, signedIn);
   if (!items.length) return <div className="py-20 text-center"><p className="text-stone">{t('bag.empty')}</p><Link href={`/${locale}/collections/men`} className="btn btn-primary mt-6">{t('home.heroCta')}</Link></div>;
   return (
-    <div className="grid lg:grid-cols-[1fr_340px] gap-10">
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-10">
       <ul className="space-y-5">
         {lines.map(({ item, product, fabric, quote, error, missing }) => (
           <li key={item.key} className="card p-5 grid sm:grid-cols-[120px_1fr] gap-5">

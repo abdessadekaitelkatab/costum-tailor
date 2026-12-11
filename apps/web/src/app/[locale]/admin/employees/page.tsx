@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
@@ -27,10 +28,10 @@ export default async function AdminEmployees({ params }: { params: Promise<{ loc
         <thead><tr><th>{t('common.name')}</th><th>{t('admin.role')}</th><th>{t('admin.jobTitle')}</th><th>{t('common.status')}</th><th></th></tr></thead>
         <tbody>{(staff ?? []).map((p) => { const e = emp?.find((x) => x.user_id === p.id); const active = e?.active ?? true; return (
           <tr key={p.id}>
-            <td>{p.full_name ?? '—'}<div className="text-xs text-stone" dir="ltr">{p.email}</div></td>
+            <td className="min-w-[12rem]"><Link href={`/${locale}/admin/employees/${p.id}`} className="link-u font-medium">{p.full_name ?? '—'}</Link><div className="text-xs text-stone break-all" dir="ltr">{p.email}</div></td>
             <td>{roleName(p.role)}</td><td>{e?.job_title ?? '—'}</td>
             <td><span className={`badge ${active ? '!text-ok' : '!text-danger'}`}>{active ? t('common.active') : t('common.inactive')}</span></td>
-            <td>{p.id !== v.id && <form action={setEmployeeActive}><H locale={locale} /><input type="hidden" name="user_id" value={p.id} /><input type="hidden" name="active" value={String(!active)} /><button className="btn btn-ghost btn-sm">{active ? t('common.inactive') : t('common.active')}</button></form>}</td>
+            <td><div className="flex flex-wrap justify-end gap-2"><Link href={`/${locale}/admin/employees/${p.id}`} className="btn btn-primary btn-sm">{t('staff.open')}</Link>{p.id !== v.id && <form action={setEmployeeActive}><H locale={locale} /><input type="hidden" name="user_id" value={p.id} /><input type="hidden" name="active" value={String(!active)} /><button className="btn btn-ghost btn-sm">{active ? t('staff.deactivate') : t('staff.activate')}</button></form>}</div></td>
           </tr>); })}</tbody>
       </table></div>
       <StaffAccountCard locale={locale} roles={assignable.filter((r) => r.is_staff).map((r) => ({ code: r.code, name: roleName(r.code) }))} loginUrl={`${SITE_URL}/${locale}/login`} />

@@ -73,7 +73,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
         </div>
       </div>
 
-      <div className="grid xl:grid-cols-[1fr_340px] gap-8 mt-8">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-8 mt-8">
         <div className="space-y-6 min-w-0">
           {items.map((it) => (
             <div key={it.id} className="space-y-3">
@@ -87,7 +87,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                     {groupByMeasure(Object.entries(it.snapshot.values_cm).sort(([a], [b]) => dl.findIndex((d) => d.code === a) - dl.findIndex((d) => d.code === b)), ([k]) => k).map(({ group, items: rows }) => (
                     <div key={group} className="mb-4">
                     <p className="label !mb-2">{t(`measure.group_${group}`)}</p>
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
                       {rows.map(([k, v]) => (
                         <label key={k} className="text-sm">
                           <span className="flex justify-between text-stone"><span>{nm(k)}</span><span className="num">{displayValue(v, 'cm')} cm</span></span>

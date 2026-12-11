@@ -32,7 +32,7 @@ export function CheckoutView({ locale, addresses, methods, depositPercent, deliv
   }
   if (!loading && !lines.length) return <p className="text-stone py-10">{t('bag.empty')}</p>;
   return (
-    <div className="grid lg:grid-cols-[1fr_360px] gap-10">
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-10">
       <div className="space-y-10">
         <section>
           <h2 className="font-serif text-2xl mb-4">{t('checkout.delivery')}</h2>

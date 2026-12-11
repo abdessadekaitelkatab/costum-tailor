@@ -32,7 +32,7 @@ export default async function AdminAppointments({ params, searchParams }: { para
       </nav>
       {rows.length === 0 ? <Empty>{t('account.noAppointments')}</Empty> : (
         <ul className="space-y-3">{rows.map((a) => (
-          <li key={a.id} className="card p-4 grid md:grid-cols-[1fr_auto] gap-3 items-center">
+          <li key={a.id} className="card p-4 grid md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
             <div className="text-sm">
               <p className="font-medium">{formatDate(a.starts_at, locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz })} · {t(`appt.${a.kind as 'fitting'}`)}</p>
               <p className="text-stone">{a.customer?.full_name ?? '—'}{a.customer?.phone && <> · <span dir="ltr">{a.customer.phone}</span></>}{a.order && <> · <Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${a.order.id}`}>{a.order.order_number}</Link></>}</p>

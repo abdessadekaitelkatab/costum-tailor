@@ -46,6 +46,7 @@ export async function resetAction(_: FormState, fd: FormData): Promise<FormState
   const pw = String(fd.get('password') ?? '');
   if (pw.length < 8) return { error: t('auth.weak') };
   const { error } = await sb.auth.updateUser({ password: pw });
+  if (!error) await sb.rpc('clear_own_temp_password'); // the stored first password (team accounts) is no longer valid
   return error ? { error: t('common.error') } : { ok: t('auth.passwordUpdated') };
 }
 

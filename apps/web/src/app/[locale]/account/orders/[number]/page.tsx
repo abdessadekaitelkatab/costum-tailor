@@ -28,7 +28,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
       <p className="eyebrow"><Link href={`/${locale}/account/orders`} className="link-u">{t('account.orders')}</Link></p>
       <h1 className="h-display text-4xl sm:text-5xl mt-2" dir="ltr">{o.order_number}</h1>
       <p className="text-stone mt-2">{t('account.orderPlaced', { date: formatDate(o.created_at, locale) })}{o.estimated_completion && ` · ${t('account.estimated')}: ${formatDate(o.estimated_completion, locale)}`}</p>
-      <div className="grid lg:grid-cols-[1fr_300px] gap-8 lg:gap-10 mt-6 lg:mt-10">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_300px] gap-8 lg:gap-10 mt-6 lg:mt-10">
         <div className="space-y-6 min-w-0">
           {items.map((it) => <ItemDetails key={it.id} item={it} locale={locale} defs={(defs ?? []) as MeasurementDefinition[]} unit={v.unit_pref} />)}
           <TryOnGallery locale={locale} orderId={o.id} />
@@ -43,7 +43,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
             )}
           </section>
         </div>
-        <aside className="space-y-8 order-first lg:order-none">
+        <aside className="space-y-8 order-first xl:order-none">
           <LiveRefresh label={t('account.live')} />
           <section><h2 className="label">{t('status.timeline')}</h2><Timeline status={o.status} statuses={(statuses ?? []) as OrderStatus[]} history={history ?? []} locale={locale} /></section>
           <section className="card p-5 text-sm space-y-2">
