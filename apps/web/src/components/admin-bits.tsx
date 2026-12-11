@@ -7,16 +7,16 @@ export function StatusBadge({ code, statuses, locale }: { code: string; statuses
 }
 export function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="card p-5">
+    <div className="card kpi p-5">
       <p className="label">{label}</p>
-      <p className="font-serif text-3xl num !text-start mt-1">{value}</p>
+      <p className="font-serif text-3xl lg:text-[2.1rem] num !text-start mt-2">{value}</p>
       {hint && <p className="text-xs text-stone mt-1">{hint}</p>}
     </div>
   );
 }
 export function AdminHeader({ title, eyebrow, action }: { title: string; eyebrow?: string; action?: { href: string; label: string } }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+    <div className="page-head flex flex-wrap items-end justify-between gap-4">
       <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 className="h-display text-4xl md:text-5xl mt-1">{title}</h1></div>
       {action && <Link href={action.href} className="btn btn-primary btn-sm">{action.label}</Link>}
     </div>
@@ -30,7 +30,7 @@ export function Bars({ rows, format }: { rows: { label: string; value: number }[
       {rows.map((r) => (
         <li key={r.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm">
           <span className="truncate text-stone">{r.label}</span>
-          <span className="h-2 bg-ivory"><span className="block h-2 bg-ink" style={{ width: `${(r.value / max) * 100}%` }} /></span>
+          <span className="h-2 bg-ivory rounded-full overflow-hidden"><span className="block h-2 bg-gradient-to-r from-ink to-gold-dark" style={{ width: `${(r.value / max) * 100}%` }} /></span>
           <span className="num">{format(r.value)}</span>
         </li>
       ))}

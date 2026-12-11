@@ -24,11 +24,11 @@ export default async function AccountHome({ params, searchParams }: { params: Pr
     <div>
       {denied && <p className="mb-6 border border-gold/60 bg-gold/10 px-4 py-3 text-sm">{t('admin.noAccess')}</p>}
       <LiveRefresh label={t('account.live')} />
-      <h1 className="h-display text-4xl sm:text-5xl">{t('account.welcome', { name: (v.full_name ?? '').split(' ')[0] || '' })}</h1>
+      <h1 className="h-display text-4xl sm:text-5xl page-head !mb-0">{t('account.welcome', { name: (v.full_name ?? '').split(' ')[0] || '' })}</h1>
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-6 sm:mt-8">
-        <Link href={`/${locale}/account/orders`} className="card p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.orders')}</p><p className="font-serif text-3xl sm:text-4xl">{orders?.length ?? 0}</p></Link>
-        <Link href={`/${locale}/account/measurements`} className="card p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.measurements')}</p><p className="font-serif text-3xl sm:text-4xl">{profiles ?? 0}</p></Link>
-        <Link href={`/${locale}/account/notifications`} className="card p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.notifications')}</p><p className="font-serif text-3xl sm:text-4xl">{unread ?? 0}</p></Link>
+        <Link href={`/${locale}/account/orders`} className="card kpi p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.orders')}</p><p className="font-serif text-3xl sm:text-4xl">{orders?.length ?? 0}</p></Link>
+        <Link href={`/${locale}/account/measurements`} className="card kpi p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.measurements')}</p><p className="font-serif text-3xl sm:text-4xl">{profiles ?? 0}</p></Link>
+        <Link href={`/${locale}/account/notifications`} className="card kpi p-3 sm:p-5 min-w-0"><p className="label !text-[0.6rem] sm:!text-xs truncate">{t('account.notifications')}</p><p className="font-serif text-3xl sm:text-4xl">{unread ?? 0}</p></Link>
       </div>
       <h2 className="font-serif text-2xl sm:text-3xl mt-8 sm:mt-12 mb-4">{t('account.orders')}</h2>
       {orders?.length ? (
