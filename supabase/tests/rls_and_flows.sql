@@ -809,3 +809,36 @@ end $$;
 select pg_temp.expect_error(format('select public.save_order_qc(%L, %L)', current_setting('ct.qc'), '{}'), 'not_allowed');
 select pg_temp.expect_error(format('select public.transfer_order(%L, %L)', current_setting('ct.qc'), 'agadir'), 'not_allowed');
 reset role;
+
+\echo '-- journal, role permissions, first password change'
+do $$ begin
+  if not exists (select 1 from public.audit_logs where table_name = 'orders' and action = 'INSERT') then raise exception 'order creation not in the journal'; end if;
+  if not exists (select 1 from public.audit_logs where table_name = 'stock_movements') then raise exception 'stock movement not in the journal'; end if;
+  if exists (select 1 from public.audit_logs where table_name = 'staff_credentials') then raise exception 'temporary passwords must never be logged'; end if;
+end $$;
+insert into public.staff_credentials(user_id, login_email, temp_password) values (:t1, 't1@example.com', 'Temp-12345') on conflict (user_id) do nothing;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin
+  if not public.must_change_password() then raise exception 'temp password not detected'; end if;
+  perform public.clear_own_temp_password();
+  if public.must_change_password() then raise exception 'temp password still there'; end if;
+  if exists (select 1 from public.audit_actor_names(array['75757575-7575-4575-8575-757575757575'::uuid])) then raise exception 'tailor reads the journal names'; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error($q$select public.set_role_permissions('support', array['orders.view_all'])$q$, 'not_allowed');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin
+  perform public.set_role_permissions('support', array['orders.view_all', 'customers.view']);
+  if (select array_agg(permission order by permission) from public.role_permissions where role = 'support') <> array['customers.view', 'orders.view_all'] then
+    raise exception 'support permissions not replaced: %', (select array_agg(permission) from public.role_permissions where role = 'support'); end if;
+  perform pg_temp.expect_error($q$select public.set_role_permissions('super_admin', '{}')$q$, 'invalid_items');
+  perform pg_temp.expect_error($q$select public.set_role_permissions('support', array['fly.away'])$q$, 'invalid_items');
+  if not exists (select 1 from public.audit_logs where table_name = 'role_permissions' and action = 'DELETE') then raise exception 'permission change not in the journal'; end if;
+  if (select count(*) from public.audit_actor_names(array['75757575-7575-4575-8575-757575757575'::uuid])) <> 1 then raise exception 'journal names missing'; end if;
+end $$;
+reset role;

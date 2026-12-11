@@ -24,13 +24,18 @@ insert into public.permissions(code, description) values
  ('workshop.access','Workshop dashboard')
 on conflict (code) do update set description = excluded.description;
 
-delete from public.role_permissions;
+-- Default permissions, only for a role that has none yet: what the owner changes in Administration > Rôles is kept
+-- when this seed runs again. The super admin always holds every permission.
 insert into public.role_permissions(role, permission)
-select 'super_admin', code from public.permissions
-union all select 'admin', code from public.permissions
-union all select 'workshop_manager', p from unnest(array['orders.view_all','orders.assign','measurements.manage','workshop.access','appointments.manage','customers.view']) p
-union all select 'tailor', 'workshop.access'
-union all select 'support', p from unnest(array['orders.view_all','customers.view','appointments.manage','payments.view']) p;
+select x.role, x.permission from (
+  select 'admin' as role, code as permission from public.permissions
+  union all select 'workshop_manager', p from unnest(array['orders.view_all','orders.assign','measurements.manage','workshop.access','appointments.manage','customers.view']) p
+  union all select 'tailor', 'workshop.access'
+  union all select 'support', p from unnest(array['orders.view_all','customers.view','appointments.manage','payments.view']) p
+) x
+where not exists (select 1 from public.role_permissions rp where rp.role = x.role)
+on conflict do nothing;
+insert into public.role_permissions(role, permission) select 'super_admin', code from public.permissions on conflict do nothing;
 
 insert into public.order_statuses(code, name, description, sort, is_terminal, notify_customer, customer_visible) values
  ('received','{"fr":"Commande reçue","ar":"تم استلام الطلب","en":"Order received"}','{"fr":"Nous avons bien reçu votre commande.","ar":"توصلنا بطلبك.","en":"We have received your order."}',10,false,true,true),

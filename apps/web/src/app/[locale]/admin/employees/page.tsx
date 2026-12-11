@@ -23,7 +23,10 @@ export default async function AdminEmployees({ params }: { params: Promise<{ loc
   const roleName = (c: string) => lt(roles?.find((r) => r.code === c)?.name as LText, locale) || c;
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.employees')} image="/models/atelier-tailor.webp" lead={t('pages.teamLead')} />
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.employees')} image="/models/atelier-tailor.webp" lead={t('pages.teamLead')}>
+        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/${locale}/admin/roles`}>{t('roles.open')}</a>
+        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/${locale}/admin/journal`}>{t('journal.title')}</a>
+      </AdminHeader>
       <div className="overflow-x-auto card"><table className="table">
         <thead><tr><th>{t('common.name')}</th><th>{t('admin.role')}</th><th>{t('admin.jobTitle')}</th><th>{t('common.status')}</th><th></th></tr></thead>
         <tbody>{(staff ?? []).map((p) => { const e = emp?.find((x) => x.user_id === p.id); const active = e?.active ?? true; return (

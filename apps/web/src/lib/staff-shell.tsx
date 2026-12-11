@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { daysBetween, formatDate, lt, makeT, shopDay, type Locale, type LText } from '@ct/shared';
 import { withDueView } from './deadlines';
 import type { Viewer } from './auth';
@@ -14,6 +15,8 @@ export async function StaffFrame({ locale, v, nav, section, area, children }: { 
   const soon = new Date(Date.now() + 2 * 864e5).toISOString();
   const now = new Date().toISOString();
   const today = shopDay();
+  // a team account still on its temporary password chooses its own first
+  if (sb) { const { data: must } = await sb.rpc('must_change_password'); if (must === true) redirect(`/${locale}/first-password`); }
   const [{ data: role }, { data: fresh }, { data: fittings }, { data: late }, { data: invRows }, { data: supRows }, { data: road }] = await Promise.all([
     sb ? sb.from('roles').select('name').eq('code', v.role).maybeSingle() : Promise.resolve({ data: null }),
     sb && can(v, 'orders.view_all') ? sb.from('orders').select('id,order_number,created_at,customer:profiles!orders_customer_id_fkey(full_name)').eq('status', 'received').order('created_at', { ascending: false }).limit(6) : Promise.resolve({ data: [] }),
