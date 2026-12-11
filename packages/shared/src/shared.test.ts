@@ -1,3 +1,4 @@
+import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
 import { describe, it, expect } from 'vitest';
 import { checkMeasurement, parseInput, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
 import type { MeasurementDefinition } from './types';
@@ -44,4 +45,20 @@ describe('errors and status', () => {
     expect(errorKey('boom').key).toBe('generic');
   });
   it('progress index', () => { expect(progressIndex('alterations_required')).toBe(progressIndex('fitting')); });
+});
+
+describe('shop calendar (Casablanca days)', () => {
+  it('adds days, counts days and finds Monday', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(daysBetween('2026-12-01', '2026-12-11')).toBe(10);
+    expect(weekStart('2026-12-11')).toBe('2026-12-07');
+    expect(weekStart('2026-12-13')).toBe('2026-12-07');
+    expect(weekStart('2026-12-14')).toBe('2026-12-14');
+  });
+  it('maps instants to Casablanca days and back', () => {
+    const start = shopDayStartIso('2026-12-11');
+    expect(shopDay(new Date(start))).toBe('2026-12-11');
+    expect(shopDay(new Date(new Date(start).getTime() - 1000))).toBe('2026-12-10');
+    expect(isDueView('late') && !isDueView('soon')).toBe(true);
+  });
 });

@@ -552,3 +552,31 @@ select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, fal
 set role authenticated;
 select pg_temp.expect_error('select public.ensure_fabric_ref(''ZZ-9'')', 'not_allowed');
 reset role;
+
+\echo '-- deadlines: ready_at and the fabric brought by the client'
+do $$ declare o uuid := (select id from public.orders where order_number = 'CT-TEST-MAKE'); r timestamptz; begin
+  if (select ready_at from public.orders where id = o) is not null then raise exception 'ready_at set too early'; end if;
+  update public.orders set status = 'ready' where id = o;
+  select ready_at into r from public.orders where id = o;
+  if r is null then raise exception 'ready_at not stamped'; end if;
+  update public.orders set status = 'shipped' where id = o;
+  if (select ready_at from public.orders where id = o) <> r then raise exception 'ready_at moved on ready -> shipped'; end if;
+  update public.orders set status = 'alterations_required' where id = o;
+  if (select ready_at from public.orders where id = o) is not null then raise exception 'ready_at kept after going back'; end if;
+  insert into public.order_items(order_id, product_snapshot, fabric_id, fabric_snapshot, unit_price, line_total, price_breakdown)
+  values (o, '{"name":{"fr":"Test"}}', (select id from public.fabrics where sku = 'TISSU-CLIENT'), '{"sku":"TISSU-CLIENT","name":{"fr":"Tissu du client"}}', 0, 0, '{}');
+  if not exists (select 1 from public.fabrics where sku = 'TISSU-CLIENT' and is_client and price_supplement = 0) then raise exception 'client fabric missing'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.set_client_fabric((select id from public.orders where order_number = 'CT-TEST-MAKE'), '  Laine   bleu marine ', 3.2) \g /dev/null
+select pg_temp.expect_error(format('select public.set_client_fabric(%L, %L, 0)', current_setting('test.ret'), 'x'), 'invalid_quantity');
+reset role;
+do $$ declare s jsonb := (select i.fabric_snapshot from public.order_items i join public.orders o on o.id = i.order_id where o.order_number = 'CT-TEST-MAKE' limit 1); begin
+  if s->'name'->>'fr' <> 'Tissu du client · Laine bleu marine · 3,2 m' then raise exception 'client fabric label wrong: %', s->'name'->>'fr'; end if;
+  if (s->>'client')::boolean is not true or (s->>'meters')::numeric <> 3.2 then raise exception 'client fabric flags wrong: %', s; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.set_client_fabric(%L, %L, null)', current_setting('test.ret'), 'x'), 'not_allowed');
+reset role;

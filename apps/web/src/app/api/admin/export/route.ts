@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
-import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale } from '@ct/shared';
+import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale, isDueView } from '@ct/shared';
+import { withDueView } from '@/lib/deadlines';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can, getViewer } from '@/lib/auth';
 
@@ -62,6 +63,8 @@ export async function GET(req: Request) {
     if (/^[a-z_]+$/.test(sp.get('status') ?? '')) q = q.eq('status', sp.get('status')!);
     if (isAtelier(sp.get('at'))) q = q.eq('atelier', sp.get('at')!);
     if (isService(sp.get('svc'))) q = q.eq('service', sp.get('svc')!);
+    const dv = sp.get('d');
+    if (isDueView(dv)) q = withDueView(q, dv);
     const { data, error } = await q;
     if (error) return new Response('Error', { status: 500 });
     type It = { quantity: number; unit_price: number; line_total: number; product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText; composition?: string }; customizations: { option_name: LText; value_name: LText | null; text_value: string | null; price_supplement: number }[] };

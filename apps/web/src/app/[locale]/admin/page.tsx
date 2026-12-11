@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ATELIERS, CLIENT_SOURCES, formatDate, formatMoney, isAtelier, lt, type LText } from '@ct/shared';
+import { ATELIERS, CLIENT_SOURCES, DUE_VIEWS, formatDate, formatMoney, isAtelier, lt, shopDay, type DueView, type LText } from '@ct/shared';
+import { withDueView } from '@/lib/deadlines';
 import { i18n } from '@/lib/i18n';
 import { can, requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -41,6 +42,12 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       .gte('created_at', from).lte('created_at', `${to}T23:59:59`).neq('status', 'cancelled').match(at ? { atelier: at } : {}).order('created_at', { ascending: false }).limit(300) : Promise.resolve({ data: null }),
     can(v, 'customers.view') ? sb.from('profiles').select('acquisition_source').match(at ? { atelier: at } : {}).eq('role', 'customer').gte('created_at', from).lte('created_at', `${to}T23:59:59`).limit(2000) : Promise.resolve({ data: null }),
   ]);
+  // deadlines to watch today (late, due today, this week, ready but not collected)
+  const today = shopDay();
+  const watch = can(v, 'orders.view_all') ? Object.fromEntries(await Promise.all(DUE_VIEWS.map(async (k) => {
+    const { count } = await withDueView(sb.from('orders').select('id', { count: 'exact', head: true }).match(at ? { atelier: at } : {}), k, today);
+    return [k, count ?? 0] as const;
+  }))) as Record<DueView, number> : null;
   type MO = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; created_at: string; due_at: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { name?: LText; sku: string } }[] };
   const mo = (money_orders ?? []) as unknown as MO[];
   const short = (x: string) => formatDate(x, locale, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -120,6 +127,26 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           </div>
         </div>
       </section>
+
+      {watch && (
+        <section className="mb-6" aria-labelledby="watch-h">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+            <div><h2 id="watch-h" className="font-serif text-[1.65rem] leading-tight">{t('due.watch')}</h2><p className="text-sm text-stone">{t('due.watchLead')}</p></div>
+            <Link href={`/${locale}/admin/planning${at ? `?at=${at}` : ''}`} className="btn btn-ghost btn-sm"><Icon name="calendar" size={15} />{t('due.planning')}</Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {DUE_VIEWS.map((k) => {
+              const n = watch[k], alarm = n > 0 && (k === 'late' || k === 'ready');
+              return (
+                <Link key={k} href={`/${locale}/admin/orders?d=${k}${atQ}`} className={`card p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-gold transition ${alarm && k === 'late' ? '!border-danger/50' : ''}`}>
+                  <span className="text-sm min-w-0">{t(`due.${k}`)}</span>
+                  <span className={`num font-light text-3xl ${alarm ? (k === 'late' ? 'text-danger' : 'text-gold-dark') : n ? 'text-ink' : 'text-stone'}`}>{n}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {preset === 'custom' || analytics ? (
         <details className="mb-6 group" open={preset === 'custom'}>

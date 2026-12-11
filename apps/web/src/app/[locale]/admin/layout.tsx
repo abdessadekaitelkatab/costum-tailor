@@ -16,6 +16,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
   const nav: [string, string, string, boolean][] = [
     ['', t('admin.dashboard'), 'dashboard', true],
     ['/orders', t('admin.orders'), 'orders', can(v, 'orders.view_all')],
+    ['/planning', t('due.planning'), 'calendar', can(v, 'orders.view_all')],
     ['/products', t('admin.products'), 'products', can(v, 'catalog.manage')],
     ['/fabrics', t('admin.fabrics'), 'fabrics', can(v, 'catalog.manage')],
     ['/options', t('admin.options'), 'options', can(v, 'catalog.manage')],

@@ -1,4 +1,4 @@
-import { displayValue, groupByMeasure, formatDate, lt, makeT, type Locale, type LText } from '@ct/shared';
+import { displayValue, groupByMeasure, formatDate, lt, makeT, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getViewer, can } from '@/lib/auth';
 import { loadOrderItems } from '@/components/order-parts';
@@ -40,7 +40,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   for (const it of items) {
     const p = it.product_snapshot, f = it.fabric_snapshot;
     w.title(`${lt(p.name, locale)} x${it.quantity}`);
-    w.pairs([[t('workshop.fabric'), lt(f.name, locale) || f.sku], [t('admin.sku'), f.sku], [t('admin.composition'), `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m2` : ''}`], [t('admin.color'), lt(f.color_name, locale) || f.color_hex || '-'], [t('admin.parts'), p.parts.map((x) => t(`parts.${x}`)).join(' + ')]]);
+    w.pairs([[t('workshop.fabric'), lt(f.name, locale) || f.sku], ...(f.sku === CLIENT_FABRIC_SKU ? [] : [[t('admin.sku'), f.sku] as [string, string]]), [t('admin.composition'), `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m2` : ''}`], [t('admin.color'), lt(f.color_name, locale) || f.color_hex || '-'], [t('admin.parts'), p.parts.map((x) => t(`parts.${x}`)).join(' + ')]]);
     w.title(t('workshop.design'));
     w.pairs(it.customizations.map((c) => [lt(c.option_name, locale), c.text_value ?? lt(c.value_name, locale)] as [string, string]));
     if (it.snapshot) {

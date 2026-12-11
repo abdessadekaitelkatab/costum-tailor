@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Fabric, Locale, Quote, Selections } from '@ct/shared';
-import { ATELIERS, MAKES, errorKey, formatMoney, lt, makeT, type TKey } from '@ct/shared';
+import { ATELIERS, MAKES, errorKey, formatMoney, lt, makeT, type TKey, CLIENT_FABRIC_SKU } from '@ct/shared';
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
@@ -16,11 +16,16 @@ export interface ShopMode { customerId: string; profiles: { id: string; name: st
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
-export function Configurator({ locale, product, fabrics: fabricList, options, signedIn, initial, shop }: Props) {
+export function Configurator({ locale, product, fabrics: allFabrics, options, signedIn, initial, shop }: Props) {
+  const fabricList = useMemo(() => allFabrics.filter((f) => f.sku !== CLIENT_FABRIC_SKU), [allFabrics]);
   const t = makeT(locale);
   const router = useRouter();
   const [extra, setExtra] = useState<Fabric[]>([]);
-  const fabrics = useMemo(() => [...fabricList, ...extra.filter((e) => !fabricList.some((f) => f.id === e.id))], [fabricList, extra]);
+  const fabrics = useMemo(() => [...fabricList, ...extra.filter((e) => e.sku !== CLIENT_FABRIC_SKU && !fabricList.some((f) => f.id === e.id))], [fabricList, extra]);
+  // fabric brought by the client (reserved reference, no supplement): described here, printed on the receipt
+  const [clientFab, setClientFab] = useState<Fabric | null>(null);
+  const [cfDesc, setCfDesc] = useState('');
+  const [cfMeters, setCfMeters] = useState('');
   const avail = fabricList.filter((f) => f.available);
   const photo = (product.images ?? [])[0];
   const [view, setView] = useState<'photo' | 'drawing'>('photo');
@@ -84,6 +89,19 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
     setExtra((x) => [...x, { id: r.id!, sku, name: { fr: sku, en: sku, ar: sku }, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: 1000 } as Fabric]);
     setFabricId(r.id);
   }
+  async function toggleClientFabric(on: boolean) {
+    setRefErr(null);
+    if (!on) { setClientFab(null); setFabricId(''); return; }
+    setRefBusy(true);
+    const r = await ensureFabricRefAction(locale, CLIENT_FABRIC_SKU, product.id);
+    setRefBusy(false);
+    if (r.error || !r.id) { setRefErr(r.error ?? t('common.error')); return; }
+    const label = { fr: 'Tissu du client', en: 'Client’s fabric', ar: 'ثوب الزبون' };
+    setClientFab({ id: r.id, sku: CLIENT_FABRIC_SKU, name: label, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: -1 } as Fabric);
+    setFabricId(r.id);
+  }
+  const cfMetersNum = cfMeters.trim() ? Number(cfMeters.replace(',', '.')) : null;
+  const cfInvalid = !!clientFab && (!cfDesc.trim() || (cfMetersNum != null && !(cfMetersNum > 0 && cfMetersNum <= 99)));
   const selections: Selections = useMemo(() => ({ values: Object.values(chosen).flat(), texts: Object.fromEntries(Object.entries(texts).filter(([, v]) => v.trim())) }), [chosen, texts]);
 
   useEffect(() => {
@@ -101,7 +119,7 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
     return () => { live = false; clearTimeout(h); };
   }, [fabricId, selections, product.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fabric = fabrics.find((f) => f.id === fabricId);
+  const fabric = clientFab && clientFab.id === fabricId ? clientFab : fabrics.find((f) => f.id === fabricId);
   const code = (optCode: string) => { const o = options.find((x) => x.code === optCode); const id = o && chosen[o.id]?.[0]; return o?.values.find((v) => v.id === id)?.code; };
   const style: GarmentStyle = { lapel: code('lapel'), closure: code('jacket_closure'), buttons: code('jacket_buttons'), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
 
@@ -133,7 +151,9 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
   async function placeShopOrder() {
     if (!shop || !quote || !profileId || !payment) return;
     setPlacing(true); setMsg(null);
-    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make });
+    if (cfInvalid) { setPlacing(false); setStep('fabric'); setMsg(t('cfab.needDesc')); return; }
+    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
+      clientFabric: clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
     router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
@@ -163,7 +183,7 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
         )}
         {fabric && (
           <div className="absolute bottom-3 inset-x-3 flex items-center gap-3 rounded-lg bg-ink/80 backdrop-blur text-ivory px-3 py-2 text-xs">
-            <span className="min-w-0"><span className="block text-[10px] uppercase tracking-[0.16em] text-gold-soft">{t('config.chosenFabric')}</span><span className="block truncate"><span className="font-semibold tracking-[0.06em]" dir="ltr">{fabric.sku}</span> · {lt(fabric.name, locale)}</span></span>
+            <span className="min-w-0"><span className="block text-[10px] uppercase tracking-[0.16em] text-gold-soft">{t('config.chosenFabric')}</span><span className="block truncate">{clientFab && fabric.id === clientFab.id ? <>{t('cfab.label')}{cfDesc.trim() && ` · ${cfDesc.trim()}`}</> : <><span className="font-semibold tracking-[0.06em]" dir="ltr">{fabric.sku}</span> · {lt(fabric.name, locale)}</>}</span></span>
           </div>
         )}
       </div>
@@ -177,7 +197,21 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
         </nav>
 
         <div className="py-8 min-h-[340px]">
-          {step === 'fabric' && (
+          {step === 'fabric' && shop && (
+            <div className={`mb-4 rounded-lg border p-4 ${clientFab ? 'border-gold bg-gold/10' : 'border-line bg-white'}`}>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" className="accent-[#B69A6A] w-4 h-4 mt-0.5" checked={!!clientFab} disabled={refBusy} onChange={(e) => void toggleClientFabric(e.target.checked)} />
+                <span className="min-w-0"><span className="block text-sm font-medium">{t('cfab.toggle')}</span><span className="block text-xs text-stone mt-0.5">{t('cfab.toggleHint')}</span></span>
+              </label>
+              {clientFab && (
+                <div className="grid sm:grid-cols-[minmax(0,1fr)_10rem] gap-3 mt-4">
+                  <div><label className="label" htmlFor="cf-desc">{t('cfab.desc')}</label><input id="cf-desc" className="field" maxLength={200} value={cfDesc} onChange={(e) => setCfDesc(e.target.value)} placeholder={t('cfab.descPh')} aria-invalid={!cfDesc.trim() || undefined} /></div>
+                  <div><label className="label" htmlFor="cf-m">{t('cfab.meters')}</label><input id="cf-m" inputMode="decimal" className="field" value={cfMeters} onChange={(e) => setCfMeters(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5))} placeholder={t('cfab.metersPh')} /></div>
+                </div>
+              )}
+            </div>
+          )}
+          {step === 'fabric' && !clientFab && (
             <div>
               <label className="label" htmlFor="fab-q">{shop ? t('fab.refLabel') : t('fab.pick')}</label>
               <input id="fab-q" type="search" autoComplete="off" className={`field !min-h-11 ${shop ? 'uppercase tracking-[0.06em] placeholder:normal-case placeholder:tracking-normal' : ''}`} value={fq} onChange={(e) => { setFq(e.target.value); setRefErr(null); }}
@@ -306,6 +340,7 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
           {quote && <p className="text-xs text-stone mt-2">{t('config.base')} {formatMoney(quote.base_price, locale)} · {t('config.fabric')} {formatMoney(quote.fabric_supplement, locale)} · {t('config.options')} {formatMoney(quote.options_supplement, locale)}</p>}
           <p className="text-xs text-stone mt-1">{t('config.priceServer')}</p>
           {qErr && <p className="text-sm text-danger mt-3" role="alert">{qErr}</p>}
+          {shop && clientFab && !cfDesc.trim() && <p className="text-sm text-gold-dark mt-3"><button type="button" className="link-u" onClick={() => setStep('fabric')}>{t('cfab.needDesc')}</button></p>}
           {shop && !fabricId && <p className="text-sm text-gold-dark mt-3"><button type="button" className="link-u" onClick={() => setStep('fabric')}>{t('fab.pick')}</button></p>}
           {!supabaseBrowser() && <p className="text-sm text-gold-dark mt-3">{t('common.notConfigured')}</p>}
           <div className="mt-6 flex flex-wrap gap-3">
@@ -313,7 +348,7 @@ export function Configurator({ locale, product, fabrics: fabricList, options, si
             {step !== 'summary'
               ? <button type="button" className="btn btn-primary flex-1" onClick={() => setStep(steps[idx + 1])}>{t('common.next')}</button>
               : shop
-                ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
+                ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || cfInvalid || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>

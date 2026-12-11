@@ -1,5 +1,5 @@
 import 'server-only';
-import { formatDate, lt, type Locale, type LText } from '@ct/shared';
+import { formatDate, lt, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { rgb } from 'pdf-lib';
 import { newDoc, pdfResponse, safe } from '@/lib/pdf';
 import { SITE_URL } from '@/lib/supabase/env';
@@ -83,7 +83,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
     txt(`${lt(it.product, loc)}${it.quantity > 1 ? `  x${it.quantity}` : ''}`, M, y, 12, w.serif);
     right(money(it.line_total), W - M, y, 10.5, w.bold);
     y -= 16;
-    const rows: [string, string][] = [[fr ? 'Tissu' : 'Fabric', `${lt(it.fabric, loc)}${it.sku ? ` (${it.sku})` : ''}`]];
+    const rows: [string, string][] = [[fr ? 'Tissu' : 'Fabric', `${lt(it.fabric, loc)}${it.sku && it.sku !== CLIENT_FABRIC_SKU ? ` (${it.sku})` : ''}`]];
     if (makeName) rows.push([fr ? 'Fabrication' : 'Make', makeName]);
     for (const part of PARTS) {
       const xs = it.details.filter((x) => x.part === part && (x.text || x.value) && (!x.code || ON_RECEIPT.has(x.code)));

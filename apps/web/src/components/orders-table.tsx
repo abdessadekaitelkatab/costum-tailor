@@ -6,7 +6,9 @@ import { makeT, type Locale } from '@ct/shared';
 import { deleteOrders } from '@/lib/actions/admin';
 import { BulkBar, downloadCsv, toast, useConfirm } from './lux-ui';
 
-export interface OrderRow { id: string; number: string; customer: string; contact: string; statusLabel: string; statusTone: 'ok' | 'danger' | 'new' | ''; items: number; placed: string; due: string; total: string; rest: string; restOpen: boolean; work?: string }
+export interface OrderRow { id: string; number: string; customer: string; contact: string; statusLabel: string; statusTone: 'ok' | 'danger' | 'new' | ''; items: number; placed: string; due: string; total: string; rest: string; restOpen: boolean; work?: string; dueNote?: string; dueTone?: 'late' | 'today' | 'ready'; remind?: string }
+
+const DUE_TONE = { late: 'text-danger font-medium', today: 'text-gold-dark font-medium', ready: 'text-gold-dark' };
 
 const TONE = { ok: '!text-ok !border-ok/40', danger: '!text-danger !border-danger/40', new: '!border-gold !text-gold-dark', '': '' };
 
@@ -54,9 +56,11 @@ export function OrdersTable({ locale, rows, canDelete }: { locale: Locale; rows:
             <td data-label="N°" className="whitespace-nowrap"><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.number}</Link>
               <span className="xl:hidden block text-xs text-stone">{o.placed}</span>{o.work && <span className="block text-[11px] text-gold-dark truncate">{o.work}</span>}</td>
             <td data-label={t('admin.customer')} className="min-w-0"><span className="block truncate font-medium">{o.customer}</span><span className="block text-xs text-stone truncate" dir="ltr">{o.contact} · {o.items} {t('admin.items').toLowerCase()}</span></td>
-            <td data-label={t('common.status')}><span className={`badge max-w-full overflow-hidden text-ellipsis ${TONE[o.statusTone]}`}>{o.statusLabel}</span></td>
+            <td data-label={t('common.status')}><span className={`badge max-w-full overflow-hidden text-ellipsis ${TONE[o.statusTone]}`}>{o.statusLabel}</span>
+              {o.dueNote && o.dueTone && <span className={`lg:hidden block mt-1 text-[11px] ${DUE_TONE[o.dueTone]}`}>{o.dueNote}</span>}
+              {o.remind && <a href={o.remind} target="_blank" rel="noopener noreferrer" className="mt-1.5 flex w-fit items-center gap-1 rounded-full bg-[#25D366]/15 px-2.5 py-0.5 text-[11px] font-medium text-ink hover:bg-[#25D366]/30">{t('due.remind')} →</a>}</td>
             <td className="hidden xl:table-cell whitespace-nowrap">{o.placed}</td>
-            <td className="hidden lg:table-cell whitespace-nowrap">{o.due}</td>
+            <td className="hidden lg:table-cell whitespace-nowrap">{o.due}{o.dueNote && o.dueTone && <span className={`block text-[11px] ${DUE_TONE[o.dueTone]}`}>{o.dueNote}</span>}</td>
             <td data-label={t('common.total')} className="num">{o.total}</td>
             <td data-label={t('account.remaining')} className={`hidden md:table-cell num ${o.restOpen ? 'text-danger' : 'text-ok'}`}>{o.rest}</td>
           </tr>

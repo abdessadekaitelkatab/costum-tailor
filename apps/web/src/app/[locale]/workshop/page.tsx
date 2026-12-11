@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ATELIERS, formatDate, isAtelier, lt, type LText } from '@ct/shared';
+import { ATELIERS, formatDate, isAtelier, lt, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -7,7 +7,7 @@ import { AdminHeader, StatusBadge } from '@/components/admin-bits';
 import { Empty } from '@/components/ui';
 import { WorkTags } from '@/components/order-parts';
 
-type Task = { id: string; status: string; due_date: string | null; order: { id: string; order_number: string; status: string; estimated_completion: string | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string } }[] } | null };
+type Task = { id: string; status: string; due_date: string | null; order: { id: string; order_number: string; status: string; estimated_completion: string | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] } | null };
 
 export default async function Workshop({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ all?: string; at?: string }> }) {
   const { locale, t } = await i18n(params);
@@ -76,7 +76,7 @@ export default async function Workshop({ params, searchParams }: { params: Promi
           <li key={r.id}>
             <Link href={`/${locale}/workshop/orders/${o.id}`} className="card kpi p-5 block hover:border-gold transition-colors h-full">
               <div className="flex justify-between items-start gap-2"><p className="font-serif text-2xl" dir="ltr">{o.order_number}</p><StatusBadge code={o.status} statuses={(statuses ?? []) as { code: string; name: LText }[]} locale={locale} /></div>
-              <ul className="text-sm mt-2">{o.items.map((i, k) => <li key={k}>{lt(i.product_snapshot.name, locale)} · <span className="text-stone" dir="ltr">{i.fabric_snapshot.sku}</span></li>)}</ul>
+              <ul className="text-sm mt-2">{o.items.map((i, k) => <li key={k}>{lt(i.product_snapshot.name, locale)} · <span className="text-stone" dir={i.fabric_snapshot.sku === CLIENT_FABRIC_SKU ? undefined : 'ltr'}>{i.fabric_snapshot.sku === CLIENT_FABRIC_SKU ? lt(i.fabric_snapshot.name, locale) : i.fabric_snapshot.sku}</span></li>)}</ul>
               <p className={`text-sm mt-3 ${late ? 'text-danger' : 'text-stone'}`}>{t('workshop.deadline')}: {r.due_date ? formatDate(r.due_date, locale) : o.estimated_completion ? formatDate(o.estimated_completion, locale) : '—'} · {t(`workshop.${r.status as 'todo'}`)}</p>
             </Link>
           </li>); })}</ul>

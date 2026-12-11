@@ -372,7 +372,7 @@ export async function staffPlaceRetoucheAction(input: { locale: Locale; customer
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   return { orderId, waSent: wa.sent };
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
   const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
@@ -392,6 +392,12 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
   }
   const orderId = (data as { order_id: string }).order_id;
   if (isAtelier(input.atelier) || isMake(input.make)) await sb.rpc('set_order_work', { p_order: orderId, p_atelier: isAtelier(input.atelier) ? input.atelier : null, p_make: isMake(input.make) ? input.make : null });
+  // fabric brought by the client: its description and length become the line's fabric (receipt, sheet, exports)
+  const cf = input.clientFabric;
+  if (cf && cf.description.trim()) {
+    const m = typeof cf.meters === 'number' && cf.meters > 0 && cf.meters <= 99 ? Math.round(cf.meters * 100) / 100 : null;
+    await sb.rpc('set_client_fabric', { p_order: orderId, p_description: cf.description.trim().slice(0, 200), p_meters: m });
+  }
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   return { orderId, waSent: wa.sent };

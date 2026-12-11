@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatMoney, lt, type LText } from '@ct/shared';
+import { formatMoney, lt, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -24,7 +24,7 @@ export default async function AdminFabrics({ params, searchParams }: { params: P
   type Row = { id: string; sku: string; name: LText; composition: string; weight_gsm: number | null; color_hex: string | null; image_path: string | null; image_url: string | null; pattern: string | null; price_supplement: number; available: boolean; active: boolean; is_demo: boolean; supplier: { name: string } | null; inventory: { meters_in_stock: number; reorder_level: number } | { meters_in_stock: number; reorder_level: number }[] | null };
   const all = (data ?? []) as unknown as Row[];
   const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const rows = all.filter((f) => (!term || norm(`${f.sku} ${lt(f.name, locale)} ${f.composition}`).includes(norm(term)))
+  const rows = all.filter((f) => f.sku !== CLIENT_FABRIC_SKU && (!term || norm(`${f.sku} ${lt(f.name, locale)} ${f.composition}`).includes(norm(term)))
     && (st !== 'on' || (f.active && f.available)) && (st !== 'off' || !(f.active && f.available)));
   const inv = (r: Row) => (Array.isArray(r.inventory) ? r.inventory[0] : r.inventory);
   return (

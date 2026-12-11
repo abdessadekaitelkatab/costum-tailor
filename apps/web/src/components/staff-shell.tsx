@@ -7,7 +7,7 @@ import { Icon } from './lux-icons';
 import { Toaster } from './lux-ui';
 
 export interface ShellNavItem { href: string; label: string; icon: string; exact?: boolean; badge?: number; accent?: boolean }
-export interface ShellAlert { href: string; title: string; meta: string }
+export interface ShellAlert { href: string; title: string; meta: string; tone?: 'danger' }
 interface Labels { search: string; searchPh: string; alerts: string; noAlerts: string; seeAll: string; signOut: string; menu: string; close: string; site: string; account: string; tagline1: string; tagline2: string; section: string }
 
 /** Staff platform frame: dark sidebar with the house crest, glass top bar (search, alerts, language, profile). */
@@ -117,9 +117,9 @@ function Alerts({ alerts, href, labels }: { alerts: ShellAlert[]; href: string; 
         <div className="absolute end-0 mt-2 w-[min(340px,calc(100vw-2rem))] card !shadow-[0_30px_60px_-30px_rgb(0_0_0/.45)] overflow-hidden" style={{ animation: 'toast-in .2s ease both' }}>
           <p className="px-5 pt-4 pb-3 eyebrow border-b border-line">{labels.alerts}</p>
           {alerts.length === 0 ? <p className="px-5 py-6 text-sm text-stone">{labels.noAlerts}</p> : (
-            <ul className="max-h-[320px] overflow-y-auto">{alerts.map((a) => (
-              <li key={a.href}><Link href={a.href} onClick={() => setOpen(false)} className="flex gap-3 px-5 py-3 hover:bg-[#FBF7F0] border-b border-line/60">
-                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-gold shrink-0" /><span className="min-w-0"><span className="block text-sm font-medium truncate">{a.title}</span><span className="block text-xs text-stone truncate">{a.meta}</span></span></Link></li>
+            <ul className="max-h-[320px] overflow-y-auto">{alerts.map((a, i) => (
+              <li key={`${a.href}-${i}`}><Link href={a.href} onClick={() => setOpen(false)} className="flex gap-3 px-5 py-3 hover:bg-[#FBF7F0] border-b border-line/60">
+                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${a.tone === 'danger' ? 'bg-danger' : 'bg-gold'}`} /><span className="min-w-0"><span className="block text-sm font-medium truncate">{a.title}</span><span className="block text-xs text-stone truncate">{a.meta}</span></span></Link></li>
             ))}</ul>
           )}
           <Link href={href} onClick={() => setOpen(false)} className="flex items-center justify-center gap-2 px-5 py-3 text-xs uppercase tracking-[0.14em] text-gold-dark hover:bg-[#FBF7F0]">{labels.seeAll}<Icon name="arrow" size={14} /></Link>

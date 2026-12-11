@@ -1,5 +1,5 @@
 import type { LText, Locale, MeasurementDefinition, OrderStatus } from '@ct/shared';
-import { displayValue, formatDate, formatMoney, groupByMeasure, lt, makeT, MAIN_PATH, progressIndex } from '@ct/shared';
+import { displayValue, formatDate, formatMoney, groupByMeasure, lt, makeT, MAIN_PATH, progressIndex, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { GarmentArt } from './garment-art';
 import { imageSrc } from './ui';
 import { StepButton } from './step-button';
@@ -53,11 +53,11 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={imageSrc(photo as never)} alt={lt(p.name, locale)} loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
           : <GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} />}
-        {photo && f.sku && <span className="absolute bottom-2 start-2 inline-flex items-center rounded-full bg-ink/75 text-ivory text-[10px] px-2.5 py-1 backdrop-blur max-w-[90%]"><span className="truncate"><span className="font-semibold tracking-[0.06em]" dir="ltr">{f.sku}</span> · {lt(f.name, locale)}</span></span>}
+        {photo && f.sku && <span className="absolute bottom-2 start-2 inline-flex items-center rounded-full bg-ink/75 text-ivory text-[10px] px-2.5 py-1 backdrop-blur max-w-[90%]"><span className="truncate">{f.sku !== CLIENT_FABRIC_SKU && <><span className="font-semibold tracking-[0.06em]" dir="ltr">{f.sku}</span> · </>}{lt(f.name, locale)}</span></span>}
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><p className="num">{formatMoney(item.line_total, locale)}</p></div>
-        <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)} · <span dir="ltr">{f.sku}</span> · {f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
+        <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)}{f.sku !== CLIENT_FABRIC_SKU && <> · <span dir="ltr">{f.sku}</span> · {f.composition}</>}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
         <h4 className="label mt-5">{t('account.customizations')}</h4>
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-0.5 text-sm">{item.customizations.map((c) => <div key={c.option_code} className="flex justify-between items-baseline gap-3 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0">{lt(c.option_name, locale)}</dt><dd className="text-end min-w-0 break-words">{c.text_value ?? lt(c.value_name, locale)}</dd></div>)}</dl>
         {showMeasurements && item.snapshot && (
