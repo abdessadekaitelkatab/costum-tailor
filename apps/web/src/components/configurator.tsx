@@ -9,7 +9,7 @@ import { bag } from '@/lib/bag';
 import { staffPlaceOrderAction } from '@/lib/actions/admin';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
-import { Swatch, fabricTexture, isCheck } from './ui';
+import { Swatch, fabricTexture, imageSrc, isCheck } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
 export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string }
@@ -20,6 +20,8 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const t = makeT(locale);
   const router = useRouter();
   const avail = fabrics.filter((f) => f.available);
+  const photo = (product.images ?? [])[0];
+  const [view, setView] = useState<'photo' | 'drawing'>('photo');
   const [fabricId, setFabricId] = useState<string>(initial?.fabric_id && avail.some((f) => f.id === initial.fabric_id) ? initial.fabric_id : avail[0]?.id ?? '');
   const [chosen, setChosen] = useState<Record<string, string[]>>(() => {
     const m: Record<string, string[]> = {};
@@ -126,8 +128,22 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
 
   return (
     <div className="grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14">
-      <div className="lg:sticky lg:top-20 self-start bg-[#EFEBE3]">
-        <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} texture={fabricTexture(fabric)} check={isCheck(fabric)} style={style} className="w-full max-h-[78vh]" title={t('config.preview')} />
+      <div className="lg:sticky lg:top-24 self-start relative bg-[#EFEBE3] rounded-[10px] overflow-hidden">
+        {photo && view === 'photo'
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={imageSrc(photo)} alt={lt(photo.alt, locale) || lt(product.name, locale)} className="w-full max-h-[78vh] object-cover object-top fade-in" />
+          : <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} texture={fabricTexture(fabric)} check={isCheck(fabric)} style={style} className="w-full max-h-[78vh]" title={t('config.preview')} />}
+        {photo && (
+          <div className="absolute top-3 start-3 flex rounded-full bg-white/90 backdrop-blur p-0.5 text-[11px] shadow-sm" role="tablist">
+            {(['photo', 'drawing'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-full transition ${view === k ? 'bg-ink text-ivory' : 'text-stone hover:text-ink'}`}>{t(k === 'photo' ? 'config.viewPhoto' : 'config.viewDrawing')}</button>)}
+          </div>
+        )}
+        {fabric && (
+          <div className="absolute bottom-3 inset-x-3 flex items-center gap-3 rounded-lg bg-ink/80 backdrop-blur text-ivory px-3 py-2 text-xs">
+            <span className="rounded overflow-hidden shrink-0 ring-1 ring-white/30"><Swatch f={fabric} size={30} /></span>
+            <span className="min-w-0"><span className="block text-[10px] uppercase tracking-[0.16em] text-gold-soft">{t('config.chosenFabric')}</span><span className="block truncate">{lt(fabric.name, locale)}</span></span>
+          </div>
+        )}
       </div>
       <div>
         <nav className="flex gap-1 overflow-x-auto border-b hairline" aria-label={t('config.title')}>

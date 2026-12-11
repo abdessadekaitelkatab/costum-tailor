@@ -38,7 +38,7 @@ export const fr = {
     estimated: 'Livraison estimée', estimatedValue: 'environ {days} jours après validation des mesures', noProducts: 'Aucune pièce n’est encore publiée dans cette collection.',
     composition: 'Composition', weight: 'Grammage', texture: 'Texture', supplement: 'Supplément', unavailable: 'Indisponible', season: 'Saison', pattern: 'Motif', sku: 'Référence',
   },
-  config: {
+  config: { viewPhoto: 'Photo du modèle', viewDrawing: 'Aperçu des options', chosenFabric: 'Tissu choisi',
     title: 'Personnalisation', stepFabric: 'Tissu', stepJacket: 'Veste', stepTrousers: 'Pantalon', stepWaistcoat: 'Gilet', stepShirt: 'Chemise', stepExtras: 'Finitions', stepSummary: 'Récapitulatif',
     summary: 'Votre prix', base: 'Prix de base', fabric: 'Tissu', options: 'Options', unitPrice: 'Prix unitaire', addToBag: 'Ajouter au panier', saveDesign: 'Enregistrer le modèle',
     designSaved: 'Modèle enregistré dans votre compte.', signInToSave: 'Connectez-vous pour enregistrer ce modèle.', monogramHint: 'Jusqu’à {n} lettres, brodées à l’intérieur de la veste.',

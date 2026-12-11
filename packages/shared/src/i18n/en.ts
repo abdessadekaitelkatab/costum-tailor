@@ -39,7 +39,7 @@ export const en: Dict = {
     estimated: 'Estimated delivery', estimatedValue: 'about {days} days after measurements are approved', noProducts: 'No piece has been published in this collection yet.',
     composition: 'Composition', weight: 'Weight', texture: 'Texture', supplement: 'Supplement', unavailable: 'Unavailable', season: 'Season', pattern: 'Pattern', sku: 'Reference',
   },
-  config: {
+  config: { viewPhoto: 'Model photo', viewDrawing: 'Options preview', chosenFabric: 'Chosen fabric',
     title: 'Customization', stepFabric: 'Fabric', stepJacket: 'Jacket', stepTrousers: 'Trousers', stepWaistcoat: 'Waistcoat', stepShirt: 'Shirt', stepExtras: 'Finishing', stepSummary: 'Summary',
     summary: 'Your price', base: 'Base price', fabric: 'Fabric', options: 'Options', unitPrice: 'Unit price', addToBag: 'Add to bag', saveDesign: 'Save design',
     designSaved: 'Design saved to your account.', signInToSave: 'Sign in to save this design.', monogramHint: 'Up to {n} letters, embroidered inside the jacket.',

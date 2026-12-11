@@ -39,7 +39,7 @@ export const ar: Dict = {
     estimated: 'التسليم المتوقع', estimatedValue: 'حوالي {days} يوما بعد المصادقة على المقاسات', noProducts: 'لم تنشر أي قطعة في هذه المجموعة بعد.',
     composition: 'التركيبة', weight: 'الوزن', texture: 'الملمس', supplement: 'إضافة', unavailable: 'غير متوفر', season: 'الموسم', pattern: 'النقشة', sku: 'المرجع',
   },
-  config: {
+  config: { viewPhoto: 'صورة الموديل', viewDrawing: 'معاينة الخيارات', chosenFabric: 'الثوب المختار',
     title: 'التخصيص', stepFabric: 'الثوب', stepJacket: 'السترة', stepTrousers: 'السروال', stepWaistcoat: 'الصدرية', stepShirt: 'القميص', stepExtras: 'اللمسات', stepSummary: 'الملخص',
     summary: 'ثمنك', base: 'الثمن الأساسي', fabric: 'الثوب', options: 'الخيارات', unitPrice: 'ثمن القطعة', addToBag: 'أضف إلى السلة', saveDesign: 'احفظ التصميم',
     designSaved: 'تم حفظ التصميم في حسابك.', signInToSave: 'سجل الدخول لحفظ هذا التصميم.', monogramHint: 'حتى {n} أحرف، مطرزة داخل السترة.',
