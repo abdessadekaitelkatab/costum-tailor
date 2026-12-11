@@ -47,12 +47,12 @@ export default async function AdminOrders({ params, searchParams }: { params: Pr
           <thead><tr><th>N°</th><th>{t('admin.customer')}</th><th>{t('common.status')}</th><th>{t('admin.items')}</th><th>{t('admin.placed')}</th><th>{t('account.estimated')}</th><th className="!text-end">{t('common.total')}</th><th className="!text-end">{t('account.remaining')}</th></tr></thead>
           <tbody>{rows.map((o) => (
             <tr key={o.id}>
-              <td><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link></td>
+              <td className="whitespace-nowrap"><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link></td>
               <td>{o.customer?.full_name ?? '—'}<div className="text-xs text-stone">{o.customer?.email}</div></td>
               <td><StatusBadge code={o.status} statuses={st} locale={locale} /></td>
               <td>{o.items.length}</td>
-              <td>{formatDate(o.created_at, locale)}</td>
-              <td>{o.estimated_completion ? formatDate(o.estimated_completion, locale) : '—'}</td>
+              <td className="whitespace-nowrap">{formatDate(o.created_at, locale, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+              <td className="whitespace-nowrap">{o.estimated_completion ? formatDate(o.estimated_completion, locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
               <td className="num">{formatMoney(o.total, locale)}</td>
               <td className="num">{formatMoney(Math.max(0, o.total - (o.amount_paid - o.amount_refunded)), locale)}</td>
             </tr>

@@ -29,6 +29,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   ]);
   type MO = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; created_at: string; due_at: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { name?: LText; sku: string } }[] };
   const mo = (money_orders ?? []) as unknown as MO[];
+  const short = (x: string) => formatDate(x, locale, { day: 'numeric', month: 'short', year: 'numeric' });
   const paidOf = (o: MO) => Number(o.amount_paid) - Number(o.amount_refunded);
   const restOf = (o: MO) => Math.max(0, Number(o.total) - paidOf(o));
   const cash = { value: mo.reduce((a, o) => a + Number(o.total), 0), paid: mo.reduce((a, o) => a + paidOf(o), 0), rest: mo.reduce((a, o) => a + restOf(o), 0), delivered: mo.filter((o) => o.status === 'delivered').reduce((a, o) => a + Number(o.total), 0) };
@@ -81,14 +82,16 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <Kpi label={t('cash.delivered')} value={money(cash.delivered)} />
           </div>
           {mo.length > 0 && <div className="overflow-x-auto card mt-6"><table className="table">
-            <thead><tr><th>N°</th><th>{t('admin.customer')}</th><th>{t('cash.model')}</th><th>{t('common.status')}</th><th>{t('admin.placed')}</th><th>{t('shop.dueAt')}</th><th className="!text-end">{t('common.total')}</th><th className="!text-end">{t('cash.paidCol')}</th><th className="!text-end">{t('cash.restCol')}</th></tr></thead>
+            <thead><tr><th>N°</th><th>{t('admin.customer')}</th><th>{t('common.status')}</th><th>{t('shop.dueAt')}</th><th className="!text-end">{t('common.total')}</th><th className="!text-end">{t('cash.paidCol')}</th><th className="!text-end">{t('cash.restCol')}</th></tr></thead>
             <tbody>{mo.map((o) => (
-              <tr key={o.id}><td><Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link></td><td>{o.customer?.full_name ?? '—'}</td>
-                <td className="text-xs">{o.items.map((i) => `${lt(i.product_snapshot.name, locale)} · ${lt(i.fabric_snapshot.name, locale) || i.fabric_snapshot.sku}`).join(', ')}</td>
-                <td><StatusBadge code={o.status} statuses={st} locale={locale} /></td><td>{formatDate(o.created_at, locale)}</td><td>{o.due_at ? formatDate(o.due_at, locale) : '—'}</td>
-                <td className="num">{money(o.total)}</td><td className="num">{money(paidOf(o))}</td><td className={`num ${restOf(o) > 0 ? 'text-danger' : 'text-ok'}`}>{restOf(o) > 0 ? money(restOf(o)) : t('cash.settled')}</td></tr>
+              <tr key={o.id}>
+                <td className="whitespace-nowrap"><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link><span className="block text-xs text-stone">{short(o.created_at)}</span></td>
+                <td className="min-w-[12rem]"><span className="font-medium">{o.customer?.full_name ?? '—'}</span><span className="block text-xs text-stone">{o.items.map((i) => `${lt(i.product_snapshot.name, locale)} · ${lt(i.fabric_snapshot.name, locale) || i.fabric_snapshot.sku}`).join(', ')}</span></td>
+                <td><StatusBadge code={o.status} statuses={st} locale={locale} /></td>
+                <td className="whitespace-nowrap">{o.due_at ? short(o.due_at) : '—'}</td>
+                <td className="num">{money(o.total)}</td><td className="num">{money(paidOf(o))}</td><td className={`num font-medium ${restOf(o) > 0 ? 'text-danger' : 'text-ok'}`}>{restOf(o) > 0 ? money(restOf(o)) : t('cash.settled')}</td></tr>
             ))}</tbody>
-            <tfoot><tr className="font-medium"><td colSpan={6}>{t('common.total')}</td><td className="num">{money(cash.value)}</td><td className="num">{money(cash.paid)}</td><td className="num">{money(cash.rest)}</td></tr></tfoot>
+            <tfoot><tr className="font-medium bg-ivory"><td colSpan={4}>{t('common.total')}</td><td className="num">{money(cash.value)}</td><td className="num">{money(cash.paid)}</td><td className="num">{money(cash.rest)}</td></tr></tfoot>
           </table></div>}
         </section>
       )}
