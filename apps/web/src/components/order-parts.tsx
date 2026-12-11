@@ -53,7 +53,7 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={imageSrc(photo as never)} alt={lt(p.name, locale)} loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
           : <GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} />}
-        {photo && f.color_hex && <span className="absolute bottom-2 start-2 inline-flex items-center gap-1.5 rounded-full bg-ink/75 text-ivory text-[10px] ps-1 pe-2 py-1 backdrop-blur max-w-[90%]"><span className="w-4 h-4 rounded-full ring-1 ring-white/40 shrink-0" style={{ background: f.color_hex }} /><span className="truncate">{lt(f.name, locale)}</span></span>}
+        {photo && f.sku && <span className="absolute bottom-2 start-2 inline-flex items-center rounded-full bg-ink/75 text-ivory text-[10px] px-2.5 py-1 backdrop-blur max-w-[90%]"><span className="truncate"><span className="font-semibold tracking-[0.06em]" dir="ltr">{f.sku}</span> · {lt(f.name, locale)}</span></span>}
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><p className="num">{formatMoney(item.line_total, locale)}</p></div>

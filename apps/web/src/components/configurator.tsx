@@ -9,7 +9,7 @@ import { bag } from '@/lib/bag';
 import { staffPlaceOrderAction } from '@/lib/actions/admin';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
-import { Swatch, fabricTexture, imageSrc, isCheck } from './ui';
+import { fabricTexture, imageSrc, isCheck } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
 export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null }
@@ -63,6 +63,9 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
 
   const steps = useMemo(() => ['fabric', ...(['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const).filter((p) => options.some((o) => o.part === p)), 'summary'], [options]);
   const [step, setStep] = useState('fabric');
+  const [fq, setFq] = useState('');
+  const fnorm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const shownFabrics = fq.trim() ? fabrics.filter((f) => fnorm(`${f.sku} ${lt(f.name, locale)} ${f.composition ?? ''}`).includes(fnorm(fq.trim()))) : fabrics;
   const selections: Selections = useMemo(() => ({ values: Object.values(chosen).flat(), texts: Object.fromEntries(Object.entries(texts).filter(([, v]) => v.trim())) }), [chosen, texts]);
 
   useEffect(() => {
@@ -142,8 +145,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
         )}
         {fabric && (
           <div className="absolute bottom-3 inset-x-3 flex items-center gap-3 rounded-lg bg-ink/80 backdrop-blur text-ivory px-3 py-2 text-xs">
-            <span className="rounded overflow-hidden shrink-0 ring-1 ring-white/30"><Swatch f={fabric} size={30} /></span>
-            <span className="min-w-0"><span className="block text-[10px] uppercase tracking-[0.16em] text-gold-soft">{t('config.chosenFabric')}</span><span className="block truncate">{lt(fabric.name, locale)}</span></span>
+            <span className="min-w-0"><span className="block text-[10px] uppercase tracking-[0.16em] text-gold-soft">{t('config.chosenFabric')}</span><span className="block truncate"><span className="font-semibold tracking-[0.06em]" dir="ltr">{fabric.sku}</span> · {lt(fabric.name, locale)}</span></span>
           </div>
         )}
       </div>
@@ -158,18 +160,23 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
 
         <div className="py-8 min-h-[340px]">
           {step === 'fabric' && (
-            <ul className="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label={t('config.stepFabric')}>
-              {fabrics.map((f) => (
-                <li key={f.id}>
-                  <button type="button" role="radio" aria-checked={f.id === fabricId} disabled={!f.available} onClick={() => setFabricId(f.id)}
-                    className={`w-full flex gap-3 items-center p-3 text-start border transition ${f.id === fabricId ? 'border-ink bg-white' : 'hairline hover:border-stone'} disabled:opacity-40`}>
-                    <Swatch f={f} size={52} />
-                    <span className="flex-1 text-sm"><span className="block">{lt(f.name, locale)}</span><span className="text-stone text-xs">{f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</span></span>
-                    <span className="text-xs whitespace-nowrap">{!f.available ? t('catalog.unavailable') : Number(f.price_supplement) > 0 ? `+${formatMoney(f.price_supplement, locale)}` : t('config.included')}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div>
+              <label className="label" htmlFor="fab-q">{t('fab.pick')}</label>
+              <input id="fab-q" type="search" className="field !min-h-11 mb-3" value={fq} onChange={(e) => setFq(e.target.value)} placeholder={t('fab.searchPh')} />
+              <ul className="border hairline rounded-lg divide-y divide-line max-h-[420px] overflow-y-auto bg-white" role="radiogroup" aria-label={t('config.stepFabric')}>
+                {shownFabrics.map((f) => (
+                  <li key={f.id}>
+                    <button type="button" role="radio" aria-checked={f.id === fabricId} disabled={!f.available} onClick={() => setFabricId(f.id)}
+                      className={`w-full grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] gap-3 items-center px-4 py-3 text-start transition ${f.id === fabricId ? 'bg-ink text-ivory' : 'hover:bg-[#F3EEE6]'} disabled:opacity-40`}>
+                      <span className="font-semibold tracking-[0.06em] text-sm truncate" dir="ltr">{f.sku}</span>
+                      <span className="min-w-0 text-sm"><span className="block truncate">{lt(f.name, locale)}</span><span className={`block truncate text-xs ${f.id === fabricId ? 'text-ivory/70' : 'text-stone'}`}>{f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</span></span>
+                      <span className="text-xs whitespace-nowrap">{!f.available ? t('catalog.unavailable') : Number(f.price_supplement) > 0 ? `+${formatMoney(f.price_supplement, locale)}` : t('config.included')}</span>
+                    </button>
+                  </li>
+                ))}
+                {shownFabrics.length === 0 && <li className="px-4 py-6 text-sm text-stone text-center">{t('fab.noMatch')}</li>}
+              </ul>
+            </div>
           )}
           {partOptions.map((o) => (
             <fieldset key={o.id} className="mb-8">

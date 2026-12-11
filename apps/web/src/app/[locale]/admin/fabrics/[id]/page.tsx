@@ -6,7 +6,7 @@ import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { ActionForm } from '@/components/forms';
 import { H } from '@/components/admin-bits';
-import { DemoBadge, Swatch } from '@/components/ui';
+import { DemoBadge } from '@/components/ui';
 import { saveFabric } from '@/lib/actions/admin';
 
 const LANGS = [['fr', 'Français'], ['ar', 'العربية'], ['en', 'English']] as const;
@@ -31,7 +31,7 @@ export default async function FabricEditor({ params }: { params: Promise<{ local
   return (
     <div>
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/fabrics`}>{t('admin.fabrics')}</Link></p>
-      <h1 className="h-display text-4xl mt-1 flex items-center gap-4">{f && <Swatch f={f} size={48} />}{isNew ? t('admin.newFabric') : lt(name, locale)} <DemoBadge show={Boolean(f?.is_demo)} locale={locale} /></h1>
+      <h1 className="h-display text-4xl mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">{f?.sku && <span className="font-sans text-2xl font-semibold tracking-[0.06em] text-gold-dark" dir="ltr">{f.sku}</span>}{isNew ? t('admin.newFabric') : lt(name, locale)} <DemoBadge show={Boolean(f?.is_demo)} locale={locale} /></h1>
       <ActionForm action={saveFabric} submit={t('common.save')} pendingLabel={t('common.saving')} className="card p-6 mt-8 space-y-6">
         <H locale={locale} />{f && <input type="hidden" name="id" value={f.id} />}
         <div className="grid md:grid-cols-3 gap-4">
