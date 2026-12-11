@@ -28,7 +28,7 @@ export function ClientsTable({ locale, rows, canDelete }: { locale: Locale; rows
     if (!window.confirm(t('clients.confirmBulk', { n: chosen.length }))) return;
     start(async () => {
       const r = await deleteCustomers(locale, chosen.map((c) => c.id));
-      setMsg(r.error ?? t('clients.bulkDone', { deleted: r.deleted, kept: r.kept }));
+      setMsg(t('clients.bulkDone', { deleted: r.deleted, kept: r.kept }) + (r.error ? ` (${r.error})` : ''));
       setSel(new Set()); router.refresh();
     });
   }

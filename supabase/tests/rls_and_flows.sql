@@ -424,3 +424,19 @@ do $$ begin
 end $$;
 
 \echo 'tests finished'
+
+\echo '-- delete a walk-in client that has measurements'
+reset role;
+select set_config('request.jwt.claims', '', false) \g /dev/null
+insert into public.profiles(id,full_name,role,is_walk_in) values ('99999999-9999-4999-8999-999999999999','Walk Delete','customer',true);
+insert into public.measurement_profiles(user_id,name,gender) values ('99999999-9999-4999-8999-999999999999','p','men');
+insert into public.measurement_values(profile_id,definition_code,value_cm)
+  select mp.id, d.code, 50 from public.measurement_profiles mp, public.measurement_definitions d
+  where mp.user_id = '99999999-9999-4999-8999-999999999999' and 'men' = any(d.genders) limit 1;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.delete_customer('99999999-9999-4999-8999-999999999999') \g /dev/null
+reset role;
+do $$ begin
+  if exists (select 1 from public.profiles where id = '99999999-9999-4999-8999-999999999999') then raise exception 'walk-in not deleted'; end if;
+end $$;
