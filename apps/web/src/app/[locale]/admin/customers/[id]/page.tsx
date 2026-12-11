@@ -5,7 +5,9 @@ import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { H, StatusBadge } from '@/components/admin-bits';
-import { updateWalkInClient, verifyProfile } from '@/lib/actions/admin';
+import { setClientSource, updateWalkInClient, verifyProfile } from '@/lib/actions/admin';
+import { SourceIcon, SourcePicker } from '@/components/source-picker';
+import { isClientSource } from '@ct/shared';
 import { ActionForm } from '@/components/forms';
 
 export default async function AdminCustomer({ params }: { params: Promise<{ locale: string; id: string }> }) {
@@ -15,7 +17,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
   const v = await requirePermission(locale, 'customers.view');
   const sb = (await supabaseServer())!;
   const [{ data: c }, { data: orders }, { data: profiles }, { data: defs }, { data: statuses }, { data: addresses }, { data: appts }] = await Promise.all([
-    sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
+    sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,acquisition_source,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
     sb.from('orders').select('id,order_number,status,total,created_at').eq('customer_id', id).order('created_at', { ascending: false }),
     sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,values:measurement_values(definition_code,value_cm)').eq('user_id', id).order('created_at'),
     sb.from('measurement_definitions').select('code,name,sort').order('sort'),
@@ -40,6 +42,14 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
         {canMeasure && <Link className="btn btn-primary btn-sm" href={`/${locale}/admin/customers/${c.id}/measurements/new`}>+ {t('shop.newProfile')}</Link>}
         {can(v, 'orders.manage') && <Link className="btn btn-ghost btn-sm" href={`/${locale}/admin/customers/${c.id}/order`}>+ {t('shop.newOrder')}</Link>}
       </div>
+      <p className="text-sm mt-3 flex items-center gap-2"><span className="text-stone">{t('source.label')} :</span>
+        {isClientSource(c.acquisition_source) ? <span className="inline-flex items-center gap-1.5 font-medium"><span className="text-gold-dark"><SourceIcon code={c.acquisition_source} size={16} /></span>{t(`source.${c.acquisition_source}`)}</span> : <span className="text-stone">—</span>}</p>
+      <details className="mt-3 card p-5 max-w-3xl"><summary className="label cursor-pointer !mb-0">{t('source.edit')}</summary>
+        <ActionForm action={setClientSource} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4 space-y-4">
+          <H locale={locale} /><input type="hidden" name="customer_id" value={c.id} />
+          <SourcePicker locale={locale} defaultValue={c.acquisition_source} />
+        </ActionForm>
+      </details>
       {c.is_walk_in && canMeasure && (
         <details className="mt-5 card p-5 max-w-xl"><summary className="label cursor-pointer !mb-0">{t('shop.editClient')}</summary>
           <ActionForm action={updateWalkInClient} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4 space-y-4">

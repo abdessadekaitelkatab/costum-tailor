@@ -4,6 +4,7 @@ import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader, H } from '@/components/admin-bits';
 import { ActionForm } from '@/components/forms';
+import { hasOptionArt, OptionArt } from '@/components/option-art';
 import { addOption, addOptionValue, saveOptionValue, toggleOption } from '@/lib/actions/admin';
 
 const PARTS = ['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const;
@@ -17,17 +18,19 @@ export default async function AdminOptions({ params }: { params: Promise<{ local
   const opts = (data ?? []) as unknown as Opt[];
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.options')} />
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.options')} image="/models/atelier-tape.webp" lead={t('pages.optionsLead')} />
+      <nav className="sticky top-[76px] z-10 flex gap-2 overflow-x-auto pb-3 mb-4 -mx-1 px-1">{PARTS.filter((p) => opts.some((o) => o.part === p)).map((p) => <a key={p} href={`#part-${p}`} className="chip bg-white/90 backdrop-blur">{t(`parts.${p}`)} <span className="text-stone">{opts.filter((o) => o.part === p).length}</span></a>)}</nav>
       {PARTS.map((part) => {
         const list = opts.filter((o) => o.part === part);
         if (!list.length) return null;
         return (
-          <section key={part} className="mb-10">
-            <h2 className="font-serif text-2xl mb-4">{t(`parts.${part}`)}</h2>
-            <div className="space-y-4">{list.map((o) => (
-              <details key={o.id} className="card p-5">
-                <summary className="cursor-pointer flex flex-wrap items-center gap-3">
-                  <span className="font-medium">{lt(o.name, locale)}</span><span className="text-xs text-stone" dir="ltr">{o.code}</span>
+          <section key={part} id={`part-${part}`} className="mb-10 scroll-mt-32">
+            <h2 className="font-serif text-[1.9rem] mb-4 flex items-baseline gap-3">{t(`parts.${part}`)}<span className="text-xs font-sans text-stone">{list.length}</span></h2>
+            <div className="grid xl:grid-cols-2 gap-4 items-start">{list.map((o) => (
+              <details key={o.id} className="card p-5 open:xl:col-span-2 group">
+                <summary className="cursor-pointer flex flex-wrap items-center gap-3 list-none">
+                  {hasOptionArt(o.code) && o.values[0] && <span className="inline-flex w-11 h-11 rounded-lg bg-[#F4EEE4] items-center justify-center overflow-hidden"><OptionArt option={o.code} value={[...o.values].sort((a, b) => a.sort - b.sort)[0]!.code} className="w-9 h-9" /></span>}
+                  <span className="font-medium">{lt(o.name, locale)}</span><span className="text-xs text-stone">{o.values.length || ''}</span><span className="text-xs text-stone" dir="ltr">{o.code}</span>
                   <span className="badge">{t(`admin.${o.input_type as 'single'}`)}</span>{o.required && <span className="badge">{t('common.required')}</span>}
                   {!o.active && <span className="badge !text-danger">{t('common.inactive')}</span>}
                 </summary>
@@ -43,7 +46,7 @@ export default async function AdminOptions({ params }: { params: Promise<{ local
                       <thead><tr><th>{t('common.name')}</th><th>{t('admin.supplement')}</th><th>{t('admin.isDefault')}</th><th>{t('common.active')}</th><th></th></tr></thead>
                       <tbody>{[...o.values].sort((a, b) => a.sort - b.sort).map((v) => (
                         <tr key={v.id}>
-                          <td>{lt(v.name, locale)} <span className="text-xs text-stone" dir="ltr">{v.code}</span></td>
+                          <td><span className="inline-flex items-center gap-2">{hasOptionArt(o.code) && <span className="inline-flex w-8 h-8 rounded bg-[#F4EEE4] items-center justify-center shrink-0"><OptionArt option={o.code} value={v.code} className="w-7 h-7" /></span>}{lt(v.name, locale)}</span> <span className="text-xs text-stone" dir="ltr">{v.code}</span></td>
                           <td colSpan={4} className="!p-0">
                             <form action={saveOptionValue} className="grid grid-cols-[8rem_6rem_6rem_auto] items-center gap-2 p-2">
                               <H locale={locale} /><input type="hidden" name="id" value={v.id} />

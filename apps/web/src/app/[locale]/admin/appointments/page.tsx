@@ -25,7 +25,7 @@ export default async function AdminAppointments({ params, searchParams }: { para
   const local = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: tz }).slice(0, 16).replace(' ', 'T');
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.appointments')} />
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.appointments')} image="/models/atelier-boutique.webp" lead={t('pages.appointmentsLead')} />
       <nav className="flex gap-2 mb-6 text-sm">
         <Link href="?" className={`btn btn-sm ${past ? 'btn-ghost' : 'btn-primary'}`}>{t('admin.upcoming')}</Link>
         <Link href="?past=1" className={`btn btn-sm ${past ? 'btn-primary' : 'btn-ghost'}`}>{t('admin.past')}</Link>

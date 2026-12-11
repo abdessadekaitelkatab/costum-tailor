@@ -21,21 +21,19 @@ export default async function AdminFabrics({ params }: { params: Promise<{ local
   const inv = (r: Row) => (Array.isArray(r.inventory) ? r.inventory[0] : r.inventory);
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.fabrics')} action={{ href: `/${locale}/admin/fabrics/new`, label: t('admin.newFabric') }} />
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.fabrics')} image="/models/fabric-herringbone.webp" lead={t('pages.fabricsLead')} action={{ href: `/${locale}/admin/fabrics/new`, label: t('admin.newFabric') }} />
       {rows.length === 0 ? <Empty>{t('common.empty')}</Empty> : (
-        <div className="overflow-x-auto card"><table className="table">
-          <thead><tr><th></th><th>{t('common.name')}</th><th>{t('admin.composition')}</th><th>{t('admin.supplier')}</th><th>{t('admin.stock')}</th><th>{t('common.status')}</th><th className="!text-end">{t('admin.supplement')}</th></tr></thead>
-          <tbody>{rows.map((f) => { const i = inv(f); const low = i && i.meters_in_stock <= i.reorder_level; return (
-            <tr key={f.id}>
-              <td className="w-12"><Swatch f={f} size={36} /></td>
-              <td><Link className="link-u font-medium" href={`/${locale}/admin/fabrics/${f.id}`}>{lt(f.name, locale)}</Link> <DemoBadge show={f.is_demo} locale={locale} /><div className="text-xs text-stone" dir="ltr">{f.sku}</div></td>
-              <td>{f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</td>
-              <td>{f.supplier?.name ?? '—'}</td>
-              <td className={low ? 'text-danger' : ''}>{i ? `${i.meters_in_stock} m` : '—'}</td>
-              <td><span className={`badge ${f.active && f.available ? '!text-ok' : ''}`}>{f.active ? (f.available ? t('admin.available') : '—') : t('common.inactive')}</span></td>
-              <td className="num">{formatMoney(f.price_supplement, locale)}</td>
-            </tr>); })}</tbody>
-        </table></div>
+        <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">{rows.map((f) => { const i = inv(f); const low = i && i.meters_in_stock <= i.reorder_level; return (
+          <li key={f.id}><Link href={`/${locale}/admin/fabrics/${f.id}`} className="group card !p-0 overflow-hidden block h-full">
+            <div className="relative aspect-[5/4] overflow-hidden [&>*]:!w-full [&>*]:!h-full [&>*]:transition [&>*]:duration-700 group-hover:[&>*]:scale-[1.05]"><Swatch f={f} size={400} />
+              <span className={`absolute top-3 start-3 badge !bg-white/90 ${f.active && f.available ? '!text-ok' : '!text-stone'}`}>{f.active ? (f.available ? t('admin.available') : '—') : t('common.inactive')}</span></div>
+            <div className="p-4">
+              <h3 className="font-serif text-xl leading-tight truncate group-hover:text-gold-dark transition-colors">{lt(f.name, locale)}</h3>
+              <p className="text-xs text-stone mt-0.5" dir="ltr">{f.sku}</p>
+              <p className="text-xs text-ink-2/80 mt-2 truncate">{f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
+              <div className="flex justify-between items-center mt-3 text-xs"><span className={low ? 'text-danger font-medium' : 'text-stone'}>{i ? `${i.meters_in_stock} m` : '—'}</span><span className="font-medium tabular-nums">+ {formatMoney(f.price_supplement, locale)}</span></div>
+            </div>
+          </Link></li>); })}</ul>
       )}
       <section className="mt-12 grid lg:grid-cols-2 gap-8">
         <div>

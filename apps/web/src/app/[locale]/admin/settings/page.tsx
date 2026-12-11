@@ -29,7 +29,7 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
   const sName = (c: string) => lt(statuses?.find((s) => s.code === c)?.name as LText, locale) || c;
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.settings')} />
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.settings')} image="/models/atelier-boutique.webp" lead={t('pages.settingsLead')} />
       <ActionForm action={saveSettings} submit={t('common.save')} pendingLabel={t('common.saving')} className="space-y-8">
         <H locale={locale} />
         <section className="card p-6">

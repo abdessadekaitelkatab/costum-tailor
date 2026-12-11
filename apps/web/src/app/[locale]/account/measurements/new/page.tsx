@@ -23,7 +23,6 @@ export default async function NewProfile({ params, searchParams }: { params: Pro
           <div><label className="label" htmlFor="height">{t('measure.height')}</label><input id="height" name="height" inputMode="decimal" className="field" /></div>
           <div><label className="label" htmlFor="weight">{t('measure.weight')}</label><input id="weight" name="weight" inputMode="decimal" className="field" /></div>
         </div>
-        <div><label className="label" htmlFor="fit">{t('measure.fit')}</label><select id="fit" name="fit" className="field" defaultValue="regular"><option value="slim">{t('measure.fitSlim')}</option><option value="regular">{t('measure.fitRegular')}</option><option value="relaxed">{t('measure.fitRelaxed')}</option></select></div>
       </ActionForm>
     </div>
   );

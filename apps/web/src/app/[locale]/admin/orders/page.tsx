@@ -1,18 +1,19 @@
 import Link from 'next/link';
 import { formatDate, formatMoney, lt } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
-import { requirePermission } from '@/lib/auth';
+import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { AdminHeader, StatusBadge } from '@/components/admin-bits';
-import { Empty } from '@/components/ui';
+import { AdminHeader } from '@/components/admin-bits';
+import { OrdersTable } from '@/components/orders-table';
+import { Icon } from '@/components/lux-icons';
 
 type Row = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; created_at: string; estimated_completion: string | null; payment_method: string; customer: { full_name: string | null; email: string | null } | null; items: { id: string }[] };
-const PAGE = 30;
+const PAGE = 50;
 
 export default async function AdminOrders({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
   const { locale, t } = await i18n(params);
   const sp = await searchParams;
-  await requirePermission(locale, 'orders.view_all');
+  const v = await requirePermission(locale, 'orders.view_all');
   const sb = (await supabaseServer())!;
   const page = Math.max(1, Number(sp.page) || 1);
   const { data: statuses } = await sb.from('order_statuses').select('code,name').order('sort');
@@ -30,34 +31,27 @@ export default async function AdminOrders({ params, searchParams }: { params: Pr
   const rows = (data ?? []) as unknown as Row[];
   const st = statuses ?? [];
   const qs = (p: number) => `?${new URLSearchParams({ ...(sp.status ? { status: sp.status } : {}), ...(term ? { q: term } : {}), page: String(p) })}`;
+  const fmt = (d: string) => formatDate(d, locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const tone = (c: string) => (c === 'cancelled' ? 'danger' : ['ready', 'shipped', 'delivered'].includes(c) ? 'ok' : c === 'received' ? 'new' : '') as 'ok' | 'danger' | 'new' | '';
+  const chip = (code: string, label: string) => <Link key={code || 'all'} href={`?${new URLSearchParams({ ...(code ? { status: code } : {}), ...(term ? { q: term } : {}) })}`} className={`chip ${(sp.status ?? '') === code ? 'is-on' : ''}`}>{label}</Link>;
   return (
     <div>
-      <AdminHeader eyebrow={t('admin.title')} title={t('admin.orders')} />
-      <form className="flex flex-wrap gap-3 mb-6">
-        <input name="q" defaultValue={term} placeholder={t('admin.searchOrders')} className="field !min-h-10 max-w-xs" aria-label={t('common.search')} />
-        <select name="status" defaultValue={sp.status ?? ''} className="field !min-h-10 max-w-xs" aria-label={t('common.status')}>
-          <option value="">{t('admin.filterStatus')}</option>
-          {st.map((s) => <option key={s.code} value={s.code}>{lt(s.name, locale)}</option>)}
-        </select>
-        <button className="btn btn-ghost btn-sm">{t('common.filter')}</button>
-        <a className="btn btn-ghost btn-sm ms-auto" href={`/api/admin/export?kind=orders${sp.status ? `&status=${sp.status}` : ''}`}>{t('admin.exportCsv')}</a>
+      <AdminHeader eyebrow={t('admin.title')} title={t('admin.orders')} image="/models/atelier-tailor.webp" lead={t('pages.ordersLead', { n: count ?? 0 })}>
+        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/api/admin/export?kind=orders${sp.status ? `&status=${sp.status}` : ''}`}>{t('admin.exportCsv')}</a>
+      </AdminHeader>
+      <form className="flex flex-wrap gap-3 mb-4">
+        <label className="search-pill !bg-white !border-line flex-1 min-w-[16rem] max-w-md"><Icon name="search" size={17} className="text-stone" />
+          <input name="q" defaultValue={term} placeholder={t('admin.searchOrders')} className="bg-transparent outline-none flex-1 text-sm" aria-label={t('common.search')} /></label>
+        {sp.status && <input type="hidden" name="status" value={sp.status} />}
+        <button className="btn btn-primary btn-sm">{t('common.search')}</button>
       </form>
-      {rows.length === 0 ? <Empty>{t('common.empty')}</Empty> : (
-        <div className="overflow-x-auto card"><table className="table">
-          <thead><tr><th>N°</th><th>{t('admin.customer')}</th><th>{t('common.status')}</th><th>{t('admin.items')}</th><th>{t('admin.placed')}</th><th>{t('account.estimated')}</th><th className="!text-end">{t('common.total')}</th><th className="!text-end">{t('account.remaining')}</th></tr></thead>
-          <tbody>{rows.map((o) => (
-            <tr key={o.id}>
-              <td className="whitespace-nowrap"><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link></td>
-              <td>{o.customer?.full_name ?? '—'}<div className="text-xs text-stone">{o.customer?.email}</div></td>
-              <td><StatusBadge code={o.status} statuses={st} locale={locale} /></td>
-              <td>{o.items.length}</td>
-              <td className="whitespace-nowrap">{formatDate(o.created_at, locale, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-              <td className="whitespace-nowrap">{o.estimated_completion ? formatDate(o.estimated_completion, locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
-              <td className="num">{formatMoney(o.total, locale)}</td>
-              <td className="num">{formatMoney(Math.max(0, o.total - (o.amount_paid - o.amount_refunded)), locale)}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+      <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-1 px-1">{[chip('', t('admin.filterStatus')), ...st.map((x) => chip(x.code, lt(x.name, locale)))]}</div>
+      {rows.length === 0 ? <div className="empty-state"><Icon name="orders" size={26} className="text-gold" /><p className="font-serif text-2xl">{t('pages.noOrders')}</p><p className="text-sm text-stone">{t('pages.noOrdersLead')}</p></div> : (
+        <OrdersTable locale={locale} canDelete={can(v, 'employees.manage')} rows={rows.map((o) => {
+          const rest = Math.max(0, o.total - (o.amount_paid - o.amount_refunded));
+          return { id: o.id, number: o.order_number, customer: o.customer?.full_name ?? '—', contact: o.customer?.email ?? '', statusLabel: lt(st.find((x) => x.code === o.status)?.name, locale) || o.status, statusTone: tone(o.status),
+            items: o.items.length, placed: fmt(o.created_at), due: o.estimated_completion ? fmt(o.estimated_completion) : '—', total: formatMoney(o.total, locale), rest: rest > 0 ? formatMoney(rest, locale) : t('cash.settled'), restOpen: rest > 0 };
+        })} />
       )}
       {(count ?? 0) > PAGE && (
         <nav className="flex justify-between mt-6 text-sm">

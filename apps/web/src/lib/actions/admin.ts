@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { errorKey, MAIN_PATH, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { errorKey, isClientSource, MAIN_PATH, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { notifyOrder } from '../notify';
 
@@ -60,6 +60,16 @@ export async function deleteCustomers(locale: Locale, ids: string[]): Promise<{ 
   }
   revalidatePath(`/${locale}/admin/customers`);
   return { deleted, kept, error: firstError };
+}
+export async function deleteOrders(locale: Locale, ids: string[]): Promise<{ deleted: number; failed: number; error?: string }> {
+  const t = makeT(locale); const sb = await supabaseServer(); if (!sb) return { deleted: 0, failed: 0, error: t('common.notConfigured') };
+  let deleted = 0, failed = 0, firstError: string | undefined;
+  for (const id of ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 300)) {
+    const { error } = await sb.rpc('delete_order', { p_id: id });
+    if (!error) deleted++; else { failed++; firstError ??= err(t, error.message).error; }
+  }
+  revalidatePath(`/${locale}/admin/orders`); revalidatePath(`/${locale}/admin`);
+  return { deleted, failed, error: firstError };
 }
 export async function assignOrder(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
@@ -276,8 +286,15 @@ export async function createWalkInClient(_: AdminState, fd: FormData): Promise<A
     p_date: /^\d{4}-\d{2}-\d{2}$/.test(s(fd, 'sheet_date')) ? s(fd, 'sheet_date') : null,
   });
   if (error) return err(t, error.message);
+  if (isClientSource(s(fd, 'source'))) await sb.rpc('set_client_source', { p_id: data as string, p_source: s(fd, 'source') });
   revalidatePath(`/${locale}/admin/customers`);
   redirect(`/${locale}/admin/customers/${data as string}/measurements/new`);
+}
+export async function setClientSource(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const id = s(fd, 'customer_id'); const src = s(fd, 'source');
+  const { error } = await sb.rpc('set_client_source', { p_id: id, p_source: isClientSource(src) ? src : null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/customers/${id}`);
 }
 export async function updateWalkInClient(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);

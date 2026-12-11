@@ -440,3 +440,36 @@ reset role;
 do $$ begin
   if exists (select 1 from public.profiles where id = '99999999-9999-4999-8999-999999999999') then raise exception 'walk-in not deleted'; end if;
 end $$;
+
+\echo '-- delete orders (admin only), payments and invoices go with them'
+reset role;
+select set_config('request.jwt.claims', '', false) \g /dev/null
+do $$ declare o uuid; n int;
+begin
+  select id into o from public.orders where exists (select 1 from public.payments p where p.order_id = orders.id) limit 1;
+  if o is null then select id into o from public.orders limit 1; end if;
+  if o is null then raise exception 'no order to test delete'; end if;
+  perform set_config('test.order', o::text, false);
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.delete_order(%L)', current_setting('test.order')), 'not_allowed');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.delete_order(current_setting('test.order')::uuid) \g /dev/null
+reset role;
+do $$ begin
+  if exists (select 1 from public.orders where id = current_setting('test.order')::uuid) then raise exception 'order not deleted'; end if;
+  if exists (select 1 from public.payments where order_id = current_setting('test.order')::uuid) then raise exception 'payments left'; end if;
+end $$;
+
+\echo '-- client acquisition source'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select public.set_client_source(:c1, 'instagram') \g /dev/null
+select pg_temp.expect_error(format('select public.set_client_source(%L, %L)', '11111111-1111-4111-8111-111111111111', 'myspace'), 'invalid_source');
+reset role;
+do $$ begin
+  if (select acquisition_source from public.profiles where id = '11111111-1111-4111-8111-111111111111') <> 'instagram' then raise exception 'source not saved'; end if;
+end $$;

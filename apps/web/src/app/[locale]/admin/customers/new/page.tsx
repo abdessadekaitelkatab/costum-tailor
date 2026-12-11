@@ -3,13 +3,14 @@ import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { createWalkInClient } from '@/lib/actions/admin';
 import { ActionForm } from '@/components/forms';
+import { SourcePicker } from '@/components/source-picker';
 
 export default async function NewWalkInClient({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await i18n(params);
   await requirePermission(locale, 'measurements.manage');
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
   return (
-    <div className="max-w-xl">
+    <div className="max-w-3xl">
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers`}>{t('admin.customers')}</Link></p>
       <h1 className="h-display text-4xl mt-1">{t('shop.newClient')}</h1>
       <p className="text-stone mt-3 text-sm">{t('shop.newClientLead')}</p>
@@ -30,6 +31,7 @@ export default async function NewWalkInClient({ params }: { params: Promise<{ lo
         <fieldset><legend className="label">{t('measure.unit')}</legend><div className="flex gap-3">
           {(['cm', 'in'] as const).map((u) => <label key={u} className="border hairline px-4 py-2 flex gap-2 items-center has-[:checked]:border-ink cursor-pointer"><input type="radio" name="unit" value={u} defaultChecked={u === 'cm'} className="accent-[#111]" />{u}</label>)}
         </div></fieldset>
+        <SourcePicker locale={locale} />
         <div><label className="label" htmlFor="notes">{t('shop.notes')} · {t('common.optional')}</label><textarea id="notes" name="notes" maxLength={2000} className="field min-h-20" /></div>
         <label className="flex gap-3 items-start text-sm"><input type="checkbox" name="consent" required className="accent-[#111] mt-1" />{t('shop.consent')}</label>
       </ActionForm>

@@ -53,7 +53,7 @@ export function Swatch({ f, size = 56 }: { f: Pick<Fabric, 'color_hex' | 'image_
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="border border-dashed hairline py-16 text-center text-stone">{children}</div>;
+  return <div className="empty-state text-stone"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B69A6A" strokeWidth="1.4" aria-hidden><path d="M12 3.5 13.8 10l6.7 2-6.7 2L12 20.5 10.2 14l-6.7-2 6.7-2z" /></svg><div className="text-sm">{children}</div></div>;
 }
 export function PageTitle({ eyebrow, title, lead }: { eyebrow?: string; title: string; lead?: string }) {
   return (

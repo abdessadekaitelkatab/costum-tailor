@@ -33,7 +33,6 @@ export default async function NewClientProfile({ params }: { params: Promise<{ l
           <div><label className="label" htmlFor="height">{t('measure.height')}</label><input id="height" name="height" inputMode="decimal" className="field" /></div>
           <div><label className="label" htmlFor="weight">{t('measure.weight')}</label><input id="weight" name="weight" inputMode="decimal" className="field" /></div>
         </div>
-        <div><label className="label" htmlFor="fit">{t('measure.fit')}</label><select id="fit" name="fit" className="field" defaultValue="regular"><option value="slim">{t('measure.fitSlim')}</option><option value="regular">{t('measure.fitRegular')}</option><option value="relaxed">{t('measure.fitRelaxed')}</option></select></div>
         <div><label className="label" htmlFor="notes">{t('shop.notes')} · {t('common.optional')}</label><textarea id="notes" name="notes" maxLength={2000} className="field min-h-20" /></div>
       </ActionForm>
     </div>
