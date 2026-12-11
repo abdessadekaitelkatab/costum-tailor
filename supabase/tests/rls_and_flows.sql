@@ -724,3 +724,88 @@ select pg_temp.expect_error(format('select public.staff_add_order_item(%L, %L)',
 select pg_temp.expect_error(format('select public.staff_remove_order_item(%L)', current_setting('ct.grpitem')), 'not_allowed');
 select pg_temp.expect_error(format('select public.set_order_group(%L, %L)', current_setting('ct.grporder'), 'x'), 'not_allowed');
 reset role;
+
+\echo '-- stock: fabric and supplies movements'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare f uuid; s uuid; o uuid := (select id from public.orders where order_number = 'CT-TEST-PAY'); m uuid; n0 int;
+begin
+  select id into f from public.fabrics where not coalesce(is_client, false) and active order by sku limit 1;
+  insert into public.supplies(name, category, unit, reorder_level) values ('Boutons corne 20 mm', 'buttons', 'piece', 50) returning id into s;
+  select count(*) into n0 from public.expenses;
+  perform public.record_stock_movement(f, null, 'adjust', 0);           -- count = 0
+  m := public.record_stock_movement(f, null, 'purchase', 30, 120, null, null, 'casablanca', 'rouleau', 'cash');
+  if (select meters_in_stock from public.fabric_inventory where fabric_id = f) <> 30 then raise exception 'purchase not in stock'; end if;
+  if (select cost_per_meter from public.fabric_inventory where fabric_id = f) <> 120 then raise exception 'cost not kept'; end if;
+  if (select count(*) from public.expenses) <> n0 + 1 or (select amount from public.expenses e join public.stock_movements sm on sm.expense_id = e.id where sm.id = m) <> 3600 then
+    raise exception 'purchase expense wrong'; end if;
+  perform public.record_stock_movement(f, null, 'use', 3.2, null, null, o, 'casablanca');
+  if (select meters_in_stock from public.fabric_inventory where fabric_id = f) <> 26.8 then raise exception 'use not taken'; end if;
+  perform public.record_stock_movement(f, null, 'adjust', 25);
+  if (select meters_in_stock from public.fabric_inventory where fabric_id = f) <> 25 or not exists (select 1 from public.stock_movements where fabric_id = f and kind = 'adjust' and qty = -1.8) then raise exception 'count delta wrong'; end if;
+  perform public.record_stock_movement(null, s, 'purchase', 200, 1.5);
+  perform public.record_stock_movement(null, s, 'use', 12, null, null, o);
+  if (select quantity from public.supplies where id = s) <> 188 then raise exception 'supply stock wrong'; end if;
+  perform pg_temp.expect_error(format('select public.record_stock_movement(%L, %L, %L, 1)', f, s, 'use'), 'invalid_items');
+  perform pg_temp.expect_error(format('select public.record_stock_movement(%L, null, %L, 0)', f, 'use'), 'invalid_quantity');
+  perform pg_temp.expect_error(format('select public.record_stock_movement(%L, null, %L, 1, 10, null, null, null, null, %L)', f, 'purchase', 'cash'), 'invalid_atelier');
+  perform pg_temp.expect_error(format('select public.record_stock_movement(%L, null, %L, 1)', (select id from public.fabrics where sku = 'TISSU-CLIENT'), 'use'), 'invalid_fabric');
+  perform set_config('ct.fab', f::text, false);
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :t1)::text, false) \g /dev/null
+set role authenticated;
+select public.record_stock_movement(current_setting('ct.fab')::uuid, null, 'use', 1) \g /dev/null
+select pg_temp.expect_error(format('select public.record_stock_movement(%L, null, %L, 5)', current_setting('ct.fab'), 'purchase'), 'not_allowed');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.record_stock_movement(%L, null, %L, 1)', current_setting('ct.fab'), 'use'), 'not_allowed');
+do $$ begin
+  if exists (select 1 from public.stock_movements) or exists (select 1 from public.supplies) then raise exception 'client sees stock'; end if;
+end $$;
+reset role;
+
+\echo '-- transfers between workshops, quality check before ready, photos'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare o uuid := (select id from public.orders where order_number = 'CT-TEST-PAY'); tr uuid; r uuid := current_setting('test.ret')::uuid; ok boolean;
+begin
+  tr := public.transfer_order(o, 'agadir', 'fait à Agadir');
+  if (select production_atelier from public.orders where id = o) <> 'agadir' then raise exception 'production atelier not set'; end if;
+  perform pg_temp.expect_error(format('select public.transfer_order(%L, %L)', o, 'agadir'), 'invalid_atelier');
+  perform public.receive_transfer(tr);
+  if (select received_at from public.order_transfers where id = tr) is null then raise exception 'transfer not received'; end if;
+  perform pg_temp.expect_error(format('select public.receive_transfer(%L)', tr), 'not_found');
+  perform public.transfer_order(o, 'casablanca');
+  if (select production_atelier from public.orders where id = o) is not null then raise exception 'back home should clear production atelier'; end if;
+  if (select count(*) from public.order_transfers where order_id = o) <> 2 then raise exception 'transfers not logged'; end if;
+  -- quality check (retouche list: work_done, pressing, packaging)
+  perform set_config('ct.qc', r::text, false);
+end $$;
+reset role;
+update public.orders set status = 'fitting' where id = current_setting('ct.qc')::uuid;
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$ declare r uuid := current_setting('ct.qc')::uuid; begin
+  perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', r, 'ready'), 'qc_required');
+  if public.save_order_qc(r, array['work_done','pressing','seams']) then raise exception 'qc passed with a missing check'; end if;
+  perform pg_temp.expect_error(format('select public.transition_order(%L, %L)', r, 'ready'), 'qc_required');
+  if not public.save_order_qc(r, array['work_done','pressing','packaging'], 'ok') then raise exception 'qc not passed'; end if;
+  perform public.transition_order(r, 'ready');
+  if (select status from public.orders where id = r) <> 'ready' then raise exception 'not ready after qc'; end if;
+  insert into public.photos(customer_id, order_id, path, kind) values ('11111111-1111-4111-8111-111111111111', r,
+    '75757575-7575-4575-8575-757575757575/photos/11111111-1111-4111-8111-111111111111/a.jpg', 'finished');
+  perform pg_temp.expect_error($q$insert into public.photos(customer_id, path) values ('11111111-1111-4111-8111-111111111111', 'someone/photos/11111111-1111-4111-8111-111111111111/b.jpg')$q$, 'row-level security');
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin
+  if exists (select 1 from public.photos) or exists (select 1 from public.order_qc) or exists (select 1 from public.order_transfers) then raise exception 'client sees staff data'; end if;
+end $$;
+select pg_temp.expect_error(format('select public.save_order_qc(%L, %L)', current_setting('ct.qc'), '{}'), 'not_allowed');
+select pg_temp.expect_error(format('select public.transfer_order(%L, %L)', current_setting('ct.qc'), 'agadir'), 'not_allowed');
+reset role;

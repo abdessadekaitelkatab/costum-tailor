@@ -35,6 +35,7 @@ const P: Record<string, React.ReactNode> = {
   needle: <><path d="M19.5 4.5 7 17" /><ellipse cx="18.2" cy="5.8" rx="1.1" ry=".5" transform="rotate(-45 18.2 5.8)" /><path d="M7 17c-1.6 1.6-3.2 2.4-3.5 2.1-.4-.4.4-2 2-3.6" /><path d="M14 4c-4 0-7 2.5-7.5 6.5" /></>,
   machine: <><path d="M4 18.5h16" /><path d="M5.5 18.5V8.5A3.5 3.5 0 0 1 9 5h8a2 2 0 0 1 2 2v3.5h-4V9H9v9.5" /><path d="M16.5 10.5v4M15.5 16h2" /></>,
   sparkle: <path d="M12 3.5 13.8 10l6.7 2-6.7 2L12 20.5 10.2 14l-6.7-2 6.7-2z" />,
+  box: <><path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z" /><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9" /><path d="m7.8 5.5 8.5 4" /></>,
   wallet: <><rect x="3.5" y="6" width="17" height="13" rx="2" /><path d="M3.5 10h17M16 14.5h1.5" /></>,
   external: <><path d="M14 4.5h5.5V10M19.5 4.5 11 13" /><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" /></>,
 };

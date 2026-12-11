@@ -187,6 +187,38 @@ export async function GET(req: Request) {
     ], ((data ?? []) as unknown as E[]).map((e) => ({ d: new Date(`${e.spent_on}T00:00:00Z`), at: isAtelier(e.atelier) ? t(`work.${e.atelier}`) : e.atelier, cat: t(`caisse.cat_${e.category}` as TKey),
       label: e.label, amount: Number(e.amount), m: mKey[e.method] ? t(mKey[e.method]!) : e.method, note: e.note, by: e.by?.full_name })));
     name = 'depenses';
+  } else if (kind === 'stock') {
+    if (!can(v, 'catalog.manage')) return new Response('Forbidden', { status: 403 });
+    const [{ data: fabs }, { data: sups }, { data: mvs }] = await Promise.all([
+      sb.from('fabrics').select('sku,name,composition,is_client,active,inventory:fabric_inventory(meters_in_stock,reorder_level,cost_per_meter),supplier:suppliers(name)').order('sku').limit(5000),
+      sb.from('supplies').select('name,category,unit,quantity,reorder_level,unit_cost,active,supplier:suppliers(name)').order('name'),
+      sb.from('stock_movements').select('created_at,kind,qty,unit_cost,atelier,note,fabric:fabrics(sku),supply:supplies(name,unit),order:orders(order_number),by:profiles!stock_movements_created_by_fkey(full_name)').order('created_at', { ascending: false }).limit(10000),
+    ]);
+    type I = { meters_in_stock: number; reorder_level: number; cost_per_meter: number | null };
+    type F = { sku: string; name: LText; composition: string; is_client: boolean; active: boolean; inventory: I | I[] | null; supplier: { name: string } | null };
+    const one = (x: I | I[] | null) => (Array.isArray(x) ? x[0] : x) ?? { meters_in_stock: 0, reorder_level: 0, cost_per_meter: null };
+    addSheet(wb, t('stock.fabrics'), [
+      { header: t('stock.ref'), key: 'sku', width: 16 }, { header: t('admin.fabrics'), key: 'name', width: 26 }, { header: t('admin.composition'), key: 'comp', width: 22 },
+      { header: `${t('stock.inStock')} (m)`, key: 'qty', width: 12 }, { header: `${t('stock.reorder')} (m)`, key: 'reorder', width: 14 }, { header: t('stock.cost'), key: 'cost', money: true, width: 14 },
+      { header: t('stock.value'), key: 'value', money: true, width: 15 }, { header: t('stock.supplier'), key: 'sup', width: 20 }, { header: t('stock.low'), key: 'low', width: 10 },
+    ], ((fabs ?? []) as unknown as F[]).filter((f) => !f.is_client && f.active).map((f) => { const i = one(f.inventory); return { sku: f.sku, name: lt(f.name, locale), comp: f.composition, qty: Number(i.meters_in_stock), reorder: Number(i.reorder_level),
+      cost: i.cost_per_meter != null ? Number(i.cost_per_meter) : null, value: i.cost_per_meter != null ? Number(i.meters_in_stock) * Number(i.cost_per_meter) : null, sup: f.supplier?.name, low: i.reorder_level > 0 && i.meters_in_stock <= i.reorder_level ? '!' : '' }; }));
+    type S = { name: string; category: string; unit: string; quantity: number; reorder_level: number; unit_cost: number | null; active: boolean; supplier: { name: string } | null };
+    addSheet(wb, t('stock.supplies'), [
+      { header: t('stock.item'), key: 'name', width: 28 }, { header: t('stock.category'), key: 'cat', width: 16 }, { header: t('stock.unit'), key: 'unit', width: 10 },
+      { header: t('stock.inStock'), key: 'qty', width: 12 }, { header: t('stock.reorder'), key: 'reorder', width: 12 }, { header: t('stock.cost'), key: 'cost', money: true, width: 14 },
+      { header: t('stock.value'), key: 'value', money: true, width: 15 }, { header: t('stock.supplier'), key: 'sup', width: 20 },
+    ], ((sups ?? []) as unknown as S[]).map((x) => ({ name: x.name, cat: t(`stock.cat_${x.category}` as TKey), unit: t(`stock.unit_${x.unit}` as TKey), qty: Number(x.quantity), reorder: Number(x.reorder_level),
+      cost: x.unit_cost != null ? Number(x.unit_cost) : null, value: x.unit_cost != null ? Number(x.quantity) * Number(x.unit_cost) : null, sup: x.supplier?.name })));
+    type M = { created_at: string; kind: string; qty: number; unit_cost: number | null; atelier: string | null; note: string | null; fabric: { sku: string } | null; supply: { name: string; unit: string } | null; order: { order_number: string } | null; by: { full_name: string | null } | null };
+    addSheet(wb, t('stock.moves'), [
+      { header: t('stock.date'), key: 'd', date: 'datetime', width: 17 }, { header: t('stock.item'), key: 'item', width: 26 }, { header: t('stock.kind'), key: 'kind', width: 24 },
+      { header: t('stock.qty'), key: 'qty', width: 10 }, { header: t('stock.unit'), key: 'unit', width: 8 }, { header: t('stock.cost'), key: 'cost', money: true, width: 14 },
+      { header: t('work.atelier'), key: 'at', width: 13 }, { header: t('stock.order'), key: 'order', width: 14 }, { header: t('stock.note'), key: 'note', width: 26 }, { header: t('stock.by'), key: 'by', width: 18 },
+    ], ((mvs ?? []) as unknown as M[]).map((m) => ({ d: day(m.created_at), item: m.fabric?.sku ?? m.supply?.name, kind: t(`stock.kind_${m.kind}` as TKey), qty: Number(m.qty),
+      unit: m.fabric ? 'm' : t(`stock.unit_${m.supply?.unit ?? 'piece'}` as TKey), cost: m.unit_cost != null ? Number(m.unit_cost) : null, at: isAtelier(m.atelier) ? t(`work.${m.atelier}`) : '',
+      order: m.order?.order_number, note: m.note, by: m.by?.full_name })));
+    name = 'stock';
   } else return new Response('Bad request', { status: 400 });
 
   const buf = await wb.xlsx.writeBuffer();

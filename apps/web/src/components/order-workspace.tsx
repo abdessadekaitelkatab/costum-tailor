@@ -14,6 +14,10 @@ import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, sav
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
 import { RemovePieceButton } from './order-pieces';
+import { QcCard, StockUseCard, TransferCard, type TransferRow, type UsedRow } from './order-extras';
+import { PhotoPanel } from './photos';
+import { loadPhotos } from '@/lib/photos';
+import { CLIENT_FABRIC_SKU } from '@ct/shared';
 import { setOrderGroup } from '@/lib/actions/order-pieces';
 import { TryOnCard } from './try-on-card';
 import { waNumber } from '@/lib/phone';
@@ -49,6 +53,18 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
     ? await sb.from('orders').select('id,order_number,status,total,amount_paid,amount_refunded,customer:profiles!orders_customer_id_fkey(full_name)').eq('group_label', groupLabel).order('created_at').limit(100)
     : { data: [] };
   const groupRows = (groupData ?? []) as unknown as GroupRow[];
+  // Lot 5: quality check, transfers between workshops, stock used, photos (each read alone: missing data never blocks the page)
+  const [qcRes, trRes, usedRes, supRes, photos] = await Promise.all([
+    sb.from('order_qc').select('checks,passed,note,checked_at,checker:profiles!order_qc_checked_by_fkey(full_name)').eq('order_id', o.id).maybeSingle(),
+    sb.from('order_transfers').select('id,from_atelier,to_atelier,note,sent_at,received_at').eq('order_id', o.id).order('sent_at', { ascending: false }),
+    sb.from('stock_movements').select('id,kind,qty,created_at,note,fabric:fabrics(sku),supply:supplies(name,unit)').eq('order_id', o.id).order('created_at', { ascending: false }),
+    sb.from('supplies').select('id,name,unit').eq('active', true).order('name'),
+    o.customer_id ? loadPhotos(sb, { orderId: o.id }) : Promise.resolve([]),
+  ]);
+  const qcRow = qcRes.data as unknown as { checks: string[]; passed: boolean; note: string | null; checked_at: string; checker: { full_name: string | null } | null } | null;
+  const qc = qcRow ? { ...qcRow, by: qcRow.checker?.full_name ?? null } : null;
+  const fabricRefs = [...new Set(items.map((it) => (it.fabric_snapshot as { sku?: string }).sku).filter((x): x is string => !!x && x !== CLIENT_FABRIC_SKU))];
+  const staffStock = area === 'workshop' || can(viewer, 'orders.manage') || can(viewer, 'catalog.manage');
   const piecesOpen = o.service !== 'retouche' && !['ready', 'shipped', 'delivered', 'cancelled'].includes(o.status);
   const editPieces = area === 'admin' && can(viewer, 'orders.manage') && piecesOpen;
   const { data: fitting } = await sb.from('appointments').select('starts_at').eq('order_id', o.id).eq('kind', 'fitting').in('status', ['booked', 'confirmed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle();
@@ -92,6 +108,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <StatusBadge code={o.status} statuses={st} locale={locale} />
           {area === 'admin' && <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} className="btn btn-primary btn-sm">{t('shop.receipt')}</a>}
           <a href={`/api/orders/${o.id}/sheet?locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.techSheet')}</a>
+          <a href={`/api/orders/${o.id}/labels`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm" title={t('qr.lead')}>{t('qr.labels')}</a>
         </div>
       </div>
 
@@ -138,6 +155,8 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               <span className="btn btn-ghost btn-sm shrink-0 group-hover:border-gold" aria-hidden>→</span>
             </a>
           )}
+
+          {staffStock && o.service !== 'retouche' && <StockUseCard locale={locale} ctx={ctx} used={(usedRes.data ?? []) as unknown as UsedRow[]} fabricRefs={fabricRefs} supplies={(supRes.data ?? []) as { id: string; name: string; unit: string }[]} />}
 
           <section className="card p-6">
             <h2 className="font-serif text-2xl">{t('workshop.notes')}</h2>
@@ -201,6 +220,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
             ) : <p className="text-sm text-stone">—</p>}
           </section>
 
+          {o.status !== 'cancelled' && <QcCard locale={locale} ctx={ctx} service={o.service} qc={qc} />}
           <section><h2 className="label">{t('status.timeline')}</h2><Timeline status={o.status} statuses={st} history={history ?? []} locale={locale} advance={o.status !== 'cancelled' ? { orderId: o.id, area } : undefined} /></section>
 
           {customer && (
@@ -255,6 +275,9 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               )}
             </section>
           )}
+          <TransferCard locale={locale} ctx={ctx} atelier={o.atelier ?? null} production={(o.production_atelier as string | null | undefined) ?? null}
+            transfers={(trRes.data ?? []) as TransferRow[]} canSend={(can(viewer, 'orders.manage') || can(viewer, 'orders.assign')) && !['delivered', 'cancelled'].includes(o.status)} />
+          {o.customer_id && <PhotoPanel locale={locale} customerId={o.customer_id} orderId={o.id} area={area} photos={photos} defaultKind={o.status === 'ready' ? 'finished' : 'fitting'} viewerId={viewer.id} canDeleteAll={can(viewer, 'orders.manage')} />}
           <section className="card p-5 text-sm space-y-1">
             <h2 className="label">{t('shop.schedule')}</h2>
             <p className="flex justify-between gap-3"><span className="text-stone">{t('shop.fittingAt')}</span><span>{o.fitting_at ? formatDate(o.fitting_at, locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '—'}</span></p>

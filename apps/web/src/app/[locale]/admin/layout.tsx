@@ -21,6 +21,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
     ['/tailors', t('paie.title'), 'needle', can(v, 'payments.manage')],
     ['/products', t('admin.products'), 'products', can(v, 'catalog.manage')],
     ['/fabrics', t('admin.fabrics'), 'fabrics', can(v, 'catalog.manage')],
+    ['/stock', t('stock.title'), 'box', can(v, 'catalog.manage')],
     ['/options', t('admin.options'), 'options', can(v, 'catalog.manage')],
     ['/customers', t('admin.customers'), 'customers', can(v, 'customers.view')],
     ['/appointments', t('admin.appointments'), 'appointments', can(v, 'appointments.manage')],

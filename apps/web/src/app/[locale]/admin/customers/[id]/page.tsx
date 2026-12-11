@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { displayValue, groupByMeasure, formatDate, formatMoney, lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
+import { PhotoPanel } from '@/components/photos';
+import { loadPhotos } from '@/lib/photos';
 import { supabaseServer } from '@/lib/supabase/server';
 import { H, StatusBadge } from '@/components/admin-bits';
 import { setClientIntake, setClientSource, updateWalkInClient, verifyProfile } from '@/lib/actions/admin';
@@ -19,6 +21,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const v = await requirePermission(locale, 'customers.view');
   const sb = (await supabaseServer())!;
+  const photos = await loadPhotos(sb, { customerId: id });
   const [{ data: c }, { data: orders }, { data: profiles }, { data: defs }, { data: statuses }, { data: addresses }, { data: appts }, { data: intakeRow }] = await Promise.all([
     sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,acquisition_source,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
     sb.from('orders').select('id,order_number,status,total,created_at,service').eq('customer_id', id).order('created_at', { ascending: false }),
@@ -110,6 +113,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
             <h2 className="label">{t('admin.orders')}</h2>
             {(orders ?? []).length ? <ul className="space-y-2">{orders!.map((o) => <li key={o.id} className="flex justify-between gap-2 items-center"><span className="min-w-0"><Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link>{(o as { service?: string }).service === 'retouche' && <span className="block text-[11px] text-stone">{t('work.retouche')}</span>}</span><StatusBadge code={o.status} statuses={(statuses ?? []) as { code: string; name: LText }[]} locale={locale} /><span className="num">{formatMoney(o.total, locale)}</span></li>)}</ul> : <p className="text-stone">{t('common.empty')}</p>}
           </section>
+          <PhotoPanel locale={locale} customerId={id} photos={photos} defaultKind="client" viewerId={v.id} canDeleteAll={can(v, 'orders.manage')} />
           <section className="card p-5 text-sm">
             <h2 className="label">{t('account.addresses')}</h2>
             {(addresses ?? []).map((a) => <p key={a.id} className="border-b hairline py-1">{[a.label, a.recipient, a.line1, a.city, a.phone].filter(Boolean).join(', ')}</p>)}

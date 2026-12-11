@@ -28,11 +28,18 @@ export default async function Workshop({ params, searchParams }: { params: Promi
     const { data: me } = await sb.from('profiles').select('atelier').eq('id', v.id).maybeSingle();
     const mine = (me as { atelier?: string | null } | null)?.atelier;
     const at = sp.at === 'all' ? '' : isAtelier(sp.at) ? sp.at : isAtelier(mine) ? mine : '';
-    let oq = sb.from('orders').select('id,order_number,status,created_at,fitting_at,due_at,estimated_completion,atelier,service,make,retouche_lines,customer:profiles!orders_customer_id_fkey(full_name),items:order_items(product_snapshot,fabric_snapshot)')
-      .not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).limit(300);
-    if (at) oq = oq.eq('atelier', at);
-    const { data: od } = await oq;
-    type O = { id: string; order_number: string; status: string; created_at: string; atelier: string | null; service: string; make: string | null; retouche_lines: { label: string }[]; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] };
+    // the board follows where the garment is made: an order received in Casablanca and made in Agadir shows in Agadir
+    const load = (prod: boolean) => {
+      let oq = sb.from('orders').select(`id,order_number,status,created_at,fitting_at,due_at,estimated_completion,atelier,${prod ? 'production_atelier,' : ''}service,make,retouche_lines,customer:profiles!orders_customer_id_fkey(full_name),items:order_items(product_snapshot,fabric_snapshot)`)
+        .not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).limit(300);
+      if (at) oq = prod ? oq.or(`production_atelier.eq.${at},and(production_atelier.is.null,atelier.eq.${at})`) : oq.eq('atelier', at);
+      return oq;
+    };
+    let { data: od, error: oe } = await load(true);
+    if (oe) ({ data: od } = await load(false));
+    const { data: road } = await sb.from('order_transfers').select('order_id,to_atelier').is('received_at', null);
+    const onRoad = new Map(((road ?? []) as { order_id: string; to_atelier: string }[]).map((r) => [r.order_id, r.to_atelier]));
+    type O = { id: string; order_number: string; status: string; created_at: string; atelier: string | null; service: string; make: string | null; retouche_lines: { label: string }[]; production_atelier?: string | null; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; customer: { full_name: string | null } | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] };
     const orders = (od ?? []) as unknown as O[];
     const dt = (x: string) => formatDate(x, locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' });
     return (
@@ -54,6 +61,10 @@ export default async function Workshop({ params, searchParams }: { params: Promi
                 <div className="flex justify-between items-start gap-2"><p className="font-serif text-2xl" dir="ltr">{o.order_number}</p><StatusBadge code={o.status} statuses={(statuses ?? []) as { code: string; name: LText }[]} locale={locale} /></div>
                 <p className="text-sm font-medium mt-1">{o.customer?.full_name ?? '—'}</p>
                 <WorkTags order={o} locale={locale} className="mt-2" />
+                {(o.production_atelier || onRoad.has(o.id)) && <p className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  {o.production_atelier && isAtelier(o.production_atelier) && <span className="badge !border-gold !text-gold-dark">{t('transfer.madeIn', { atelier: t(`work.${o.production_atelier}`) })}</span>}
+                  {onRoad.has(o.id) && isAtelier(onRoad.get(o.id)) && <span className="badge !bg-gold/15">{t('transfer.onRoad', { atelier: t(`work.${onRoad.get(o.id) as 'agadir'}`) })}</span>}
+                </p>}
                 <ul className="text-sm mt-2">{o.service === 'retouche' ? (o.retouche_lines ?? []).map((l, k) => <li key={k}>{l.label}</li>) : o.items.map((i, k) => <li key={k}>{lt(i.product_snapshot.name, locale)} · <span className="text-stone">{lt(i.fabric_snapshot.name, locale) || i.fabric_snapshot.sku}</span></li>)}</ul>
                 <p className="text-xs text-stone mt-3">{t('workshop.received')}: {dt(o.created_at)}</p>
                 {o.fitting_at && <p className="text-xs text-stone">{t('shop.fittingAt')}: {dt(o.fitting_at)}</p>}
