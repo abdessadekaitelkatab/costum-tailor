@@ -32,7 +32,7 @@ export default async function AdminCustomers({ params, searchParams }: { params:
     <div>
       <AdminHeader eyebrow={t('admin.title')} title={t('admin.customers')} image="/models/atelier-tape.webp" lead={t('clients.count', { n: rows.length })}
         action={can(v, 'measurements.manage') ? { href: `/${locale}/admin/customers/new`, label: t('shop.newClient') } : undefined}>
-        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href="/api/admin/export?kind=customers">{t('admin.exportCsv')}</a>
+        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/api/admin/export?${new URLSearchParams({ kind: 'customers', locale, ...(q ? { q } : {}), ...(type ? { type } : {}), ...(ord ? { orders: ord } : {}), ...(src ? { src } : {}) })}`}>{t('admin.exportCsv')}</a>
       </AdminHeader>
       <FilterForm className="card !shadow-none p-4 sm:p-5 mb-5 grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 items-end">
         <div className="col-span-2 lg:col-span-3"><label className="label" htmlFor="f-q">{t('common.search')}</label>

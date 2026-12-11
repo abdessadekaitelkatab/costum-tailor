@@ -37,7 +37,7 @@ export default async function AdminOrders({ params, searchParams }: { params: Pr
   return (
     <div>
       <AdminHeader eyebrow={t('admin.title')} title={t('admin.orders')} image="/models/atelier-tailor.webp" lead={t('pages.ordersLead', { n: count ?? 0 })}>
-        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/api/admin/export?kind=orders${sp.status ? `&status=${sp.status}` : ''}`}>{t('admin.exportCsv')}</a>
+        <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/api/admin/export?${new URLSearchParams({ kind: 'orders', locale, ...(sp.status ? { status: sp.status } : {}) })}`}>{t('admin.exportCsv')}</a>
       </AdminHeader>
       <FilterForm className="card !shadow-none p-4 sm:p-5 mb-5 grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_auto] items-end">
         <div><label className="label" htmlFor="f-q">{t('common.search')}</label>

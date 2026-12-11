@@ -120,7 +120,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <label className="text-xs text-stone">{t('admin.toDate')}<input type="date" name="to" defaultValue={to} className="field !min-h-10 mt-1" /></label>
             <input type="hidden" name="p" value="custom" />
             <button className="btn btn-primary btn-sm">{t('admin.apply')}</button>
-            <a href={`/api/admin/export?kind=orders&from=${from}&to=${to}`} className="btn btn-ghost btn-sm">{t('admin.exportCsv')}</a>
+            <a href={`/api/admin/export?kind=orders&from=${from}&to=${to}&locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.exportCsv')}</a>
           </form>
         </details>
       ) : null}
