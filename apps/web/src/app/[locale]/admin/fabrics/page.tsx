@@ -25,7 +25,7 @@ export default async function AdminFabrics({ params }: { params: Promise<{ local
       {rows.length === 0 ? <Empty>{t('common.empty')}</Empty> : (
         <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">{rows.map((f) => { const i = inv(f); const low = i && i.meters_in_stock <= i.reorder_level; return (
           <li key={f.id}><Link href={`/${locale}/admin/fabrics/${f.id}`} className="group card !p-0 overflow-hidden block h-full">
-            <div className="relative aspect-[5/4] overflow-hidden [&>*]:!w-full [&>*]:!h-full [&>*]:transition [&>*]:duration-700 group-hover:[&>*]:scale-[1.05]"><Swatch f={f} size={400} />
+            <div className="relative aspect-[5/4] overflow-hidden"><div className="absolute inset-0 [&>*]:!w-full [&>*]:!h-full [&>*]:!max-w-none [&>*]:!rounded-none [&>*]:transition [&>*]:duration-700 group-hover:[&>*]:scale-[1.05]"><Swatch f={f} size={400} /></div>
               <span className={`absolute top-3 start-3 badge !bg-white/90 ${f.active && f.available ? '!text-ok' : '!text-stone'}`}>{f.active ? (f.available ? t('admin.available') : '—') : t('common.inactive')}</span></div>
             <div className="p-4">
               <h3 className="font-serif text-xl leading-tight truncate group-hover:text-gold-dark transition-colors">{lt(f.name, locale)}</h3>
