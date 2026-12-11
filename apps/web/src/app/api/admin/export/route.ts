@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale, isDueView } from '@ct/shared';
+import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale, isDueView, type TKey } from '@ct/shared';
 import { withDueView } from '@/lib/deadlines';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can, getViewer } from '@/lib/auth';
@@ -162,6 +162,24 @@ export async function GET(req: Request) {
         ver: p.is_verified ? t('common.yes') : t('common.no'), upd: day(p.updated_at), notes: p.notes, ...Object.fromEntries(p.values.map((x) => [`m_${x.definition_code}`, Number(x.value_cm)])) })));
     }
     name = 'clients';
+  } else if (kind === 'expenses') {
+    if (!can(v, 'payments.view') && !can(v, 'payments.manage')) return new Response('Forbidden', { status: 403 });
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    let q = sb.from('expenses').select('spent_on,atelier,category,label,amount,method,note,created_at,by:profiles!expenses_created_by_fkey(full_name)').order('spent_on', { ascending: false }).limit(10000);
+    if (re.test(sp.get('from') ?? '')) q = q.gte('spent_on', sp.get('from')!);
+    if (re.test(sp.get('to') ?? '')) q = q.lte('spent_on', sp.get('to')!);
+    if (isAtelier(sp.get('at'))) q = q.eq('atelier', sp.get('at')!);
+    const { data, error } = await q;
+    if (error) return new Response('Error', { status: 500 });
+    type E = { spent_on: string; atelier: string; category: string; label: string; amount: number; method: string; note: string | null; by: { full_name: string | null } | null };
+    const mKey = { cash: 'caisse.cash', card_terminal: 'caisse.card', bank_transfer: 'caisse.transfer', cheque: 'caisse.cheque' } as Record<string, TKey>;
+    addSheet(wb, t('caisse.expenses'), [
+      { header: t('caisse.date'), key: 'd', date: 'date', width: 12 }, { header: t('work.atelier'), key: 'at', width: 13 }, { header: t('caisse.category'), key: 'cat', width: 20 },
+      { header: t('caisse.label'), key: 'label', width: 34 }, { header: t('caisse.amount'), key: 'amount', money: true, width: 15 }, { header: t('caisse.method'), key: 'm', width: 14 },
+      { header: t('caisse.note'), key: 'note', width: 28 }, { header: t('caisse.by'), key: 'by', width: 18 },
+    ], ((data ?? []) as unknown as E[]).map((e) => ({ d: new Date(`${e.spent_on}T00:00:00Z`), at: isAtelier(e.atelier) ? t(`work.${e.atelier}`) : e.atelier, cat: t(`caisse.cat_${e.category}` as TKey),
+      label: e.label, amount: Number(e.amount), m: mKey[e.method] ? t(mKey[e.method]!) : e.method, note: e.note, by: e.by?.full_name })));
+    name = 'depenses';
   } else return new Response('Bad request', { status: 400 });
 
   const buf = await wb.xlsx.writeBuffer();

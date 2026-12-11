@@ -580,3 +580,31 @@ select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, fal
 set role authenticated;
 select pg_temp.expect_error(format('select public.set_client_fabric(%L, %L, null)', current_setting('test.ret'), 'x'), 'not_allowed');
 reset role;
+
+\echo '-- cash per workshop, expenses, closing'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select set_config('test.cash0', (public.cash_summary('agadir', (now() at time zone 'Africa/Casablanca')::date)->>'expected_cash'), false) \g /dev/null
+insert into public.expenses(atelier, category, label, amount, method) values ('agadir', 'supplies', 'Fil et boutons', 20, 'cash');
+insert into public.expenses(atelier, category, label, amount, method) values ('agadir', 'rent', 'Loyer', 3000, 'bank_transfer');
+do $$ declare s jsonb := public.cash_summary('agadir', (now() at time zone 'Africa/Casablanca')::date); begin
+  if (s->>'expected_cash')::numeric <> current_setting('test.cash0')::numeric - 20 then raise exception 'expected cash wrong: %', s; end if;
+  if (s->>'out_total')::numeric <> 3020 then raise exception 'expenses total wrong: %', s; end if;
+  if (s->'in'->>'cash')::numeric < 50 then raise exception 'counter advance not counted as cash: %', s; end if;
+end $$;
+select public.close_cash('agadir', (now() at time zone 'Africa/Casablanca')::date, 100, 'test') \g /dev/null
+select public.close_cash('agadir', (now() at time zone 'Africa/Casablanca')::date, 120, 'recount') \g /dev/null
+do $$ declare c public.cash_closings; begin
+  select * into c from public.cash_closings where atelier = 'agadir';
+  if c.counted_cash <> 120 or c.difference <> 120 - c.expected_cash or c.note <> 'recount' then raise exception 'closing wrong: %', row_to_json(c); end if;
+  if (public.finance_summary(current_date - 1, current_date + 1, 'agadir')->>'expenses')::numeric <> 3020 then raise exception 'finance expenses wrong'; end if;
+end $$;
+select pg_temp.expect_error('select public.close_cash(''paris'', current_date, 1)', 'invalid_atelier');
+select pg_temp.expect_error('select public.close_cash(''agadir'', current_date, -1)', 'invalid_amount');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error('select public.cash_summary(''agadir'', current_date)', 'not_allowed');
+do $$ begin if exists (select 1 from public.expenses) then raise exception 'customer can read expenses'; end if; end $$;
+select pg_temp.expect_error('insert into public.expenses(atelier, category, label, amount) values (''agadir'', ''other'', ''x'', 1)', 'row-level security');
+reset role;

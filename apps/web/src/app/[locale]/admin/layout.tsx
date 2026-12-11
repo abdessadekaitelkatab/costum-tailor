@@ -6,7 +6,7 @@ import { isConfigured } from '@/lib/supabase/env';
 import { NotConfigured } from '@/components/ui';
 import { StaffFrame } from '@/lib/staff-shell';
 
-const ADMIN_PERMS: Permission[] = ['orders.view_all', 'catalog.manage', 'customers.view', 'appointments.manage', 'employees.manage', 'settings.manage', 'analytics.view'];
+const ADMIN_PERMS: Permission[] = ['orders.view_all', 'payments.view', 'catalog.manage', 'customers.view', 'appointments.manage', 'employees.manage', 'settings.manage', 'analytics.view'];
 
 export default async function AdminLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale, t } = await i18n(params);
@@ -17,6 +17,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
     ['', t('admin.dashboard'), 'dashboard', true],
     ['/orders', t('admin.orders'), 'orders', can(v, 'orders.view_all')],
     ['/planning', t('due.planning'), 'calendar', can(v, 'orders.view_all')],
+    ['/cash', t('caisse.title'), 'wallet', can(v, 'payments.view')],
     ['/products', t('admin.products'), 'products', can(v, 'catalog.manage')],
     ['/fabrics', t('admin.fabrics'), 'fabrics', can(v, 'catalog.manage')],
     ['/options', t('admin.options'), 'options', can(v, 'catalog.manage')],

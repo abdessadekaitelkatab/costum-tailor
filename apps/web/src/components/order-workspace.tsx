@@ -251,7 +251,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                     {ctx}
                     <div className="grid grid-cols-2 gap-2">
                       <select name="kind" className="field" aria-label={t('admin.kind')}><option value="deposit">{t('admin.deposit')}</option><option value="balance">{t('admin.balancePay')}</option><option value="full">{t('admin.full')}</option><option value="refund">{t('admin.refund')}</option></select>
-                      <select name="method" className="field" aria-label={t('admin.method')}>{['cash', 'card_terminal', 'bank_transfer', 'cash_on_delivery'].map((m) => <option key={m} value={m}>{t(`payment.${m}` as 'payment.cash')}</option>)}</select>
+                      <select name="method" className="field" aria-label={t('admin.method')}>{['cash', 'card_terminal', 'bank_transfer', 'cheque', 'cash_on_delivery'].map((m) => <option key={m} value={m}>{t(`payment.${m}` as 'payment.cash')}</option>)}</select>
                     </div>
                     <input name="amount" required inputMode="decimal" placeholder={t('admin.amount')} className="field mt-2" />
                     <input name="reference" maxLength={100} placeholder={t('admin.reference')} className="field mt-2" />

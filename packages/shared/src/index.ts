@@ -8,3 +8,4 @@ export * from './schemas';
 export * from './sources';
 export * from './ateliers';
 export * from './deadlines';
+export * from './finance';
