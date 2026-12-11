@@ -33,6 +33,8 @@ describe('i18n', () => {
     const keys = (o: object, p = ''): string[] => Object.entries(o).flatMap(([k, v]) => typeof v === 'object' && !Array.isArray(v) ? keys(v, p + k + '.') : [p + k]);
     expect(keys(dictionaries.ar).sort()).toEqual(keys(dictionaries.fr).sort());
     expect(keys(dictionaries.en).sort()).toEqual(keys(dictionaries.fr).sort());
+    expect(keys(dictionaries.de).sort()).toEqual(keys(dictionaries.fr).sort());
+    expect(makeT('de')('common.save')).toBe('Speichern');
   });
   it('formats MAD and localized text', () => {
     expect(formatMoney(4900, 'fr')).toMatch(/4.900 DH/);

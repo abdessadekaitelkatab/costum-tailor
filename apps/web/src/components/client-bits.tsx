@@ -20,10 +20,10 @@ export function BagLink({ locale, label }: { locale: Locale; label: string }) {
 export function LocaleSwitcher({ locale }: { locale: Locale }) {
   const path = usePathname() ?? `/${locale}`;
   const rest = path.split('/').slice(2).join('/');
-  const names: Record<Locale, string> = { fr: 'FR', ar: 'ع', en: 'EN' };
+  const names: Record<Locale, string> = { fr: 'FR', ar: 'ع', en: 'EN', de: 'DE' };
   return (
     <div className="flex items-center gap-1 text-xs" role="navigation" aria-label="Language">
-      {(['fr', 'ar', 'en'] as Locale[]).map((l) => (
+      {(['fr', 'ar', 'en', 'de'] as Locale[]).map((l) => (
         <Link key={l} href={`/${l}/${rest}`} hrefLang={l} className={`px-1.5 py-1 ${l === locale ? 'text-gold' : 'opacity-70 hover:opacity-100'}`} aria-current={l === locale ? 'true' : undefined}>{names[l]}</Link>
       ))}
     </div>

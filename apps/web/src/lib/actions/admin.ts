@@ -7,7 +7,7 @@ import { notifyOrder } from '../notify';
 import { orderErrorMessage } from '../order-errors';
 
 export type AdminState = { error?: string; ok?: string } | undefined;
-const L = (fd: FormData): Locale => (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
+const L = (fd: FormData): Locale => (['fr', 'ar', 'en', 'de'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 async function ctx(fd: FormData) { const locale = L(fd); return { locale, t: makeT(locale), sb: await supabaseServer() }; }
 const err = (t: ReturnType<typeof makeT>, m?: string) => { const k = errorKey(m); return { error: t(`err.${k.key}` as TKey, { detail: k.detail ?? '' }) }; };
@@ -360,7 +360,7 @@ export async function setOrderSchedule(_: AdminState, fd: FormData): Promise<Adm
 }
 /** A fabric reference typed at the counter: returns the existing fabric or adds it to the list (completed later). */
 export async function ensureFabricRefAction(locale: Locale, sku: string, productId: string): Promise<{ id?: string; sku?: string; error?: string }> {
-  const t = makeT((['fr', 'ar', 'en'].includes(locale) ? locale : 'fr') as Locale);
+  const t = makeT((['fr', 'ar', 'en', 'de'].includes(locale) ? locale : 'fr') as Locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const { data, error } = await sb.rpc('ensure_fabric_ref', { p_sku: String(sku ?? '').slice(0, 60), p_product: /^[0-9a-f-]{36}$/i.test(productId) ? productId : null });
   if (error) return err(t, error.message);
@@ -368,7 +368,7 @@ export async function ensureFabricRefAction(locale: Locale, sku: string, product
   return { id: data as string, sku: String(sku).trim().replace(/\s+/g, ' ').toUpperCase() };
 }
 export async function staffPlaceRetoucheAction(input: { locale: Locale; customerId: string; lines: { label: string; price: number }[]; atelier: string; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
-  const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
+  const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const lines = (input.lines ?? []).slice(0, 20).map((l) => ({ label: String(l.label ?? '').slice(0, 200), price: Number.isFinite(l.price) && l.price > 0 ? Math.round(l.price * 100) / 100 : 0 }));
@@ -383,7 +383,7 @@ export async function staffPlaceRetoucheAction(input: { locale: Locale; customer
   return { orderId, waSent: wa.sent };
 }
 export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null; group?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
-  const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
+  const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [input.item], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,

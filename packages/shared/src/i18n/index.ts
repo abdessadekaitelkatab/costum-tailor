@@ -1,9 +1,10 @@
 import { fr, type Dict } from './fr';
 import { en } from './en';
 import { ar } from './ar';
+import { de } from './de';
 import type { Locale } from '../types';
 export type { Dict };
-export const dictionaries: Record<Locale, Dict> = { fr, en, ar };
+export const dictionaries: Record<Locale, Dict> = { fr, en, ar, de };
 
 type Path<T, P extends string = ''> = T extends string ? P : T extends readonly unknown[] ? P : { [K in keyof T & string]: Path<T[K], P extends '' ? K : `${P}.${K}`> }[keyof T & string];
 export type TKey = Path<Dict>;

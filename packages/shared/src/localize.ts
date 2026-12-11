@@ -1,12 +1,12 @@
 import type { LText, Locale } from './types';
-/** Pick the text for a locale with sensible fallbacks (fr -> en -> any). */
+/** Pick the text for a locale with sensible fallbacks (fr -> en -> any; German readers get English before French). */
 export function lt(v: LText | null | undefined, locale: Locale): string {
   if (!v) return '';
-  return v[locale] ?? v.fr ?? v.en ?? Object.values(v).find(Boolean) ?? '';
+  return v[locale] ?? (locale === 'de' ? v.en ?? v.fr : v.fr ?? v.en) ?? Object.values(v).find(Boolean) ?? '';
 }
 export const isRTL = (l: Locale) => l === 'ar';
 export const dir = (l: Locale): 'rtl' | 'ltr' => (l === 'ar' ? 'rtl' : 'ltr');
-export const intlLocale = (l: Locale) => (l === 'ar' ? 'ar-MA' : l === 'fr' ? 'fr-MA' : 'en-GB');
+export const intlLocale = (l: Locale) => (l === 'ar' ? 'ar-MA' : l === 'fr' ? 'fr-MA' : l === 'de' ? 'de-DE' : 'en-GB');
 
 /** Money in MAD by default. Western digits everywhere (usual in Morocco). */
 export function formatMoney(amount: number | string | null | undefined, locale: Locale, currency = 'MAD'): string {

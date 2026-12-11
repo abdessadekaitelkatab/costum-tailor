@@ -1,5 +1,5 @@
-export type Locale = 'fr' | 'ar' | 'en';
-export const LOCALES: Locale[] = ['fr', 'ar', 'en'];
+export type Locale = 'fr' | 'ar' | 'en' | 'de';
+export const LOCALES: Locale[] = ['fr', 'ar', 'en', 'de'];
 export const DEFAULT_LOCALE: Locale = 'fr';
 export type Gender = 'men' | 'women';
 export type Part = 'jacket' | 'trousers' | 'waistcoat' | 'shirt';

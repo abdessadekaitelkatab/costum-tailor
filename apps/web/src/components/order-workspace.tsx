@@ -82,7 +82,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
         <div className="bg-ink text-ivory rounded-[10px] p-5 md:p-6 mb-8 flex flex-wrap items-center justify-between gap-4" role="status">
           <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p>{waSent && <p className="text-sm text-[#7BE0A0] mt-1">{t('shop.waReceiptAutoSent')}</p>}</div>
           <div className="flex flex-wrap items-start gap-2">
-            <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} target="_blank" rel="noopener" className="btn btn-sm btn-gold">{t('shop.printReceipt')}</a>
+            <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`} target="_blank" rel="noopener" className="btn btn-sm btn-gold">{t('shop.printReceipt')}</a>
             {customer && <SendToClient dark locale={locale} orderId={o.id} wa={waNumber(customer.phone)} waText={t('shop.waReceiptMsg', { name: (customer.full_name ?? '').split(' ')[0], order: o.order_number, link: `${SITE_URL}/api/receipt/${o.receipt_token}` })} />}
             {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} wa={waNumber(customer.phone)} />}
           </div>
@@ -106,7 +106,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <StatusBadge code={o.status} statuses={st} locale={locale} />
-          {area === 'admin' && <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' ? 'en' : 'fr'}`} className="btn btn-primary btn-sm">{t('shop.receipt')}</a>}
+          {area === 'admin' && <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`} className="btn btn-primary btn-sm">{t('shop.receipt')}</a>}
           <a href={`/api/orders/${o.id}/sheet?locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.techSheet')}</a>
           <a href={`/api/orders/${o.id}/labels`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm" title={t('qr.lead')}>{t('qr.labels')}</a>
         </div>

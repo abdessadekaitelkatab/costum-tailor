@@ -36,7 +36,7 @@ export async function createStaffAccount(locale: Locale, input: { name: string; 
 
 /** Staff card: edit an employee's details (name, phone, role, job title, hire date, active). Login e-mail stays as it is. */
 export async function updateEmployee(_: { error?: string; ok?: string } | undefined, fd: FormData): Promise<{ error?: string; ok?: string }> {
-  const locale = (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
+  const locale = (['fr', 'ar', 'en', 'de'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const id = String(fd.get('user_id') ?? '');

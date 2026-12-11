@@ -19,7 +19,7 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
         <div><label className="label">{t('common.email')}</label><input value={p?.email ?? ''} disabled className="field bg-ivory" dir="ltr" /></div>
         <div><label className="label" htmlFor="ph">{t('common.phone')}</label><input id="ph" name="phone" defaultValue={p?.phone ?? ''} className="field" dir="ltr" /></div>
         <div className="grid grid-cols-2 gap-4">
-          <div><label className="label" htmlFor="pl">{t('account.localePref')}</label><select id="pl" name="pref_locale" defaultValue={p?.locale} className="field"><option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option></select></div>
+          <div><label className="label" htmlFor="pl">{t('account.localePref')}</label><select id="pl" name="pref_locale" defaultValue={p?.locale} className="field"><option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
           <div><label className="label" htmlFor="up">{t('account.unitPref')}</label><select id="up" name="unit_pref" defaultValue={p?.unit_pref} className="field"><option value="cm">cm</option><option value="in">inches</option></select></div>
         </div>
         <label className="flex gap-2 items-center text-sm"><input type="checkbox" name="marketing" defaultChecked={p?.marketing_consent} className="accent-[#111]" />{t('account.marketing')}</label>

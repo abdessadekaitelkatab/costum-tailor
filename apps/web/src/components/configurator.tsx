@@ -99,7 +99,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     const r = await ensureFabricRefAction(locale, CLIENT_FABRIC_SKU, product.id);
     setRefBusy(false);
     if (r.error || !r.id) { setRefErr(r.error ?? t('common.error')); return; }
-    const label = { fr: 'Tissu du client', en: 'Client’s fabric', ar: 'ثوب الزبون' };
+    const label = { fr: 'Tissu du client', en: 'Client’s fabric', ar: 'ثوب الزبون', de: 'Stoff des Kunden' };
     setClientFab({ id: r.id, sku: CLIENT_FABRIC_SKU, name: label, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: -1 } as Fabric);
     setFabricId(r.id);
   }

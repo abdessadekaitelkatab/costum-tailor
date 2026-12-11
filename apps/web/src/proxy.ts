@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-const LOCALES = ['fr', 'ar', 'en'];
+const LOCALES = ['fr', 'ar', 'en', 'de'];
 function pickLocale(req: NextRequest) {
   const cookie = req.cookies.get('ct_locale')?.value;
   if (cookie && LOCALES.includes(cookie)) return cookie;

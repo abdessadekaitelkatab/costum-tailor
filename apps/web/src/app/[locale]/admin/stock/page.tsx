@@ -33,7 +33,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   const lowF = fabrics.filter((f) => { const i = inv(f); return i.reorder_level > 0 && i.meters_in_stock <= i.reorder_level; });
   const lowS = supplies.filter((s) => s.active && s.reorder_level > 0 && s.quantity <= s.reorder_level);
   const money = (n: number) => formatMoney(n, locale);
-  const qty = (n: number) => Number(n).toLocaleString(locale === 'ar' ? 'ar-MA' : 'fr-FR', { maximumFractionDigits: 2 });
+  const qty = (n: number) => Number(n).toLocaleString(locale === 'ar' ? 'ar-MA' : locale === 'de' ? 'de-DE' : 'fr-FR', { maximumFractionDigits: 2 });
   const norm = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const shownF = (term ? fabrics.filter((f) => norm(`${f.sku} ${lt(f.name, locale)} ${f.composition}`).includes(norm(term))) : fabrics)
     .sort((a, b) => Number(lowF.includes(b)) - Number(lowF.includes(a)) || inv(b).meters_in_stock - inv(a).meters_in_stock);

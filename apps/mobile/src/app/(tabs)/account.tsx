@@ -8,7 +8,7 @@ import { useLoad } from '@/lib/hooks';
 import { SITE_URL, supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 
-const LABEL: Record<Locale, string> = { fr: 'Français', ar: 'العربية', en: 'English' };
+const LABEL: Record<Locale, string> = { fr: 'Français', ar: 'العربية', en: 'English', de: 'Deutsch' };
 
 export default function Account() {
   const { t, locale, setLocale, session } = useApp();

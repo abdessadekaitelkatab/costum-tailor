@@ -5,7 +5,7 @@ import { supabaseServer } from '../supabase/server';
 import { SITE_URL } from '../supabase/env';
 
 export type FormState = { error?: string; ok?: string } | undefined;
-const loc = (fd: FormData): Locale => (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
+const loc = (fd: FormData): Locale => (['fr', 'ar', 'en', 'de'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
 const safeNext = (n: FormDataEntryValue | null, l: Locale) => { const s = String(n ?? ''); return s.startsWith('/') && !s.startsWith('//') ? s : `/${l}`; };
 
 export async function signInAction(_: FormState, fd: FormData): Promise<FormState> {

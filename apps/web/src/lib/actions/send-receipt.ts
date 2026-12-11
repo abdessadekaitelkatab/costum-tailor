@@ -31,7 +31,7 @@ export async function sendReceiptToClient(locale: Locale, orderId: string): Prom
   if (!emailConfigured()) return { email: 'manual', waSent: wa.sent, to: email, subject, body };
   const { data } = await sb.rpc('order_receipt', { p_token: o.receipt_token });
   if (!data) return { email: 'manual', waSent: wa.sent, to: email, subject, body };
-  const pdf = new Uint8Array(await (await receiptPdf(data as ReceiptData, locale === 'en' ? 'en' : 'fr')).arrayBuffer());
+  const pdf = new Uint8Array(await (await receiptPdf(data as ReceiptData, locale === 'en' || locale === 'de' ? locale : 'fr')).arrayBuffer());
   const r = await sendEmail(email, subject, body, [{ filename: `recu-${o.order_number}.pdf`, content: pdf, contentType: 'application/pdf' }]);
   return { email: r.sent ? 'sent' : 'failed', waSent: wa.sent, to: email, subject, body };
 }

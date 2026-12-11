@@ -74,7 +74,7 @@ export function StockUseCard({ locale, ctx, used, fabricRefs, supplies }: { loca
         <ul className="mt-4 divide-y divide-line text-sm">{used.map((u) => (
           <li key={u.id} className="flex flex-wrap justify-between gap-3 py-2">
             <span>{u.fabric ? <span dir="ltr" className="font-medium tracking-[0.04em]">{u.fabric.sku}</span> : u.supply?.name}<span className="text-stone"> · {t(`stock.kind_${u.kind as 'use'}`)}{u.note ? ` · ${u.note}` : ''}</span></span>
-            <span className="num">{Math.abs(u.qty).toLocaleString(locale === 'ar' ? 'ar-MA' : 'fr-FR')} {u.fabric ? 'm' : unit(u.supply?.unit ?? 'piece')} <span className="text-stone text-xs ms-2">{dt(u.created_at, locale)}</span></span>
+            <span className="num">{Math.abs(u.qty).toLocaleString(locale === 'ar' ? 'ar-MA' : locale === 'de' ? 'de-DE' : 'fr-FR')} {u.fabric ? 'm' : unit(u.supply?.unit ?? 'piece')} <span className="text-stone text-xs ms-2">{dt(u.created_at, locale)}</span></span>
           </li>
         ))}</ul>
       ) : <p className="text-sm text-stone mt-3">{t('stock.noneUsed')}</p>}

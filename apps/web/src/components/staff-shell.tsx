@@ -132,10 +132,10 @@ function Alerts({ alerts, href, labels }: { alerts: ShellAlert[]; href: string; 
 function LangSwitch({ locale }: { locale: Locale }) {
   const path = usePathname() ?? `/${locale}`;
   const rest = path.split('/').slice(2).join('/');
-  const names: Record<Locale, string> = { fr: 'FR', en: 'EN', ar: 'AR' };
+  const names: Record<Locale, string> = { fr: 'FR', en: 'EN', ar: 'AR', de: 'DE' };
   return (
     <div className="hidden sm:flex items-center rounded-full bg-[#EFE8DC] p-0.5 text-[11px] font-medium" role="navigation" aria-label="Language">
-      {(['fr', 'en', 'ar'] as Locale[]).map((l) => (
+      {(['fr', 'en', 'de', 'ar'] as Locale[]).map((l) => (
         <Link key={l} href={`/${l}/${rest}`} hrefLang={l} aria-current={l === locale ? 'true' : undefined}
           className={`px-2.5 py-1 rounded-full transition ${l === locale ? 'bg-ink text-ivory' : 'text-stone hover:text-ink'}`}>{names[l]}</Link>
       ))}
@@ -158,7 +158,7 @@ function Profile({ user, locale, labels, signOut }: { user: { name: string; role
       {open && (
         <div className="absolute end-0 mt-2 w-60 card !shadow-[0_30px_60px_-30px_rgb(0_0_0/.45)] overflow-hidden text-sm" style={{ animation: 'toast-in .2s ease both' }}>
           <div className="px-5 py-4 border-b border-line"><p className="font-medium truncate">{user.name}</p><p className="text-xs text-stone">{user.role}</p></div>
-          <div className="sm:hidden flex gap-1 px-4 py-3 border-b border-line">{(['fr', 'en', 'ar'] as Locale[]).map((l) => <Link key={l} href={`/${l}/${rest}`} className={`chip !h-7 ${l === locale ? 'is-on' : ''}`}>{l.toUpperCase()}</Link>)}</div>
+          <div className="sm:hidden flex gap-1 px-4 py-3 border-b border-line">{(['fr', 'en', 'de', 'ar'] as Locale[]).map((l) => <Link key={l} href={`/${l}/${rest}`} className={`chip !h-7 ${l === locale ? 'is-on' : ''}`}>{l.toUpperCase()}</Link>)}</div>
           <Link href={`/${locale}/account`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-[#FBF7F0]"><Icon name="team" size={17} />{labels.account}</Link>
           <form action={signOut}><input type="hidden" name="locale" value={locale} /><button className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-[#FBF7F0] text-danger"><Icon name="logout" size={17} />{labels.signOut}</button></form>
         </div>

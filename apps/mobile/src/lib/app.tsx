@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 
 type Ctx = { locale: Locale; setLocale: (l: Locale) => void; t: ReturnType<typeof makeT>; session: Session | null; ready: boolean; rtl: boolean };
 const AppCtx = createContext<Ctx | null>(null);
-const deviceLocale = (): Locale => { const c = getLocales()[0]?.languageCode; return c === 'ar' || c === 'en' ? c : 'fr'; };
+const deviceLocale = (): Locale => { const c = getLocales()[0]?.languageCode; return c === 'ar' || c === 'en' || c === 'de' ? c : 'fr'; };
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(deviceLocale());

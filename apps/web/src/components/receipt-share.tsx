@@ -11,7 +11,7 @@ export function ReceiptShare({ locale, orderId, order, name, wa, dark = false }:
   const t = makeT(locale);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const loc = locale === 'en' ? 'en' : 'fr';
+  const loc = locale === 'en' || locale === 'de' ? locale : 'fr';
   const text = t('shop.waPdfMsg', { name, order });
   async function go() {
     setBusy(true); setNote(null);

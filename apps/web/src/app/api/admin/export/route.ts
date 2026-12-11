@@ -46,7 +46,7 @@ export async function GET(req: Request) {
   if (!v) return new Response('Unauthorized', { status: 401 });
   const sp = new URL(req.url).searchParams;
   const kind = sp.get('kind');
-  const locale = (['fr', 'en', 'ar'].includes(sp.get('locale') ?? '') ? sp.get('locale') : 'fr') as Locale;
+  const locale = (['fr', 'en', 'ar', 'de'].includes(sp.get('locale') ?? '') ? sp.get('locale') : 'fr') as Locale;
   const t = makeT(locale);
   const sb = (await supabaseServer())!;
   const wb = new ExcelJS.Workbook();

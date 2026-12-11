@@ -5,7 +5,7 @@ import { addressSchema, errorKey, makeT, type Locale, type TKey } from '@ct/shar
 import { supabaseServer } from '../supabase/server';
 
 export type ActState = { error?: string; ok?: string } | undefined;
-const L = (fd: FormData): Locale => (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
+const L = (fd: FormData): Locale => (['fr', 'ar', 'en', 'de'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
 async function ctx(fd: FormData) {
   const locale = L(fd); const t = makeT(locale);
   const sb = await supabaseServer();
@@ -55,7 +55,7 @@ export async function deleteAddress(fd: FormData) {
 export async function updateProfile(_: ActState, fd: FormData): Promise<ActState> {
   const { locale, t, sb, uid } = await ctx(fd);
   if (!sb || !uid) return { error: t('err.auth_required') };
-  const pref = ['fr', 'ar', 'en'].includes(String(fd.get('pref_locale'))) ? String(fd.get('pref_locale')) : locale;
+  const pref = ['fr', 'ar', 'en', 'de'].includes(String(fd.get('pref_locale'))) ? String(fd.get('pref_locale')) : locale;
   const { error } = await sb.from('profiles').update({
     full_name: String(fd.get('full_name') ?? '').trim().slice(0, 120) || null, phone: String(fd.get('phone') ?? '').trim().slice(0, 30) || null,
     locale: pref, unit_pref: fd.get('unit_pref') === 'in' ? 'in' : 'cm', marketing_consent: fd.get('marketing') === 'on',
