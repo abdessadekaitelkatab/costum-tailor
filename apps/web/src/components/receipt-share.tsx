@@ -34,7 +34,7 @@ export function ReceiptShare({ locale, orderId, order, name, wa, dark = false }:
   }
   return (
     <span className="inline-flex flex-col gap-1">
-      <button type="button" onClick={go} disabled={busy} className={dark ? 'btn bg-[#25D366] text-ink border-[#25D366]' : 'btn btn-primary btn-sm'}>{busy ? '…' : t('shop.sendPdf')}</button>
+      <button type="button" onClick={go} disabled={busy} className={dark ? 'btn btn-sm bg-[#25D366] text-ink border border-[#25D366] self-start' : 'btn btn-primary btn-sm self-start'}>{busy ? '…' : t('shop.sendPdf')}</button>
       {note && <span className={`text-xs max-w-xs ${dark ? 'text-ivory/80' : 'text-stone'}`} role="status">{note}</span>}
     </span>
   );

@@ -24,7 +24,7 @@ export function SendToClient({ locale, orderId, wa, waText, dark = false }: { lo
   const tone = dark ? 'text-ivory/80' : 'text-stone';
   return (
     <span className="inline-flex flex-col gap-1">
-      <button type="button" onClick={go} disabled={busy} className={dark ? 'btn bg-ivory text-ink border-ivory' : 'btn btn-primary btn-sm'}>{busy ? '…' : t('shop.sendToClient')}</button>
+      <button type="button" onClick={go} disabled={busy} className={dark ? 'btn btn-sm bg-ivory text-ink border border-ivory self-start' : 'btn btn-primary btn-sm self-start'}>{busy ? '…' : t('shop.sendToClient')}</button>
       {r && <span className={`text-xs max-w-sm ${r.error ? 'text-danger' : tone}`} role="status">
         {r.error ?? [
           r.waSent ? t('shop.sentWaAuto') : wa ? t('shop.sentWaOpened') : t('shop.waNoPhone'),
