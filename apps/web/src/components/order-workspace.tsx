@@ -13,6 +13,8 @@ import { H, StatusBadge } from './admin-bits';
 import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
+import { RemovePieceButton } from './order-pieces';
+import { setOrderGroup } from '@/lib/actions/order-pieces';
 import { TryOnCard } from './try-on-card';
 import { waNumber } from '@/lib/phone';
 
@@ -21,7 +23,7 @@ const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as cons
 const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
 
 /** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
-export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean }) {
+export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false, added = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean; added?: boolean }) {
   const t = makeT(locale);
   const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone,is_walk_in)').eq('id', orderId).maybeSingle();
   if (!o) return null;
@@ -40,6 +42,15 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
     seeMoney ? sb.from('invoices').select('id,invoice_number,issued_at').eq('order_id', o.id) : Promise.resolve({ data: [] }),
   ]);
   const orderPieces = o.service === 'retouche' ? ['retouche'] : [...new Set(items.flatMap((it) => (it.product_snapshot as { parts?: string[] }).parts ?? []))];
+  // the other orders of the same group (wedding party, family...): same label, any client
+  type GroupRow = { id: string; order_number: string; status: string; total: number; amount_paid: number; amount_refunded: number; customer: { full_name: string | null } | null };
+  const groupLabel = (o.group_label as string | null | undefined) ?? null;
+  const { data: groupData } = groupLabel
+    ? await sb.from('orders').select('id,order_number,status,total,amount_paid,amount_refunded,customer:profiles!orders_customer_id_fkey(full_name)').eq('group_label', groupLabel).order('created_at').limit(100)
+    : { data: [] };
+  const groupRows = (groupData ?? []) as unknown as GroupRow[];
+  const piecesOpen = o.service !== 'retouche' && !['ready', 'shipped', 'delivered', 'cancelled'].includes(o.status);
+  const editPieces = area === 'admin' && can(viewer, 'orders.manage') && piecesOpen;
   const { data: fitting } = await sb.from('appointments').select('starts_at').eq('order_id', o.id).eq('kind', 'fitting').in('status', ['booked', 'confirmed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle();
   const st = (statuses ?? []) as OrderStatus[];
   const dl = (defs ?? []) as MeasurementDefinition[];
@@ -63,12 +74,19 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
             receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} loginUrl={`${SITE_URL}/${locale}/login`} hasEmail={Boolean(customer.email)} /></div>}
         </div>
       )}
+      {added && area === 'admin' && <p className="bg-ink text-ivory rounded-[10px] px-5 py-4 mb-6 text-sm" role="status">{t('piece.added')}</p>}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{area === 'admin' ? t('admin.orders') : t('workshop.title')}</p>
           <h1 className="h-display text-4xl sm:text-5xl mt-1" dir="ltr">{o.order_number}</h1>
           <p className="text-stone mt-2 text-sm">{t('admin.placed')} {formatDate(o.created_at, locale)}{o.estimated_completion && ` · ${t('account.estimated')}: ${formatDate(o.estimated_completion, locale)}`}</p>
           <WorkTags order={o} locale={locale} className="mt-3" />
+          {(groupLabel || items.length > 1) && <p className="mt-2 flex flex-wrap gap-2 text-xs">
+            {items.length > 1 && <span className="badge">{t('piece.count', { n: items.length })}</span>}
+            {groupLabel && (area === 'admin'
+              ? <a className="badge !border-gold !text-gold-dark hover:!bg-gold/10" href={`/${locale}/admin/orders?${new URLSearchParams({ g: groupLabel })}`}>{t('piece.group')} · {groupLabel}</a>
+              : <span className="badge !border-gold !text-gold-dark">{t('piece.group')} · {groupLabel}</span>)}
+          </p>}
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <StatusBadge code={o.status} statuses={st} locale={locale} />
@@ -83,6 +101,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           {items.map((it) => (
             <div key={it.id} className="space-y-3">
               <ItemDetails item={it} locale={locale} defs={dl} />
+              {editPieces && items.length > 1 && <div className="flex justify-end -mt-1"><RemovePieceButton locale={locale} orderId={o.id} itemId={it.id} name={lt((it.product_snapshot as { name?: LText }).name, locale)} /></div>}
               {it.snapshot && canReview && (
                 <details className="card p-5" open={it.snapshot.status !== 'approved'}>
                   <summary className="cursor-pointer font-medium">{t('admin.measurementsReview')} · <span className="text-stone">{it.snapshot.profile_name}</span></summary>
@@ -113,6 +132,12 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               )}
             </div>
           ))}
+          {editPieces && customer && (
+            <a href={`/${locale}/admin/customers/${customer.id}/order?add=${o.id}`} className="group flex items-center justify-between gap-4 rounded-[10px] border border-dashed border-gold/60 bg-white/60 p-5 hover:border-gold hover:bg-white transition">
+              <span><span className="font-serif text-xl block">+ {t('piece.add')}</span><span className="text-sm text-stone block mt-1">{t('piece.addLead')}</span></span>
+              <span className="btn btn-ghost btn-sm shrink-0 group-hover:border-gold" aria-hidden>→</span>
+            </a>
+          )}
 
           <section className="card p-6">
             <h2 className="font-serif text-2xl">{t('workshop.notes')}</h2>
@@ -199,6 +224,35 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                   {o.service !== 'retouche' && <select name="make" defaultValue={o.make ?? ''} className="field !min-h-10" aria-label={t('work.make')}><option value="">{t('work.make')}</option>{MAKES.map((m) => <option key={m} value={m}>{t(`work.${m}`)}</option>)}</select>}
                 </div>
               </ActionForm>
+            </section>
+          )}
+          {area === 'admin' && (can(viewer, 'orders.manage') || groupLabel) && (
+            <section className="card p-5 text-sm">
+              <h2 className="label">{t('piece.groupTitle')}</h2>
+              {can(viewer, 'orders.manage') ? (
+                <ActionForm action={setOrderGroup} submit={t('common.save')} pendingLabel={t('common.saving')}>
+                  {ctx}
+                  <input name="group" maxLength={80} defaultValue={groupLabel ?? ''} placeholder={t('piece.groupPh')} className="field !min-h-10" aria-label={t('piece.groupTitle')} aria-describedby="grp-h" />
+                  <p id="grp-h" className="text-xs text-stone mt-1.5">{t('piece.groupLead')}</p>
+                </ActionForm>
+              ) : <p className="font-medium">{groupLabel}</p>}
+              {groupLabel && (
+                <div className="border-t hairline mt-4 pt-3">
+                  <p className="text-xs text-stone mb-2">{t('piece.groupOthers')}</p>
+                  {groupRows.length > 1 ? <ul className="space-y-1.5">{groupRows.filter((g) => g.id !== o.id).map((g) => (
+                    <li key={g.id} className="flex justify-between gap-3"><a className="link-u truncate" href={`/${locale}/admin/orders/${g.id}`}>{g.customer?.full_name ?? '—'}</a><span className="text-stone shrink-0 text-xs" dir="ltr">{g.order_number}</span></li>
+                  ))}</ul> : <p className="text-stone">{t('piece.groupNone')}</p>}
+                  {seeMoney && groupRows.length > 1 && (() => {
+                    const total = groupRows.reduce((a, g) => a + Number(g.total), 0);
+                    const rest = groupRows.reduce((a, g) => a + Math.max(0, Number(g.total) - (Number(g.amount_paid) - Number(g.amount_refunded))), 0);
+                    return <div className="border-t hairline mt-3 pt-2 space-y-1">
+                      <p className="flex justify-between"><span>{t('piece.groupTotal')} · {t('piece.groupOrders', { n: groupRows.length })}</span><span className="num">{formatMoney(total, locale)}</span></p>
+                      <p className="flex justify-between"><span>{t('piece.groupRest')}</span><span className={`num ${rest > 0 ? 'text-danger' : 'text-ok'}`}>{formatMoney(rest, locale)}</span></p>
+                    </div>;
+                  })()}
+                  <a className="link-u text-gold-dark text-xs mt-3 inline-block" href={`/${locale}/admin/orders?${new URLSearchParams({ g: groupLabel })}`}>{t('piece.groupAll')} →</a>
+                </div>
+              )}
             </section>
           )}
           <section className="card p-5 text-sm space-y-1">

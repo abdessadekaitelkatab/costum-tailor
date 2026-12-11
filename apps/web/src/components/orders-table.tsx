@@ -6,7 +6,7 @@ import { makeT, type Locale } from '@ct/shared';
 import { deleteOrders } from '@/lib/actions/admin';
 import { BulkBar, downloadCsv, toast, useConfirm } from './lux-ui';
 
-export interface OrderRow { id: string; number: string; customer: string; contact: string; statusLabel: string; statusTone: 'ok' | 'danger' | 'new' | ''; items: number; placed: string; due: string; total: string; rest: string; restOpen: boolean; work?: string; dueNote?: string; dueTone?: 'late' | 'today' | 'ready'; remind?: string }
+export interface OrderRow { id: string; number: string; customer: string; contact: string; statusLabel: string; statusTone: 'ok' | 'danger' | 'new' | ''; items: number; placed: string; due: string; total: string; rest: string; restOpen: boolean; work?: string; dueNote?: string; dueTone?: 'late' | 'today' | 'ready'; remind?: string; group?: string; groupHref?: string }
 
 const DUE_TONE = { late: 'text-danger font-medium', today: 'text-gold-dark font-medium', ready: 'text-gold-dark' };
 
@@ -55,7 +55,8 @@ export function OrdersTable({ locale, rows, canDelete }: { locale: Locale; rows:
             <td data-label=" "><input type="checkbox" aria-label={o.number} checked={sel.has(o.id)} onChange={() => toggle(o.id)} className={box} /></td>
             <td data-label="N°" className="whitespace-nowrap"><Link className="link-u font-medium" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.number}</Link>
               <span className="xl:hidden block text-xs text-stone">{o.placed}</span>{o.work && <span className="block text-[11px] text-gold-dark truncate">{o.work}</span>}</td>
-            <td data-label={t('admin.customer')} className="min-w-0"><span className="block truncate font-medium">{o.customer}</span><span className="block text-xs text-stone truncate" dir="ltr">{o.contact} · {o.items} {t('admin.items').toLowerCase()}</span></td>
+            <td data-label={t('admin.customer')} className="min-w-0"><span className="block truncate font-medium">{o.customer}</span><span className="block text-xs text-stone truncate" dir="ltr">{o.contact} · {o.items} {t('admin.items').toLowerCase()}</span>
+              {o.group && o.groupHref && <Link href={o.groupHref} className="mt-1 inline-flex max-w-full items-center rounded-full border border-gold/50 px-2 py-0.5 text-[11px] text-gold-dark hover:bg-gold/10"><span className="truncate">{o.group}</span></Link>}</td>
             <td data-label={t('common.status')}><span className={`badge max-w-full overflow-hidden text-ellipsis ${TONE[o.statusTone]}`}>{o.statusLabel}</span>
               {o.dueNote && o.dueTone && <span className={`lg:hidden block mt-1 text-[11px] ${DUE_TONE[o.dueTone]}`}>{o.dueNote}</span>}
               {o.remind && <a href={o.remind} target="_blank" rel="noopener noreferrer" className="mt-1.5 flex w-fit items-center gap-1 rounded-full bg-[#25D366]/15 px-2.5 py-0.5 text-[11px] font-medium text-ink hover:bg-[#25D366]/30">{t('due.remind')} →</a>}</td>

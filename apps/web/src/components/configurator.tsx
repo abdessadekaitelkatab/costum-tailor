@@ -7,12 +7,14 @@ import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
 import { ensureFabricRefAction, staffPlaceOrderAction } from '@/lib/actions/admin';
+import { addOrderPieceAction } from '@/lib/actions/order-pieces';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
-export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null }
+export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
+  /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[] }
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
@@ -68,6 +70,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [advance, setAdvance] = useState('');
   const [atelier, setAtelier] = useState(shop?.atelier ?? '');
   const [make, setMake] = useState(shop?.make ?? '');
+  const [group, setGroup] = useState('');
 
   const steps = useMemo(() => ['fabric', ...(['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const).filter((p) => options.some((o) => o.part === p)), 'summary'], [options]);
   const [step, setStep] = useState('fabric');
@@ -149,11 +152,20 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     router.push(`/${locale}/bag`);
   }
   async function placeShopOrder() {
-    if (!shop || !quote || !profileId || !payment) return;
+    if (!shop || !quote || !profileId || (!payment && !shop.addTo)) return;
     setPlacing(true); setMsg(null);
     if (cfInvalid) { setPlacing(false); setStep('fabric'); setMsg(t('cfab.needDesc')); return; }
+    const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId };
+    const cf = clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null;
+    if (shop.addTo) {
+      const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf });
+      setPlacing(false);
+      if (a.error) { setMsg(a.error); return; }
+      router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1`);
+      return;
+    }
     const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
-      clientFabric: clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null });
+      clientFabric: cf, group });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
     router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
@@ -293,6 +305,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                       <p className="text-sm text-gold-dark">{t('shop.noProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>
                     )}
                   </div>
+                  {shop.addTo ? <p className="text-sm text-stone bg-[#F3EEE6] rounded-lg px-4 py-3">{t('piece.addLead')}</p> : <>
                   <div className="grid sm:grid-cols-2 gap-4">
                     {([['atelier', ATELIERS, atelier, setAtelier], ['make', MAKES, make, setMake]] as const).map(([k, codes, val, set]) => (
                       <fieldset key={k}>
@@ -326,6 +339,13 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                     <label className="label" htmlFor="shop-notes">{t('shop.orderNotes')}</label>
                     <textarea id="shop-notes" className="field min-h-20" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
                   </div>
+                  <div>
+                    <label className="label" htmlFor="shop-group">{t('piece.groupNew')}</label>
+                    <input id="shop-group" className="field" maxLength={80} list="shop-groups" value={group} onChange={(e) => setGroup(e.target.value)} placeholder={t('piece.groupPh')} aria-describedby="shop-group-h" />
+                    {!!shop.groups?.length && <datalist id="shop-groups">{shop.groups.map((g) => <option key={g} value={g} />)}</datalist>}
+                    <p id="shop-group-h" className="text-xs text-stone mt-1">{t('piece.groupNewHint')}</p>
+                  </div>
+                  </>}
                 </div>
               )}
             </div>
@@ -348,11 +368,13 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
             {step !== 'summary'
               ? <button type="button" className="btn btn-primary flex-1" onClick={() => setStep(steps[idx + 1])}>{t('common.next')}</button>
               : shop
-                ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || cfInvalid || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
+                ? shop.addTo
+                  ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || placing || cfInvalid} onClick={placeShopOrder}>{placing ? t('common.saving') : t('piece.addTo', { order: shop.addTo.orderNumber })}</button>
+                  : <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || cfInvalid || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>
-          {shop && step === 'summary' && !profileId && <p className="text-sm mt-3 text-danger" role="alert">{t('shop.blockNoProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/order`}>{t('shop.otherModel')}</a> · <a className="link-u text-ink" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>}
+          {shop && step === 'summary' && !profileId && <p className="text-sm mt-3 text-danger" role="alert">{t('shop.blockNoProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/order${shop.addTo ? `?add=${shop.addTo.orderId}` : ''}`}>{t('shop.otherModel')}</a> · <a className="link-u text-ink" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>}
           {msg && <p className="text-sm mt-3 text-danger" role="status">{msg}{shop && profileId && /mesure|measure|قياس/i.test(msg) && <> <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/measurements/${profileId}`}>{t('shop.editMeasurements')} →</a></>}</p>}
         </div>
       </div>

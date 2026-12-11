@@ -7,24 +7,28 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { getProducts } from '@/lib/catalog';
 import { DemoBadge, imageSrc } from '@/components/ui';
 
-export default async function ShopOrderPick({ params, searchParams }: { params: Promise<{ locale: string; id: string }>; searchParams: Promise<{ profile?: string }> }) {
-  const { profile } = await searchParams;
-  const q = profile && /^[0-9a-f-]{36}$/i.test(profile) ? `?profile=${profile}` : '';
+export default async function ShopOrderPick({ params, searchParams }: { params: Promise<{ locale: string; id: string }>; searchParams: Promise<{ profile?: string; add?: string }> }) {
+  const { profile, add } = await searchParams;
+  const addId = add && /^[0-9a-f-]{36}$/i.test(add) ? add : '';
+  const qp = new URLSearchParams({ ...(profile && /^[0-9a-f-]{36}$/i.test(profile) ? { profile } : {}), ...(addId ? { add: addId } : {}) }).toString();
+  const q = qp ? `?${qp}` : '';
   const { locale, t } = await i18n(params);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await requirePermission(locale, 'orders.manage');
   const sb = (await supabaseServer())!;
-  const [{ data: c }, products, { data: mp }] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts(), sb.from('measurement_profiles').select('gender').eq('user_id', id)]);
-  if (!c) notFound();
+  const [{ data: c }, products, { data: mp }, { data: target }] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts(), sb.from('measurement_profiles').select('gender').eq('user_id', id),
+    addId ? sb.from('orders').select('id,order_number').eq('id', addId).eq('customer_id', id).maybeSingle() : Promise.resolve({ data: null })]);
+  if (!c || (addId && !target)) notFound();
   // Models matching the client's measurement profiles come first (an order needs measurements of the same silhouette).
   const has = new Set((mp ?? []).map((m) => m.gender as string));
   const genders = (['men', 'women'] as const).slice().sort((a, b) => Number(has.has(b)) - Number(has.has(a)));
   return (
     <div>
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link></p>
-      <h1 className="h-display text-4xl mt-1">{t('shop.newOrder')}</h1>
-      <p className="text-stone mt-2 text-sm">{t('shop.newOrderLead')}</p>
+      <h1 className="h-display text-4xl mt-1">{target ? t('piece.add') : t('shop.newOrder')}</h1>
+      {target && <p className="mt-2 text-sm"><Link className="link-u text-gold-dark" href={`/${locale}/admin/orders/${target.id}`}>← {t('piece.addingTo', { order: target.order_number })}</Link></p>}
+      <p className="text-stone mt-2 text-sm">{target ? t('piece.pickLead') : t('shop.newOrderLead')}</p>
       {genders.map((g) => {
         const list = products.filter((p) => p.gender === g);
         if (!list.length) return null;

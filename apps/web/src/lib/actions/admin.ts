@@ -1,9 +1,10 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { errorKey, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, lt, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { errorKey, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { notifyOrder } from '../notify';
+import { orderErrorMessage } from '../order-errors';
 
 export type AdminState = { error?: string; ok?: string } | undefined;
 const L = (fd: FormData): Locale => (['fr', 'ar', 'en'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
@@ -372,25 +373,17 @@ export async function staffPlaceRetoucheAction(input: { locale: Locale; customer
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   return { orderId, waSent: wa.sent };
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null; group?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
   const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [input.item], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
     p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
     p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0 });
-  if (error) {
-    // name the missing measurements as on the paper sheet, not by their internal codes
-    const m = /missing_measurements:\s*(.+)$/.exec(error.message);
-    if (m) {
-      const codes = m[1].split(',').map((x) => x.trim()).filter(Boolean);
-      const { data: defs } = await sb.from('measurement_definitions').select('code,name').in('code', codes);
-      const names = codes.map((c) => lt((defs ?? []).find((d) => d.code === c)?.name, locale) || c);
-      return { error: t('shop.missingMeasures', { n: names.length, list: names.join(', ') }) };
-    }
-    return err(t, error.message);
-  }
+  if (error) return { error: await orderErrorMessage(sb, locale, error.message) };
   const orderId = (data as { order_id: string }).order_id;
+  const group = (input.group ?? '').trim().slice(0, 80);
+  if (group) await sb.rpc('set_order_group', { p_order: orderId, p_label: group });
   if (isAtelier(input.atelier) || isMake(input.make)) await sb.rpc('set_order_work', { p_order: orderId, p_atelier: isAtelier(input.atelier) ? input.atelier : null, p_make: isMake(input.make) ? input.make : null });
   // fabric brought by the client: its description and length become the line's fabric (receipt, sheet, exports)
   const cf = input.clientFabric;

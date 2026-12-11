@@ -653,3 +653,74 @@ do $$ begin
 end $$;
 select pg_temp.expect_error(format('select public.pay_tailor(%L, current_date, %L)', '33333333-3333-4333-8333-333333333333', 'casablanca'), 'not_allowed');
 reset role;
+
+\echo '-- several pieces in one order, groups (wedding party)'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; d record; r jsonb; o public.orders; o2 uuid; it2 uuid; dbl uuid; two uuid; pct numeric; j jsonb; t1 numeric;
+begin
+  w := public.create_walk_in_client('Invité Mariage', '+212633333333', null, 'men', null, true);
+  select id into p from public.products where slug = 'double-breasted-suit';
+  select fabric_id into f from public.product_fabrics where product_id = p limit 1;
+  if f is null then select id into f from public.fabrics where active limit 1; end if;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Marié', 'men') returning id into mp;
+  for d in select * from public.required_measurements(p) loop
+    insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, d.code, coalesce(d.typical_min_cm, d.min_cm) + 1);
+  end loop;
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)));
+  select * into o from public.orders where id = (r->>'order_id')::uuid;
+  t1 := o.total;
+  -- a second piece, two of them
+  r := public.staff_add_order_item(o.id, jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'quantity', 2));
+  it2 := (r->>'item_id')::uuid;
+  select * into o from public.orders where id = o.id;
+  pct := coalesce((public.setting('deposit')->>'percent')::numeric, 50);
+  assert (select count(*) from public.order_items where order_id = o.id) = 2, 'second piece added';
+  assert o.subtotal = (select sum(line_total) from public.order_items where order_id = o.id) and o.total = o.subtotal + o.delivery_fee, 'totals follow the lines';
+  assert o.total = t1 * 3, 'two more of the same suit: ' || o.total || ' vs ' || t1;
+  assert o.deposit_required = round(o.total * pct / 100, 2), 'deposit follows the total';
+  assert (select count(*) from public.order_measurement_snapshots s join public.order_items i on i.id = s.order_item_id where i.order_id = o.id) = 2, 'measurements frozen for the new piece';
+  assert exists (select 1 from public.production_notes where order_id = o.id and body like 'Pièce ajoutée%'), 'added piece written in the notes';
+  select cv.id into dbl from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_closure' and cv.code = 'double_breasted';
+  select cv.id into two from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_buttons' and cv.code = 'two';
+  perform pg_temp.expect_error(format('select public.staff_add_order_item(%L, %L)', o.id, jsonb_build_object('product_id', p, 'fabric_id', f,
+    'measurement_profile_id', mp, 'selections', jsonb_build_object('values', jsonb_build_array(dbl, two)))), 'invalid_buttons');
+  perform pg_temp.expect_error(format('select public.staff_add_order_item(%L, %L)', o.id, jsonb_build_object('product_id', p, 'fabric_id', f,
+    'measurement_profile_id', (select id from public.measurement_profiles where user_id <> w limit 1))), 'invalid_measurement_profile');
+  -- the client paid more than what would be left: the piece cannot be removed
+  perform public.record_payment(o.id, 'deposit', 'cash', t1 + 1);
+  perform pg_temp.expect_error(format('select public.staff_remove_order_item(%L)', it2), 'paid_exceeds_total');
+  assert (select count(*) from public.order_items where order_id = o.id) = 2, 'piece kept after refused removal';
+  -- remove the first line instead (paid t1 + 1 <= 2 * t1)
+  r := public.staff_remove_order_item((select id from public.order_items where order_id = o.id and id <> it2));
+  assert (select total from public.orders where id = o.id) = t1 * 2, 'total after removal';
+  perform pg_temp.expect_error(format('select public.staff_remove_order_item(%L)', it2), 'last_item');
+  -- groups: one spelling for the whole party
+  perform public.set_order_group(o.id, '  mariage   Benali ');
+  assert (select group_label from public.orders where id = o.id) = 'mariage Benali', 'group label cleaned';
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp)));
+  o2 := (r->>'order_id')::uuid;
+  perform public.set_order_group(o2, 'MARIAGE BENALI');
+  assert (select group_label from public.orders where id = o2) = 'mariage Benali', 'group spelling reused';
+  perform public.set_order_group(o2, '');
+  assert (select group_label from public.orders where id = o2) is null, 'group cleared';
+  perform set_config('ct.grp', o.receipt_token, false);
+  perform set_config('ct.grporder', o.id::text, false);
+  perform set_config('ct.grpitem', it2::text, false);
+end $$;
+reset role;
+do $$ declare j jsonb := public.order_receipt(current_setting('ct.grp')); begin
+  if j->'order'->>'group_label' <> 'mariage Benali' then raise exception 'receipt misses the group'; end if;
+  update public.orders set status = 'ready' where id = current_setting('ct.grporder')::uuid;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.staff_add_order_item(%L, %L)', current_setting('ct.grporder'), '{}'), 'order_locked');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.staff_add_order_item(%L, %L)', current_setting('ct.grporder'), '{}'), 'not_allowed');
+select pg_temp.expect_error(format('select public.staff_remove_order_item(%L)', current_setting('ct.grpitem')), 'not_allowed');
+select pg_temp.expect_error(format('select public.set_order_group(%L, %L)', current_setting('ct.grporder'), 'x'), 'not_allowed');
+reset role;

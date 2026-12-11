@@ -7,7 +7,7 @@ import { SITE_URL } from '@/lib/supabase/env';
 type L = LText | null;
 export interface ReceiptData {
   order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null;
-    atelier?: string | null; service?: string | null; make?: string | null; retouche_lines?: { label: string; price: number }[] | null };
+    atelier?: string | null; service?: string | null; make?: string | null; retouche_lines?: { label: string; price: number }[] | null; group_label?: string | null };
   customer: { full_name: string | null; phone: string | null; email: string | null; claim_code: string | null };
   items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
   company: Record<string, string>; contact: Record<string, string>;
@@ -35,6 +35,9 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   const INK = rgb(0.067, 0.067, 0.067), IVORY = rgb(0.96, 0.95, 0.925), GOLD = rgb(0.71, 0.6, 0.44), STONE = rgb(0.5, 0.48, 0.45), LINE = rgb(0.86, 0.84, 0.8);
   const w = await newDoc(`${title} ${o.order_number}`);
   const P = w.page, M = 36, W = w.w, CW = W - 2 * M;
+  // several pieces (or a long alteration list) make the page taller; it is trimmed to its content at the end
+  const H = w.h + Math.max(0, d.items.length - 2) * 170 + Math.max(0, (o.retouche_lines?.length ?? 0) - 12) * 16;
+  if (H > w.h) P.setSize(W, H);
   const txt = (s: string, x: number, y: number, size: number, f = w.font, color = INK) => P.drawText(safe(s), { x, y, size, font: f, color });
   const right = (s: string, xr: number, y: number, size: number, f = w.font, color = INK) => txt(s, xr - f.widthOfTextAtSize(safe(s), size), y, size, f, color);
   const rule = (y: number, color = LINE, t = 0.6) => P.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: t, color });
@@ -46,7 +49,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   };
 
   // header band
-  const top = w.h;
+  const top = H;
   P.drawRectangle({ x: 0, y: top - 74, width: W, height: 74, color: INK });
   txt('COSTUM', M, top - 40, 20, w.serif, IVORY);
   txt('TAILOR', M + w.serif.widthOfTextAtSize('COSTUM ', 20), top - 40, 20, w.serif, GOLD);
@@ -63,6 +66,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   cells.forEach(([k, v], i) => { label(k, M + i * third, y); txt(v, M + i * third, y - 13, 10, w.bold); });
   y -= 22;
   if (o.delivery_method === 'delivery' && o.delivery_address?.line1) { txt(`${fr ? 'Adresse' : 'Address'} : ${o.delivery_address.line1}`, M, y - 4, 8.5, w.font, STONE); y -= 12; }
+  if (o.group_label) { txt(`${fr ? 'Groupe' : 'Group'} : ${o.group_label}`, M, y - 4, 8.5, w.bold, GOLD); y -= 12; }
   y -= 6; rule(y); y -= 18;
 
   // garments
@@ -154,7 +158,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
 
   // trim the page to its content: no empty half page
   const bottom = Math.max(0, y);
-  P.setMediaBox(0, bottom, W, w.h - bottom);
-  P.setCropBox(0, bottom, W, w.h - bottom);
+  P.setMediaBox(0, bottom, W, H - bottom);
+  P.setCropBox(0, bottom, W, H - bottom);
   return pdfResponse(await w.bytes(), `recu-${o.order_number}.pdf`, download);
 }

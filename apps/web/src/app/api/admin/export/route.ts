@@ -56,7 +56,10 @@ export async function GET(req: Request) {
 
   if (kind === 'orders') {
     if (!can(v, 'orders.view_all') && !can(v, 'analytics.view')) return new Response('Forbidden', { status: 403 });
-    let q = sb.from('orders').select('id,order_number,status,created_at,atelier,service,make,retouche_lines,fitting_at,due_at,estimated_completion,subtotal,discount,delivery_fee,total,deposit_required,amount_paid,amount_refunded,payment_method,delivery_method,customer_notes,internal_notes,cancelled_reason,customer:profiles!orders_customer_id_fkey(full_name,email,phone,is_walk_in,acquisition_source),items:order_items(quantity,unit_price,line_total,product_snapshot,fabric_snapshot,customizations:order_customizations(option_name,value_name,text_value,price_supplement)),payments(kind,method,amount,status,created_at,note)')
+    const grp = (sp.get('g') ?? '').trim().slice(0, 80);
+    // group_label arrived with a later migration: if the database is not there yet, export without it
+    const run = async (withGroup: boolean) => {
+    let q = sb.from('orders').select((withGroup ? 'group_label,' : '') + 'id,order_number,status,created_at,atelier,service,make,retouche_lines,fitting_at,due_at,estimated_completion,subtotal,discount,delivery_fee,total,deposit_required,amount_paid,amount_refunded,payment_method,delivery_method,customer_notes,internal_notes,cancelled_reason,customer:profiles!orders_customer_id_fkey(full_name,email,phone,is_walk_in,acquisition_source),items:order_items(quantity,unit_price,line_total,product_snapshot,fabric_snapshot,customizations:order_customizations(option_name,value_name,text_value,price_supplement)),payments(kind,method,amount,status,created_at,note)')
       .order('created_at', { ascending: false }).limit(10000);
     if (re.test(sp.get('from') ?? '')) q = q.gte('created_at', sp.get('from')!);
     if (re.test(sp.get('to') ?? '')) q = q.lt('created_at', new Date(new Date(sp.get('to')!).getTime() + 864e5).toISOString());
@@ -65,17 +68,21 @@ export async function GET(req: Request) {
     if (isService(sp.get('svc'))) q = q.eq('service', sp.get('svc')!);
     const dv = sp.get('d');
     if (isDueView(dv)) q = withDueView(q, dv);
-    const { data, error } = await q;
+    if (withGroup && grp) q = q.eq('group_label', grp);
+    return q;
+    };
+    let { data, error } = await run(true);
+    if (error) ({ data, error } = await run(false));
     if (error) return new Response('Error', { status: 500 });
     type It = { quantity: number; unit_price: number; line_total: number; product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText; composition?: string }; customizations: { option_name: LText; value_name: LText | null; text_value: string | null; price_supplement: number }[] };
-    type R = { id: string; order_number: string; status: string; created_at: string; atelier: string | null; service: string; make: string | null; retouche_lines: { label: string; price: number }[]; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; deposit_required: number; amount_paid: number; amount_refunded: number; payment_method: string; delivery_method: string; customer_notes: string | null; internal_notes: string | null; cancelled_reason: string | null;
+    type R = { group_label?: string | null; id: string; order_number: string; status: string; created_at: string; atelier: string | null; service: string; make: string | null; retouche_lines: { label: string; price: number }[]; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; deposit_required: number; amount_paid: number; amount_refunded: number; payment_method: string; delivery_method: string; customer_notes: string | null; internal_notes: string | null; cancelled_reason: string | null;
       customer: { full_name: string | null; email: string | null; phone: string | null; is_walk_in: boolean; acquisition_source: string | null } | null; items: It[]; payments: { kind: string; method: string; amount: number; status: string; created_at: string; note: string | null }[] };
     const rows = (data ?? []) as unknown as R[];
     const src = (c: string | null | undefined) => (c && (CLIENT_SOURCES as readonly string[]).includes(c) ? t(`source.${c as 'other'}`) : '');
     const atName = (a: string | null | undefined) => (isAtelier(a) ? t(`work.${a}`) : '');
     const mkName = (m: string | null | undefined) => (m === 'machine' || m === 'handmade' ? t(`work.${m}`) : '');
     addSheet(wb, t('admin.orders'), [
-      { header: 'N°', key: 'n', width: 14 }, { header: t('admin.placed'), key: 'created', date: 'datetime', width: 17 }, { header: t('common.status'), key: 'status', width: 20 },
+      { header: 'N°', key: 'n', width: 14 }, { header: t('admin.placed'), key: 'created', date: 'datetime', width: 17 }, { header: t('common.status'), key: 'status', width: 20 }, { header: t('piece.group'), key: 'group', width: 20 },
       { header: t('work.atelier'), key: 'atelier', width: 14 }, { header: t('work.service'), key: 'service', width: 18 }, { header: t('work.make'), key: 'make', width: 12 },
       { header: t('admin.customer'), key: 'client', width: 24 }, { header: t('common.phone'), key: 'phone', width: 15 }, { header: t('common.email'), key: 'email', width: 28 },
       { header: t('clients.type'), key: 'type', width: 14 }, { header: t('source.label'), key: 'source', width: 16 },
@@ -86,7 +93,7 @@ export async function GET(req: Request) {
       { header: t('export.paymentMethod'), key: 'pm', width: 16 }, { header: t('export.delivery'), key: 'dm', width: 14 },
       { header: t('export.customerNotes'), key: 'cn', width: 30 }, { header: t('export.internalNotes'), key: 'inotes', width: 30 }, { header: t('export.cancelReason'), key: 'cr', width: 22 },
     ], rows.map((o) => { const paid = Number(o.amount_paid) - Number(o.amount_refunded); return {
-      n: o.order_number, created: day(o.created_at), status: stName(o.status), atelier: atName(o.atelier), service: t(o.service === 'retouche' ? 'work.retouche' : 'work.costume'), make: mkName(o.make), client: o.customer?.full_name, phone: o.customer?.phone, email: o.customer?.email,
+      n: o.order_number, created: day(o.created_at), status: stName(o.status), group: o.group_label ?? '', atelier: atName(o.atelier), service: t(o.service === 'retouche' ? 'work.retouche' : 'work.costume'), make: mkName(o.make), client: o.customer?.full_name, phone: o.customer?.phone, email: o.customer?.email,
       type: o.customer ? (o.customer.is_walk_in ? t('clients.filterShop') : t('clients.filterOnline')) : '', source: src(o.customer?.acquisition_source),
       models: o.service === 'retouche' ? (o.retouche_lines ?? []).map((l) => l.label).join('\n') : o.items.map((i) => `${i.quantity}× ${lt(i.product_snapshot.name, locale)}`).join('\n'), fabrics: o.items.map((i) => `${lt(i.fabric_snapshot.name, locale) || ''} (${i.fabric_snapshot.sku})`).join('\n'),
       fitting: day(o.fitting_at), due: day(o.due_at), est: day(o.estimated_completion),
