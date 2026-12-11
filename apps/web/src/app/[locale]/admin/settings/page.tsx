@@ -1,4 +1,4 @@
-import { lt, type LText } from '@ct/shared';
+import { ATELIERS, lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -25,6 +25,8 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
   const contact = get<Record<string, string>>('contact', {});
   const bank = get<Record<string, string>>('bank_details', {});
   const company = get<Record<string, string>>('company', {});
+  const reviews = get<Record<string, string>>('review_links', {});
+  const qc = get<{ enabled?: boolean }>('qc_required', { enabled: true });
   const day = (d: number) => new Date(Date.UTC(2024, 0, 7 + d)).toLocaleDateString(locale === 'ar' ? 'ar-MA' : locale, { weekday: 'long', timeZone: 'UTC' });
   const sName = (c: string) => lt(statuses?.find((s) => s.code === c)?.name as LText, locale) || c;
   return (
@@ -73,6 +75,17 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
             <input name="co_if" defaultValue={company.if_number ?? ''} placeholder="IF" className="field" dir="ltr" />
             <input name="co_rc" defaultValue={company.rc ?? ''} placeholder="RC" className="field" dir="ltr" />
             <input name="co_patente" defaultValue={company.patente ?? ''} placeholder="Patente" className="field" dir="ltr" />
+          </div>
+        </section>
+        <section id="reviews" className="card p-6 grid md:grid-cols-2 gap-8 scroll-mt-24">
+          <div className="space-y-3">
+            <h2 className="font-serif text-2xl">{t('reviewSet.title')}</h2>
+            <p className="text-xs text-stone">{t('reviewSet.lead')}</p>
+            {ATELIERS.map((a) => <div key={a}><label className="label" htmlFor={`rv_${a}`}>{t(`work.${a}`)}</label><input id={`rv_${a}`} name={`review_${a}`} type="url" inputMode="url" maxLength={500} defaultValue={reviews[a] ?? ''} placeholder="https://g.page/r/…/review" className="field" dir="ltr" /></div>)}
+          </div>
+          <div className="space-y-3">
+            <h2 className="font-serif text-2xl">{t('reviewSet.qcTitle')}</h2>
+            <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="qc_required" defaultChecked={qc.enabled !== false} className="mt-1 accent-[#111]" />{t('reviewSet.qcLabel')}</label>
           </div>
         </section>
         <section className="card p-6">

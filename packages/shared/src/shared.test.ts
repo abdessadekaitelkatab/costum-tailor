@@ -1,3 +1,5 @@
+import { daysToBirthday, loyaltyTier } from './loyalty';
+import { qcChecks } from './stock';
 import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
 import { describe, it, expect } from 'vitest';
 import { checkMeasurement, parseInput, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
@@ -60,5 +62,20 @@ describe('shop calendar (Casablanca days)', () => {
     expect(shopDay(new Date(start))).toBe('2026-12-11');
     expect(shopDay(new Date(new Date(start).getTime() - 1000))).toBe('2026-12-10');
     expect(isDueView('late') && !isDueView('soon')).toBe(true);
+  });
+});
+
+describe('loyalty and birthdays', () => {
+  it('ranks clients', () => {
+    expect(loyaltyTier(1, 4000)).toBe('new');
+    expect(loyaltyTier(2, 8000)).toBe('regular');
+    expect(loyaltyTier(5, 1000)).toBe('vip');
+    expect(loyaltyTier(1, 30000)).toBe('vip');
+  });
+  it('counts days to the next birthday', () => {
+    expect(daysToBirthday('1990-12-11', '2026-12-11')).toBe(0);
+    expect(daysToBirthday('1990-12-15', '2026-12-11')).toBe(4);
+    expect(daysToBirthday('1990-01-02', '2026-12-30')).toBe(3);
+    expect(qcChecks('retouche')).toEqual(['work_done', 'pressing', 'packaging']);
   });
 });

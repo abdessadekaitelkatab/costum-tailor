@@ -10,3 +10,4 @@ export * from './ateliers';
 export * from './deadlines';
 export * from './finance';
 export * from './stock';
+export * from './loyalty';

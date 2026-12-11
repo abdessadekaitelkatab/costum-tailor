@@ -3,6 +3,7 @@ import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type L
 import { withDueView } from '@/lib/deadlines';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can, getViewer } from '@/lib/auth';
+import { campaignFilter, loadCampaign } from '@/lib/reminders';
 
 export const runtime = 'nodejs';
 const re = /^\d{4}-\d{2}-\d{2}$/;
@@ -219,6 +220,16 @@ export async function GET(req: Request) {
       unit: m.fabric ? 'm' : t(`stock.unit_${m.supply?.unit ?? 'piece'}` as TKey), cost: m.unit_cost != null ? Number(m.unit_cost) : null, at: isAtelier(m.atelier) ? t(`work.${m.atelier}`) : '',
       order: m.order?.order_number, note: m.note, by: m.by?.full_name })));
     name = 'stock';
+  } else if (kind === 'campaign') {
+    // only clients who agreed to receive our messages (Law 09-08)
+    if (!can(v, 'customers.view')) return new Response('Forbidden', { status: 403 });
+    const rows = await loadCampaign(sb, campaignFilter(Object.fromEntries(sp.entries())));
+    addSheet(wb, t('remind.campaign'), [
+      { header: t('admin.customers'), key: 'name', width: 26 }, { header: t('common.phone'), key: 'phone', width: 18 }, { header: t('work.atelier'), key: 'at', width: 13 },
+      { header: t('remind.tier'), key: 'tier', width: 12 }, { header: t('remind.orders'), key: 'orders', width: 12 }, { header: t('remind.spent'), key: 'spent', money: true, width: 16 },
+      { header: t('remind.lastOrder'), key: 'last', date: 'date', width: 16 },
+    ], rows.map((r) => ({ name: r.name, phone: r.phone, at: isAtelier(r.atelier) ? t(`work.${r.atelier}`) : '', tier: t(`loyal.${r.tier}`), orders: r.orders, spent: r.spent, last: day(r.last) })));
+    name = 'campagne';
   } else return new Response('Bad request', { status: 400 });
 
   const buf = await wb.xlsx.writeBuffer();

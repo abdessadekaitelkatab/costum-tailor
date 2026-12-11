@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { errorKey, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { ATELIERS, errorKey, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { notifyOrder } from '../notify';
 import { orderErrorMessage } from '../order-errors';
@@ -261,7 +261,16 @@ export async function saveSettings(_: AdminState, fd: FormData): Promise<AdminSt
     { key: 'contact', value: { email: s(fd, 'c_email'), phone: s(fd, 'c_phone'), whatsapp: s(fd, 'c_whatsapp'), address: s(fd, 'c_address') }, is_public: true },
     { key: 'company', value: { legal_name: s(fd, 'co_name'), address: s(fd, 'co_address'), ice: s(fd, 'co_ice'), if_number: s(fd, 'co_if'), rc: s(fd, 'co_rc'), patente: s(fd, 'co_patente') }, is_public: true },
     { key: 'bank_details', value: { holder: s(fd, 'b_holder'), bank: s(fd, 'b_bank'), iban: s(fd, 'b_iban') }, is_public: true },
+    { key: 'qc_required', value: { enabled: fd.get('qc_required') === 'on' }, is_public: false },
   ];
+  // Google review page of each workshop, sent to clients after delivery
+  const review: Record<string, string> = {};
+  for (const a of ATELIERS) {
+    const u = s(fd, `review_${a}`);
+    if (u) { try { if (new URL(u).protocol !== 'https:') throw 0; } catch { return err(t, 'invalid_link'); } }
+    review[a] = u.slice(0, 500);
+  }
+  ups.push({ key: 'review_links', value: review as never, is_public: false });
   const { error } = await sb.from('settings').upsert(ups);
   if (error) return err(t, error.message);
   for (let d = 0; d < 7; d++) {

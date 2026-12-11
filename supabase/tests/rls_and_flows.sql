@@ -842,3 +842,41 @@ do $$ begin
   if (select count(*) from public.audit_actor_names(array['75757575-7575-4575-8575-757575757575'::uuid])) <> 1 then raise exception 'journal names missing'; end if;
 end $$;
 reset role;
+
+\echo '-- reminders, birthday, appointments per workshop'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare c uuid := '11111111-1111-4111-8111-111111111111'; o uuid := current_setting('ct.grporder')::uuid; w uuid; t timestamptz := '2027-02-03 10:00+01';
+begin
+  perform public.set_client_birthday(c, '1990-05-17');
+  if (select birthday from public.profiles where id = c) <> '1990-05-17' then raise exception 'birthday not saved'; end if;
+  perform pg_temp.expect_error(format('select public.set_client_birthday(%L, %L)', c, (current_date + 3)::text), 'invalid_date');
+  perform public.set_client_consent(c, false);
+  perform pg_temp.expect_error(format('select public.log_reminder(%L, null, %L)', c, 'campaign'), 'consent_required');
+  perform public.set_client_consent(c, true);
+  if (select marketing_consent_at from public.profiles where id = c) is null then raise exception 'consent date missing'; end if;
+  perform public.log_reminder(c, null, 'campaign');
+  w := (select customer_id from public.orders where id = o);
+  perform public.log_reminder(w, o, 'ready');
+  perform pg_temp.expect_error(format('select public.log_reminder(%L, %L, %L)', c, o, 'ready'), 'not_found');
+  if (select count(*) from public.reminder_log) <> 2 then raise exception 'reminders not logged'; end if;
+end $$;
+reset role;
+do $$
+declare c uuid := '11111111-1111-4111-8111-111111111111'; o uuid := current_setting('ct.grporder')::uuid; w uuid := (select customer_id from public.orders where id = current_setting('ct.grporder')::uuid); t timestamptz := '2027-02-03 10:00+01';
+begin
+  -- the same hour in both workshops
+  insert into public.appointments(customer_id, kind, starts_at, ends_at, status, atelier) values (c, 'fitting', t, t + interval '30 minutes', 'confirmed', 'casablanca');
+  insert into public.appointments(customer_id, kind, starts_at, ends_at, status, atelier) values (c, 'fitting', t, t + interval '30 minutes', 'confirmed', 'agadir');
+  perform pg_temp.expect_error(format('insert into public.appointments(customer_id, kind, starts_at, ends_at, status, atelier) values (%L, %L, %L, %L, %L, %L)', c, 'fitting', t, t + interval '30 minutes', 'confirmed', 'agadir'), 'duplicate key');
+  insert into public.appointments(customer_id, order_id, kind, starts_at, ends_at, status) values (w, o, 'pickup', t + interval '2 hours', t + interval '150 minutes', 'booked');
+  if (select atelier from public.appointments where order_id = o and kind = 'pickup') is distinct from (select atelier from public.orders where id = o) then raise exception 'appointment atelier not taken from the order'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.log_reminder(%L, null, %L)', '11111111-1111-4111-8111-111111111111', 'ready'), 'not_allowed');
+select pg_temp.expect_error(format('select public.set_client_birthday(%L, %L)', '11111111-1111-4111-8111-111111111111', '1990-01-01'), 'not_allowed');
+select pg_temp.expect_error(format('select public.set_client_consent(%L, true)', '11111111-1111-4111-8111-111111111111'), 'not_allowed');
+do $$ begin if exists (select 1 from public.reminder_log) then raise exception 'client reads reminder log'; end if; end $$;
+reset role;

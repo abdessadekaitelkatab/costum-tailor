@@ -14,6 +14,8 @@ import { isAtelier, isMake, isService } from '@ct/shared';
 import { SourceIcon, SourcePicker } from '@/components/source-picker';
 import { isClientSource } from '@ct/shared';
 import { ActionForm } from '@/components/forms';
+import { daysToBirthday, loyaltyTier, shopDay } from '@ct/shared';
+import { setBirthday, setConsent } from '@/lib/actions/reminders';
 
 export default async function AdminCustomer({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, t } = await i18n(params);
@@ -32,11 +34,19 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
     sb.from('appointments').select('id,kind,starts_at,status').eq('customer_id', id).order('starts_at', { ascending: false }).limit(10),
     sb.from('profiles').select('atelier,service_request,make_request').eq('id', id).maybeSingle(),
   ]);
+  // newer columns read apart, so the page still opens if the database is one step behind
+  const { data: lx } = await sb.from('profiles').select('birthday,marketing_consent_at').eq('id', id).maybeSingle();
+  const loy = (lx ?? {}) as { birthday?: string | null; marketing_consent_at?: string | null };
   const ik = (intakeRow ?? {}) as { atelier?: string | null; service_request?: string | null; make_request?: string | null };
   if (!c) notFound();
   const cpNotes = ((c as unknown as { cp: { notes: string | null } | { notes: string | null }[] | null }).cp);
   const notes = Array.isArray(cpNotes) ? cpNotes[0]?.notes : cpNotes?.notes;
   const canMeasure = can(v, 'measurements.manage');
+  const canClient = canMeasure || can(v, 'orders.manage');
+  const kept = (orders ?? []).filter((o) => o.status !== 'cancelled');
+  const spent = kept.reduce((a, o) => a + Number(o.total ?? 0), 0);
+  const tier = loyaltyTier(kept.length, spent);
+  const bdayIn = loy.birthday ? daysToBirthday(loy.birthday, shopDay()) : null;
   const nm = (code: string) => lt((defs ?? []).find((d) => d.code === code)?.name as LText, locale) || code;
   const order = (code: string) => (defs ?? []).findIndex((d) => d.code === code);
   return (
@@ -112,6 +122,35 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
           <section className="card p-5 text-sm">
             <h2 className="label">{t('admin.orders')}</h2>
             {(orders ?? []).length ? <ul className="space-y-2">{orders!.map((o) => <li key={o.id} className="flex justify-between gap-2 items-center"><span className="min-w-0"><Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${o.id}`}>{o.order_number}</Link>{(o as { service?: string }).service === 'retouche' && <span className="block text-[11px] text-stone">{t('work.retouche')}</span>}</span><StatusBadge code={o.status} statuses={(statuses ?? []) as { code: string; name: LText }[]} locale={locale} /><span className="num">{formatMoney(o.total, locale)}</span></li>)}</ul> : <p className="text-stone">{t('common.empty')}</p>}
+          </section>
+          <section className="card p-5 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="label !mb-0">{t('loyal.label')}</h2>
+              <span className={`rounded-full px-3 py-1 text-xs font-medium ${tier === 'vip' ? 'bg-ink text-ivory' : tier === 'regular' ? 'bg-[#E8E0D4] text-ink' : 'border border-line text-stone'}`}>{t(`loyal.${tier}`)}</span>
+            </div>
+            <dl className="mt-3">
+              <div className="flex justify-between border-b hairline py-1"><dt className="text-stone">{t('remind.orders')}</dt><dd className="num">{kept.length}</dd></div>
+              <div className="flex justify-between border-b hairline py-1"><dt className="text-stone">{t('remind.spent')}</dt><dd className="num">{formatMoney(spent, locale)}</dd></div>
+              <div className="flex justify-between border-b hairline py-1"><dt className="text-stone">{t('loyal.birthday')}</dt><dd>{loy.birthday ? <>{formatDate(loy.birthday, locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}{bdayIn !== null && bdayIn <= 7 && <span className="ms-2 text-gold-dark">· {bdayIn === 0 ? t('remind.todayBday') : t('remind.inDays', { n: bdayIn })}</span>}</> : <span className="text-stone">{t('loyal.noBirthday')}</span>}</dd></div>
+              <div className="flex justify-between py-1"><dt className="text-stone">{t('loyal.messages')}</dt><dd className={c.marketing_consent ? 'text-ok' : 'text-stone'}>{c.marketing_consent ? t('loyal.consent') : t('loyal.noConsent')}{c.marketing_consent && loy.marketing_consent_at ? <span className="block text-[11px] text-stone text-end">{t('loyal.since', { date: formatDate(loy.marketing_consent_at, locale) })}</span> : null}</dd></div>
+            </dl>
+            {canClient && (
+              <>
+                <details className="mt-3"><summary className="cursor-pointer text-gold-dark">{t('loyal.birthday')}</summary>
+                  <ActionForm action={setBirthday} submit={t('loyal.birthdaySave')} pendingLabel={t('common.saving')} className="mt-3">
+                    <H locale={locale} /><input type="hidden" name="customer_id" value={c.id} />
+                    <input type="date" name="birthday" defaultValue={loy.birthday ?? ''} max={shopDay()} min="1900-01-02" className="field" aria-label={t('loyal.birthday')} />
+                  </ActionForm>
+                </details>
+                <details className="mt-3"><summary className="cursor-pointer text-gold-dark">{t('loyal.consentEdit')}</summary>
+                  <ActionForm action={setConsent} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-3">
+                    <H locale={locale} /><input type="hidden" name="customer_id" value={c.id} />
+                    <label className="flex gap-2 items-start"><input type="checkbox" name="consent" defaultChecked={!!c.marketing_consent} className="mt-1 accent-[#111]" /><span>{t('loyal.consentAsk')}</span></label>
+                    <p className="text-xs text-stone mt-2">{t('loyal.consentHint')}</p>
+                  </ActionForm>
+                </details>
+              </>
+            )}
           </section>
           <PhotoPanel locale={locale} customerId={id} photos={photos} defaultKind="client" viewerId={v.id} canDeleteAll={can(v, 'orders.manage')} />
           <section className="card p-5 text-sm">
