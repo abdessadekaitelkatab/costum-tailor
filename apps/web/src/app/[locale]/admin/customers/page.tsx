@@ -5,7 +5,7 @@ import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader } from '@/components/admin-bits';
 import { Empty } from '@/components/ui';
-import { DeleteCustomer } from '@/components/delete-customer';
+import { ClientsTable } from '@/components/clients-table';
 
 type SP = { q?: string; type?: string; orders?: string; sort?: string };
 
@@ -43,13 +43,7 @@ export default async function AdminCustomers({ params, searchParams }: { params:
         <span className="text-stone text-xs ms-auto">{t('clients.count', { n: rows.length })}</span>
       </div>
       {rows.length === 0 ? <Empty>{t('common.empty')}</Empty> : (
-        <div className="overflow-x-auto card"><table className="table">
-          <thead><tr><th>{t('common.name')}</th><th>{t('common.email')}</th><th>{t('common.phone')}</th><th>{t('admin.totalOrders')}</th><th>{t('measure.profiles')}</th><th>{t('common.date')}</th>{canDelete && <th></th>}</tr></thead>
-          <tbody>{rows.map((c) => (
-            <tr key={c.id}><td><Link className="link-u font-medium" href={`/${locale}/admin/customers/${c.id}`}>{c.full_name ?? '—'}</Link>{c.is_walk_in && <span className="badge ms-2">{t('shop.walkIn')}</span>}</td><td dir="ltr" className="!text-start">{c.email ?? '—'}</td><td dir="ltr" className="!text-start">{c.phone ?? '—'}</td><td>{c.orders.length}</td><td>{c.mp.length}</td><td>{formatDate(c.created_at, locale)}</td>
-              {canDelete && <td>{c.orders.length === 0 ? <DeleteCustomer id={c.id} locale={locale} label={t('clients.delete')} confirm={t('clients.confirmDelete')} pendingLabel={t('common.saving')} /> : null}</td>}</tr>
-          ))}</tbody>
-        </table></div>
+        <ClientsTable locale={locale} canDelete={canDelete} rows={rows.map((c) => ({ id: c.id, full_name: c.full_name, email: c.email, phone: c.phone, created: formatDate(c.created_at, locale, { day: 'numeric', month: 'short', year: 'numeric' }), walkIn: c.is_walk_in, orders: c.orders.length, profiles: c.mp.length }))} />
       )}
     </div>
   );

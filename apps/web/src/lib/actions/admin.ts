@@ -49,6 +49,19 @@ export async function deleteCustomer(_: AdminState, fd: FormData): Promise<Admin
   revalidatePath(`/${locale}/admin/customers`);
   return { ok: t('clients.deleted') };
 }
+/** Bulk delete from the clients list: clients without orders are deleted, the others are kept and counted. */
+export async function deleteCustomers(locale: Locale, ids: string[]): Promise<{ deleted: number; kept: number; error?: string }> {
+  const t = makeT(locale); const sb = await supabaseServer(); if (!sb) return { deleted: 0, kept: 0, error: t('common.notConfigured') };
+  let deleted = 0, kept = 0;
+  for (const id of ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 300)) {
+    const { error } = await sb.rpc('delete_customer', { p_id: id });
+    if (!error) deleted++;
+    else if (/customer_has_orders/.test(error.message)) kept++;
+    else return { deleted, kept, error: err(t, error.message).error };
+  }
+  revalidatePath(`/${locale}/admin/customers`);
+  return { deleted, kept };
+}
 export async function assignOrder(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
   const { error } = await sb.rpc('assign_order', { p_order: s(fd, 'order_id'), p_tailor: s(fd, 'tailor'), p_due: s(fd, 'due') || null });
