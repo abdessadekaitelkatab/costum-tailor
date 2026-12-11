@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Bodoni_Moda, Jost, IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from 'next/font/google';
+import { Montserrat, IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from 'next/font/google';
 import { dir, LOCALES } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import '../globals.css';
 
-const bodoni = Bodoni_Moda({ subsets: ['latin'], variable: '--font-bodoni', display: 'swap' });
-const jost = Jost({ subsets: ['latin'], variable: '--font-jost', display: 'swap' });
+// Official platform font (person's choice 2026-12-11): Montserrat for titles and text.
+const montserrat = Montserrat({ subsets: ['latin'], weight: ['300', '400', '500', '600'], variable: '--font-montserrat', display: 'swap' });
 const plexAr = IBM_Plex_Sans_Arabic({ subsets: ['arabic'], weight: ['300', '400', '500', '600'], variable: '--font-plex-ar', display: 'swap' });
 const naskh = Noto_Naskh_Arabic({ subsets: ['arabic'], weight: ['400', '500', '600'], variable: '--font-naskh', display: 'swap' });
 
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function LocaleLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await i18n(params);
   return (
-    <html lang={locale} dir={dir(locale)} className={`${bodoni.variable} ${jost.variable} ${plexAr.variable} ${naskh.variable}`}>
+    <html lang={locale} dir={dir(locale)} className={`${montserrat.variable} ${plexAr.variable} ${naskh.variable}`}>
       <body className="min-h-dvh flex flex-col overflow-x-clip">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-ink focus:text-ivory focus:p-3">Skip</a>
         <Header locale={locale} />

@@ -11,7 +11,8 @@ export function NotConfigured({ locale }: { locale: Locale }) {
   return <div className="border border-gold/60 bg-gold/10 text-ink px-4 py-3 text-sm" role="status">{t('common.notConfigured')} <span className="text-stone">(NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)</span></div>;
 }
 export function DemoBadge({ show, locale }: { show: boolean; locale: Locale }) {
-  return show ? <span className="badge badge-demo">{makeT(locale)('common.demo')}</span> : null;
+  // Hidden at the person's request (2026-12-11); demo items are still flagged in the database (is_demo).
+  void show; void locale; return null;
 }
 export function imageSrc(img: ProductImage) { return img.storage_path ? publicStorageUrl(img.storage_path) : (img.external_url ?? ''); }
 

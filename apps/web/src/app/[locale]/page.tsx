@@ -19,7 +19,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       <div className="container-x grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-14 py-12 lg:py-20 items-center">
         <div className="fade-in">
           <p className="eyebrow text-gold">{t('platform.eyebrow')}</p>
-          <h1 className="h-display text-[clamp(2.5rem,5.5vw,5rem)] mt-5 max-w-3xl">{t('platform.title')}</h1>
+          <h1 className="h-display hero text-[clamp(2rem,5vw,4rem)] mt-5 max-w-3xl">{t('platform.title')}</h1>
           <p className="mt-5 max-w-xl text-ivory/75 text-base lg:text-lg">{t('platform.lead')}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={`/${locale}/login`} className="btn btn-gold">{t('platform.signIn')}</Link>
