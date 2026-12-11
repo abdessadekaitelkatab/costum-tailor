@@ -1,6 +1,7 @@
 import type { LText, Locale, MeasurementDefinition, OrderStatus } from '@ct/shared';
 import { displayValue, formatDate, formatMoney, lt, makeT, MAIN_PATH, progressIndex } from '@ct/shared';
 import { GarmentArt } from './garment-art';
+import { imageSrc } from './ui';
 import { StepButton } from './step-button';
 import type { Sb } from '@/lib/supabase/server';
 
@@ -9,10 +10,11 @@ export interface ItemRow {
   product_snapshot: { name: LText; slug: string; gender: 'men' | 'women'; parts: ('jacket' | 'trousers' | 'waistcoat' | 'shirt')[]; production_days: number };
   fabric_snapshot: { sku: string; name: LText; composition: string; weight_gsm: number | null; color_name: LText; color_hex: string | null; texture: string | null };
   customizations: { option_code: string; option_name: LText; value_code: string | null; value_name: LText | null; text_value: string | null; price_supplement: number }[];
+  product?: { images: { storage_path: string | null; external_url: string | null; alt: LText; sort: number }[] } | null;
   snapshot: { id: string; profile_name: string | null; gender: string; values_cm: Record<string, number>; corrected_values_cm: Record<string, number> | null; status: string; review_note: string | null; height_cm: number | null; fit_preference: string | null } | null;
 }
 export async function loadOrderItems(sb: Sb, orderId: string): Promise<ItemRow[]> {
-  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,product_snapshot,fabric_snapshot, customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,corrected_values_cm,status,review_note,height_cm,fit_preference)').eq('order_id', orderId).order('created_at');
+  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,corrected_values_cm,status,review_note,height_cm,fit_preference)').eq('order_id', orderId).order('created_at');
   return ((data ?? []) as unknown as (Omit<ItemRow, 'snapshot'> & { snapshot: ItemRow['snapshot'] | ItemRow['snapshot'][] })[]).map((r) => ({ ...r, snapshot: Array.isArray(r.snapshot) ? r.snapshot[0] ?? null : r.snapshot }));
 }
 
@@ -42,9 +44,17 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
   const p = item.product_snapshot, f = item.fabric_snapshot;
   const style = Object.fromEntries(item.customizations.map((c) => [c.option_code === 'jacket_closure' ? 'closure' : c.option_code === 'jacket_buttons' ? 'buttons' : c.option_code, c.value_code ?? undefined]));
   const name = (code: string) => lt(defs.find((d) => d.code === code)?.name, locale) || code;
+  const prod = Array.isArray(item.product) ? item.product[0] : item.product;
+  const photo = [...(prod?.images ?? [])].sort((a, b) => a.sort - b.sort)[0];
   return (
-    <article className="card p-5 md:p-6 grid md:grid-cols-[160px_1fr] gap-6">
-      <div className="bg-[#EFEBE3] max-w-[200px] w-full mx-auto md:max-w-none"><GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} /></div>
+    <article className="card p-5 md:p-6 grid md:grid-cols-[180px_1fr] gap-6">
+      <div className="relative bg-[#EFEBE3] max-w-[220px] w-full mx-auto md:max-w-none rounded-lg overflow-hidden self-start">
+        {photo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={imageSrc(photo as never)} alt={lt(p.name, locale)} loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
+          : <GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} />}
+        {photo && f.color_hex && <span className="absolute bottom-2 start-2 inline-flex items-center gap-1.5 rounded-full bg-ink/75 text-ivory text-[10px] ps-1 pe-2 py-1 backdrop-blur max-w-[90%]"><span className="w-4 h-4 rounded-full ring-1 ring-white/40 shrink-0" style={{ background: f.color_hex }} /><span className="truncate">{lt(f.name, locale)}</span></span>}
+      </div>
       <div className="min-w-0">
         <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><p className="num">{formatMoney(item.line_total, locale)}</p></div>
         <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)} · <span dir="ltr">{f.sku}</span> · {f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
