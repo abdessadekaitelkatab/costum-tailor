@@ -6,7 +6,7 @@ import { ATELIERS, MAKES, errorKey, formatMoney, lt, makeT, type TKey } from '@c
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
-import { staffPlaceOrderAction } from '@/lib/actions/admin';
+import { ensureFabricRefAction, staffPlaceOrderAction } from '@/lib/actions/admin';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
@@ -16,13 +16,16 @@ export interface ShopMode { customerId: string; profiles: { id: string; name: st
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
-export function Configurator({ locale, product, fabrics, options, signedIn, initial, shop }: Props) {
+export function Configurator({ locale, product, fabrics: fabricList, options, signedIn, initial, shop }: Props) {
   const t = makeT(locale);
   const router = useRouter();
-  const avail = fabrics.filter((f) => f.available);
+  const [extra, setExtra] = useState<Fabric[]>([]);
+  const fabrics = useMemo(() => [...fabricList, ...extra.filter((e) => !fabricList.some((f) => f.id === e.id))], [fabricList, extra]);
+  const avail = fabricList.filter((f) => f.available);
   const photo = (product.images ?? [])[0];
   const [view, setView] = useState<'photo' | 'drawing'>('photo');
-  const [fabricId, setFabricId] = useState<string>(initial?.fabric_id && avail.some((f) => f.id === initial.fabric_id) ? initial.fabric_id : avail[0]?.id ?? '');
+  // in the shop the fabric is typed by its reference: nothing is pre-selected
+  const [fabricId, setFabricId] = useState<string>(initial?.fabric_id && avail.some((f) => f.id === initial.fabric_id) ? initial.fabric_id : shop ? '' : avail[0]?.id ?? '');
   const [chosen, setChosen] = useState<Record<string, string[]>>(() => {
     const m: Record<string, string[]> = {};
     for (const o of options) {
@@ -66,6 +69,21 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
   const [fq, setFq] = useState('');
   const fnorm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const shownFabrics = fq.trim() ? fabrics.filter((f) => fnorm(`${f.sku} ${lt(f.name, locale)} ${f.composition ?? ''}`).includes(fnorm(fq.trim()))) : fabrics;
+  const typedRef = fq.trim().replace(/\s+/g, ' ').toUpperCase();
+  const exactRef = typedRef ? fabrics.find((f) => f.sku.toUpperCase() === typedRef) : undefined;
+  const [refBusy, setRefBusy] = useState(false);
+  const [refErr, setRefErr] = useState<string | null>(null);
+  async function applyTypedRef() {
+    if (!shop || !typedRef) return;
+    if (exactRef) { if (exactRef.available) setFabricId(exactRef.id); return; }
+    setRefBusy(true); setRefErr(null);
+    const r = await ensureFabricRefAction(locale, typedRef, product.id);
+    setRefBusy(false);
+    if (r.error || !r.id) { setRefErr(r.error ?? t('common.error')); return; }
+    const sku = r.sku ?? typedRef;
+    setExtra((x) => [...x, { id: r.id!, sku, name: { fr: sku, en: sku, ar: sku }, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: 1000 } as Fabric]);
+    setFabricId(r.id);
+  }
   const selections: Selections = useMemo(() => ({ values: Object.values(chosen).flat(), texts: Object.fromEntries(Object.entries(texts).filter(([, v]) => v.trim())) }), [chosen, texts]);
 
   useEffect(() => {
@@ -161,9 +179,17 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
         <div className="py-8 min-h-[340px]">
           {step === 'fabric' && (
             <div>
-              <label className="label" htmlFor="fab-q">{t('fab.pick')}</label>
-              <input id="fab-q" type="search" className="field !min-h-11 mb-3" value={fq} onChange={(e) => setFq(e.target.value)} placeholder={t('fab.searchPh')} />
-              <ul className="border hairline rounded-lg divide-y divide-line max-h-[420px] overflow-y-auto bg-white" role="radiogroup" aria-label={t('config.stepFabric')}>
+              <label className="label" htmlFor="fab-q">{shop ? t('fab.refLabel') : t('fab.pick')}</label>
+              <input id="fab-q" type="search" autoComplete="off" className={`field !min-h-11 ${shop ? 'uppercase tracking-[0.06em] placeholder:normal-case placeholder:tracking-normal' : ''}`} value={fq} onChange={(e) => { setFq(e.target.value); setRefErr(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void applyTypedRef(); } }} placeholder={shop ? t('fab.refPh') : t('fab.searchPh')} aria-describedby={shop ? 'fab-h' : undefined} />
+              {shop && <p id="fab-h" className="text-xs text-stone mt-1.5 mb-3">{t('fab.refHint')}</p>}
+              {refErr && <p className="text-sm text-danger mb-3" role="alert">{refErr}</p>}
+              {shop && typedRef && !exactRef && (
+                <button type="button" onClick={() => void applyTypedRef()} disabled={refBusy} className="w-full mb-3 flex items-center gap-2 rounded-lg border border-gold bg-gold/10 px-4 py-3 text-sm text-start hover:bg-gold/20 transition disabled:opacity-50">
+                  <span className="text-gold-dark text-lg leading-none">+</span><span className="min-w-0 truncate">{refBusy ? t('common.saving') : t('fab.useNew', { ref: typedRef })}</span>
+                </button>
+              )}
+              <ul className={`border hairline rounded-lg divide-y divide-line max-h-[420px] overflow-y-auto bg-white ${shop ? '' : 'mt-3'} ${shownFabrics.length === 0 && shop && typedRef ? 'hidden' : ''}`} role="radiogroup" aria-label={t('config.stepFabric')}>
                 {shownFabrics.map((f) => (
                   <li key={f.id}>
                     <button type="button" role="radio" aria-checked={f.id === fabricId} disabled={!f.available} onClick={() => setFabricId(f.id)}
@@ -174,7 +200,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
                     </button>
                   </li>
                 ))}
-                {shownFabrics.length === 0 && <li className="px-4 py-6 text-sm text-stone text-center">{t('fab.noMatch')}</li>}
+                {shownFabrics.length === 0 && !(shop && typedRef) && <li className="px-4 py-6 text-sm text-stone text-center">{t('fab.noMatch')}</li>}
               </ul>
             </div>
           )}
@@ -280,6 +306,7 @@ export function Configurator({ locale, product, fabrics, options, signedIn, init
           {quote && <p className="text-xs text-stone mt-2">{t('config.base')} {formatMoney(quote.base_price, locale)} · {t('config.fabric')} {formatMoney(quote.fabric_supplement, locale)} · {t('config.options')} {formatMoney(quote.options_supplement, locale)}</p>}
           <p className="text-xs text-stone mt-1">{t('config.priceServer')}</p>
           {qErr && <p className="text-sm text-danger mt-3" role="alert">{qErr}</p>}
+          {shop && !fabricId && <p className="text-sm text-gold-dark mt-3"><button type="button" className="link-u" onClick={() => setStep('fabric')}>{t('fab.pick')}</button></p>}
           {!supabaseBrowser() && <p className="text-sm text-gold-dark mt-3">{t('common.notConfigured')}</p>}
           <div className="mt-6 flex flex-wrap gap-3">
             {idx > 0 && <button type="button" className="btn btn-ghost" onClick={() => setStep(steps[idx - 1])}>{t('common.previous')}</button>}

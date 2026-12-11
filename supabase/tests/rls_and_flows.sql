@@ -535,3 +535,20 @@ reset role;
 do $$ begin
   if (public.order_receipt((select receipt_token from public.orders where id = current_setting('test.ret')::uuid))->'order'->>'service') <> 'retouche' then raise exception 'receipt lacks service'; end if;
 end $$;
+
+\echo '-- fabric references typed at the counter'
+select set_config('request.jwt.claims', json_build_object('sub', :sa)::text, false) \g /dev/null
+set role authenticated;
+select set_config('test.fref', public.ensure_fabric_ref('  ab 1234 ')::text, false) \g /dev/null
+do $$ begin
+  if public.ensure_fabric_ref('AB 1234')::text <> current_setting('test.fref') then raise exception 'same reference created twice'; end if;
+end $$;
+select pg_temp.expect_error('select public.ensure_fabric_ref(''   '')', 'invalid_code');
+reset role;
+do $$ begin
+  if not exists (select 1 from public.fabrics where sku = 'AB 1234' and active and available and price_supplement = 0) then raise exception 'reference not created'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error('select public.ensure_fabric_ref(''ZZ-9'')', 'not_allowed');
+reset role;

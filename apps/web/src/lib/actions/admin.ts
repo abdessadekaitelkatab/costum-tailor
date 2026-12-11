@@ -348,6 +348,15 @@ export async function setOrderSchedule(_: AdminState, fd: FormData): Promise<Adm
   revalidatePath(`/${locale}/admin/orders/${s(fd, 'order_id')}`);
   return { ok: t('common.saved') };
 }
+/** A fabric reference typed at the counter: returns the existing fabric or adds it to the list (completed later). */
+export async function ensureFabricRefAction(locale: Locale, sku: string, productId: string): Promise<{ id?: string; sku?: string; error?: string }> {
+  const t = makeT((['fr', 'ar', 'en'].includes(locale) ? locale : 'fr') as Locale);
+  const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
+  const { data, error } = await sb.rpc('ensure_fabric_ref', { p_sku: String(sku ?? '').slice(0, 60), p_product: /^[0-9a-f-]{36}$/i.test(productId) ? productId : null });
+  if (error) return err(t, error.message);
+  revalidatePath(`/${locale}/admin/fabrics`);
+  return { id: data as string, sku: String(sku).trim().replace(/\s+/g, ' ').toUpperCase() };
+}
 export async function staffPlaceRetoucheAction(input: { locale: Locale; customerId: string; lines: { label: string; price: number }[]; atelier: string; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
   const locale = (['fr', 'ar', 'en'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
