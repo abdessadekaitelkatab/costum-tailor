@@ -1,0 +1,38 @@
+name: Supabase auth URLs
+# Points Supabase Auth (password reset / account e-mails) at the platform's address and allows its redirects.
+# Keeps every URL already allowed and only adds the new one. Runs when this file changes on main.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/supabase-auth-urls.yml']
+  workflow_dispatch:
+concurrency: supabase-auth-urls
+jobs:
+  urls:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'mmfxfzmitonkgiyaavkf' }}
+      SITE: https://costumtailor.online
+    steps:
+      - name: Wait until the address answers over HTTPS (new domain + certificate)
+        run: |
+          for i in $(seq 1 40); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/fr/login" || true)
+            echo "try $i: $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "The address does not answer yet"; exit 1
+      - name: Update Site URL and redirect allow-list
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
+          cur=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$api")
+          # only these two fields are read and printed (the config also holds secrets)
+          list=$(echo "$cur" | jq -r '.uri_allow_list // ""')
+          echo "before: site_url=$(echo "$cur" | jq -r '.site_url') allow=$list"
+          new=$(printf '%s' "$list" | tr ',' '\n' | sed '/^$/d' | { cat; echo "$SITE/**"; } | awk '!seen[$0]++' | paste -sd, -)
+          body=$(jq -n --arg s "$SITE" --arg l "$new" '{site_url: $s, uri_allow_list: $l}')
+          after=$(curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d "$body" "$api")
+          echo "after: site_url=$(echo "$after" | jq -r '.site_url') allow=$(echo "$after" | jq -r '.uri_allow_list')"

@@ -24,7 +24,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://mmfxfzmitonkgiyaavkf.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_wRpf5XE7SnQ4BCoGPXgXzw_UtUo5vIo' }}
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://linear-indigo-dog-58.hostingersite.com' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://costumtailor.online' }}
         run: |
           npm install --no-audit --no-fund
           npm run build:ci
