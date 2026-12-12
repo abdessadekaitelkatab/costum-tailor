@@ -59,7 +59,7 @@ export function OrdersTable({ locale, rows, canDelete }: { locale: Locale; rows:
               {o.group && o.groupHref && <Link href={o.groupHref} className="mt-1 inline-flex max-w-full items-center rounded-full border border-gold/50 px-2 py-0.5 text-[11px] text-gold-dark hover:bg-gold/10"><span className="truncate">{o.group}</span></Link>}</td>
             <td data-label={t('common.status')}><span className={`badge max-w-full overflow-hidden text-ellipsis ${TONE[o.statusTone]}`}>{o.statusLabel}</span>
               {o.dueNote && o.dueTone && <span className={`lg:hidden block mt-1 text-[11px] ${DUE_TONE[o.dueTone]}`}>{o.dueNote}</span>}
-              {o.remind && <a href={o.remind} target="_blank" rel="noopener noreferrer" className="mt-1.5 flex w-fit items-center gap-1 rounded-full bg-[#25D366]/15 px-2.5 py-0.5 text-[11px] font-medium text-ink hover:bg-[#25D366]/30">{t('due.remind')} →</a>}</td>
+              {o.remind && <a href={o.remind} target="_blank" rel="noopener noreferrer" className="mt-1.5 flex w-fit ms-auto md:ms-0 items-center gap-1 rounded-full bg-[#25D366]/15 px-2.5 py-0.5 text-[11px] font-medium text-ink hover:bg-[#25D366]/30">{t('due.remind')} →</a>}</td>
             <td className="hidden xl:table-cell whitespace-nowrap">{o.placed}</td>
             <td className="hidden lg:table-cell whitespace-nowrap">{o.due}{o.dueNote && o.dueTone && <span className={`block text-[11px] ${DUE_TONE[o.dueTone]}`}>{o.dueNote}</span>}</td>
             <td data-label={t('common.total')} className="num">{o.total}</td>

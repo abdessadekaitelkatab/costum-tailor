@@ -38,7 +38,7 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
           <h2 className="font-serif text-2xl mb-4">{t('admin.paymentMethods')}</h2>
           <ul className="space-y-2">{pms.map((m) => (
             <li key={m.code}>
-              <label className={`flex items-center gap-3 text-sm ${m.requires_configuration && !m.enabled ? 'text-stone' : ''}`}>
+              <label className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${m.requires_configuration && !m.enabled ? 'text-stone' : ''}`}>
                 <input type="checkbox" name={`pm_${m.code}`} defaultChecked={m.enabled} disabled={m.requires_configuration && !m.enabled} />
                 {lt(m.label, locale)}{m.requires_configuration && <span className="badge">{t('admin.requiresConfig')}</span>}
               </label>
@@ -91,10 +91,10 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
         <section className="card p-6">
           <h2 className="font-serif text-2xl mb-4">{t('admin.hours')}</h2>
           <div className="grid gap-2 max-w-lg">{[1, 2, 3, 4, 5, 6, 0].map((d) => { const h = hours?.find((x) => x.weekday === d); return (
-            <div key={d} className="grid grid-cols-[8rem_1fr_1fr] gap-3 items-center text-sm">
+            <div key={d} className="grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-3 items-center text-sm">
               <span className="capitalize">{day(d)}</span>
-              <input type="time" name={`h_open_${d}`} defaultValue={h?.opens?.slice(0, 5) ?? ''} aria-label={`${day(d)} ${t('admin.open')}`} className="field !min-h-9" />
-              <input type="time" name={`h_close_${d}`} defaultValue={h?.closes?.slice(0, 5) ?? ''} aria-label={`${day(d)} ${t('admin.closeAt')}`} className="field !min-h-9" />
+              <input type="time" name={`h_open_${d}`} defaultValue={h?.opens?.slice(0, 5) ?? ''} aria-label={`${day(d)} ${t('admin.open')}`} className="field !min-h-9 min-w-0 !px-2 sm:!px-3" />
+              <input type="time" name={`h_close_${d}`} defaultValue={h?.closes?.slice(0, 5) ?? ''} aria-label={`${day(d)} ${t('admin.closeAt')}`} className="field !min-h-9 min-w-0 !px-2 sm:!px-3" />
             </div>); })}</div>
           <p className="text-xs text-stone mt-2">{t('admin.closed')} = —</p>
         </section>
@@ -108,7 +108,7 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
             <tr key={s.code}>
               <td className="font-medium">{sName(s.code)}</td>
               <td className="text-xs text-stone">{(transitions ?? []).filter((x) => x.from_status === s.code).map((x) => `${sName(x.to_status)} (${x.allowed_roles.join(', ')})`).join(' · ') || '—'}</td>
-              <td><form action={saveStatus} className="flex items-center gap-3 text-sm"><H locale={locale} /><input type="hidden" name="code" value={s.code} />
+              <td><form action={saveStatus} className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 text-sm"><H locale={locale} /><input type="hidden" name="code" value={s.code} />
                 <label className="flex items-center gap-1"><input type="checkbox" name="notify" defaultChecked={s.notify_customer} />{t('admin.notify')}</label>
                 <label className="flex items-center gap-1"><input type="checkbox" name="visible" defaultChecked={s.customer_visible} />{t('admin.visible')}</label>
                 <button className="btn btn-ghost btn-sm">{t('common.save')}</button></form></td>

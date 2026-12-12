@@ -104,15 +104,15 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-xl">
               <p className="eyebrow">{t('admin.title')}</p>
-              <h1 className="h-display hero text-ivory text-[2.6rem] sm:text-[3.6rem] lg:text-[4.2rem] mt-2">{t('admin.dashboard')}</h1>
+              <h1 className="h-display hero text-ivory text-[2.3rem] sm:text-[3.6rem] lg:text-[4.2rem] mt-2">{t('admin.dashboard')}</h1>
               <p className="text-ivory/80 mt-3 text-[15px]">{hello}{first ? `, ${first}` : ''}. {t('dash.lead')}</p>
             </div>
-            <form className="flex items-center gap-1 rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full overflow-x-auto">
+            <form className="flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto">
               <Icon name="calendar" size={16} className="text-gold-soft ms-2 me-1" />
               {PRESETS.map((p) => <Link key={p} href={`?p=${p}${atQ}`} className={`px-3 py-1.5 rounded-full whitespace-nowrap transition ${preset === p ? 'bg-gold text-ink' : 'text-ivory/75 hover:text-ivory'}`}>{periodLabel[p]}</Link>)}
             </form>
           </div>
-          <nav aria-label={t('work.atelier')} className="flex items-center gap-1 self-start rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full overflow-x-auto -mt-4">
+          <nav aria-label={t('work.atelier')} className="flex flex-wrap sm:flex-nowrap items-center gap-1 self-start rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto -mt-4">
             <Icon name="pin" size={16} className="text-gold-soft ms-2 me-1" />
             {[['', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
               const q = new URLSearchParams({ ...(preset === 'custom' ? { p: 'custom', from, to } : { p: preset }), ...(k ? { at: k } : {}) });

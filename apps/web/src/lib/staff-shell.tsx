@@ -40,7 +40,7 @@ export async function StaffFrame({ locale, v, nav, section, area, children }: { 
     ...((fresh ?? []) as unknown as A[]).map((o) => ({ href: `${base}/${o.id}#f`, title: `${t('shell.newOrder')} · ${o.customer?.full_name ?? '—'}`, meta: `${o.order_number} · ${dt(o.created_at!)}` })),
   ];
   const name = v.full_name || v.email || 'COSTUM TAILOR';
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'CT';
+  const initials = name.split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, '')).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'CT';
   return (
     <StaffShell locale={locale} nav={nav} alerts={alerts} alertsHref={area === 'admin' ? `/${locale}/admin/orders?${(late ?? []).length ? 'd=late' : 'status=received'}` : `/${locale}/workshop`}
       user={{ name, role: lt(role?.name as LText, locale) || v.role, initials }} signOut={signOutAction} searchAction={`/${locale}/admin/search`}
