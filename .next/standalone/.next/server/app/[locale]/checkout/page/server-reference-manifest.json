@@ -1,0 +1,15 @@
+{
+  "node": {
+    "40323f4b196324db899409386efd3f85e3b29a3021": {
+      "workers": {
+        "app/[locale]/checkout/page": {
+          "moduleId": 30022,
+          "async": false
+        }
+      },
+      "exportedName": "placeOrderAction",
+      "filename": "src/lib/actions/orders.ts"
+    }
+  },
+  "edge": {}
+}

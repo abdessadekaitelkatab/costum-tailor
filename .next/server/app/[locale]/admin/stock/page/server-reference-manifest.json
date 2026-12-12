@@ -1,0 +1,75 @@
+{
+  "node": {
+    "403b9a3291a0ae46dae602cfa90747be8d809c4d38": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "signOutAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "600b7346b193c674144a7ba294d4433689d9e48fea": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "forgotAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "6039ee0c92e9d7e10dbce1a90cd7e1678085626b8b": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "signUpAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "6066cac23aa71a6d2b73be5746d520f6700493ccd4": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "signInAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "6089036d647bdb24c7a9acf2ba9ff5a9b87a0ff7e9": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "resetAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "6034917ff6f8bb50e63cd2150ddf4c2cb55483cea9": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "addSupply",
+      "filename": "src/lib/actions/stock.ts"
+    },
+    "6003f762ce64ca55019806aaa2c102bf4162ea19fe": {
+      "workers": {
+        "app/[locale]/admin/stock/page": {
+          "moduleId": 26380,
+          "async": false
+        }
+      },
+      "exportedName": "recordMovement",
+      "filename": "src/lib/actions/stock.ts"
+    }
+  },
+  "edge": {}
+}

@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../src/app/%5Blocale%5D/workshop/template.tsx"],"sourcesContent":["/** Re-mounts on every navigation inside the staff area: a short, smooth fade-in between pages. */\nexport default function Template({ children }: { children: React.ReactNode }) { return <div className=\"page-enter\">{children}</div>; }\n"],"names":["Template","children","className"],"mappings":"AAAgG,IAAA,EAAA,EAAA,CAAA,CAAA,uBACjF,SAASA,AAAS,UAAEC,CAAQ,CAAiC,EAAI,MAAO,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIC,UAAU,sBAAcD,GAAiB"}},
+    {"offset": {"line": 0, "column": 157}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}},
+    {"offset": {"line": 0, "column": 164}, "map": {"version":3,"sources":[],"names":[],"mappings":""}},
+    {"offset": {"line": 0, "column": 192}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

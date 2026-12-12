@@ -1,0 +1,538 @@
+{
+  "app": {
+    "[project]/src/app/[locale]/account/addresses/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/appointments/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/designs/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/measurements/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/measurements/new/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/measurements/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/notifications/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/orders/[number]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/orders/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/account/settings/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/appointments/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/cash/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/[id]/measurements/[pid]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/[id]/measurements/new/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/[id]/order/[slug]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/[id]/order/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/[id]/retouche/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/new/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/customers/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/employees/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/employees/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/fabrics/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/fabrics/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/journal/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/options/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/orders/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/orders/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/planning/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/products/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/products/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/reminders/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/roles/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/search/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/settings/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/stock/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/tailors/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/admin/tailors/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/appointments/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/bag/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/checkout/confirmation/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/checkout/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/collections/[gender]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/customize/[slug]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/fabrics/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/first-password/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/forgot-password/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/login/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/privacy/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/products/[slug]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/reset-password/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/scan/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/signup/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/terms/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/workshop/orders/[id]/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ],
+    "[project]/src/app/[locale]/workshop/page": [
+      "static/media/6f3ab718e3727c1a-s.p.3huc2loe0ie8a.woff2",
+      "static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2",
+      "static/media/4b17ec34145b5025-s.p.1cdo_ayqo8nkw.woff2",
+      "static/media/941d061a2bd9e7fe-s.p.3ik2qu-u9tgho.woff2",
+      "static/media/8a0c322f60e47dd1-s.p.3ihiqn4pviisd.woff2",
+      "static/media/861d9be630ba44be-s.p.0da8nscnv1nkd.woff2",
+      "static/media/851a1125fe719f9c-s.p.28v825rc0jjx9.woff2"
+    ]
+  },
+  "appUsingSizeAdjust": true,
+  "pages": {},
+  "pagesUsingSizeAdjust": false
+}

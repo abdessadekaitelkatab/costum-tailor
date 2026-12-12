@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../.next-internal/server/app/%5Blocale%5D/admin/stock/page/actions.mjs%20%28server%20actions%20loader%29"],"sourcesContent":["export {signOutAction as '403b9a3291a0ae46dae602cfa90747be8d809c4d38'} from 'ACTIONS_MODULE0'\nexport {forgotAction as '600b7346b193c674144a7ba294d4433689d9e48fea'} from 'ACTIONS_MODULE0'\nexport {signUpAction as '6039ee0c92e9d7e10dbce1a90cd7e1678085626b8b'} from 'ACTIONS_MODULE0'\nexport {signInAction as '6066cac23aa71a6d2b73be5746d520f6700493ccd4'} from 'ACTIONS_MODULE0'\nexport {resetAction as '6089036d647bdb24c7a9acf2ba9ff5a9b87a0ff7e9'} from 'ACTIONS_MODULE0'\nexport {addSupply as '6034917ff6f8bb50e63cd2150ddf4c2cb55483cea9'} from 'ACTIONS_MODULE1'\nexport {recordMovement as '6003f762ce64ca55019806aaa2c102bf4162ea19fe'} from 'ACTIONS_MODULE1'\n"],"names":[],"mappings":"AAAA,IAAA,EAAA,EAAA,CAAA,CAAA,OAKA,EAAA,EAAA,CAAA,CAAA"}},
+    {"offset": {"line": 0, "column": 425}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

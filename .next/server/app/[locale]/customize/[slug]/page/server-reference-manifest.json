@@ -1,0 +1,35 @@
+{
+  "node": {
+    "709d667d8d604f17df33ef938a5745aeb1233870af": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "ensureFabricRefAction",
+      "filename": "src/lib/actions/admin.ts"
+    },
+    "40ac1965cf525ee35124c50861280ed7be2fa906d2": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "staffPlaceOrderAction",
+      "filename": "src/lib/actions/admin.ts"
+    },
+    "40d0fe4d2339b2a6bff8fc0aa751c54ea502b07d18": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "addOrderPieceAction",
+      "filename": "src/lib/actions/order-pieces.ts"
+    }
+  },
+  "edge": {}
+}

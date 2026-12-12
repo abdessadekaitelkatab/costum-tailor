@@ -1,0 +1,3 @@
+module.exports=[25208,a=>{"use strict";var b=a.i(64874),c=a.i(60074);a.S([b,"403b9a3291a0ae46dae602cfa90747be8d809c4d38,g,600b7346b193c674144a7ba294d4433689d9e48fea,E,6039ee0c92e9d7e10dbce1a90cd7e1678085626b8b,L,6066cac23aa71a6d2b73be5746d520f6700493ccd4,x",0,c,"607ead3eae6169c1a2c88cf3e77fa454379a5cee0a,A",0,b,"6089036d647bdb24c7a9acf2ba9ff5a9b87a0ff7e9,X"],25208)}];
+
+//# sourceMappingURL=_next-internal_server_app_%5Blocale%5D_workshop_page_actions_mjs_0p2djr7-0obks._.js.map

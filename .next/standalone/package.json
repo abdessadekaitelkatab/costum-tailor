@@ -1,0 +1,37 @@
+{
+  "name": "costum-tailor-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:ci": "next build",
+    "build": "node -e \"require('fs').existsSync('.next/BUILD_ID')||process.exit(1)\" && echo 'Using the build made in GitHub Actions'",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "exceljs": "4.4.0",
+    "next": "^16.5.0",
+    "nodemailer": "^7.0.13",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
