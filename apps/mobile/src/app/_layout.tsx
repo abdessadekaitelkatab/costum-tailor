@@ -1,19 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppProvider, useApp } from '@/lib/app';
-import { C, serif } from '@/lib/theme';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-function Nav() {
-  const { t } = useApp();
-  return (
-    <Stack screenOptions={{ headerTintColor: C.ink, headerStyle: { backgroundColor: C.paper }, headerTitleStyle: { fontFamily: serif }, contentStyle: { backgroundColor: C.paper }, headerBackTitle: t('common.back') }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="product/[slug]" options={{ title: '' }} />
-      <Stack.Screen name="order/[number]" options={{ title: '' }} />
-      <Stack.Screen name="login" options={{ title: t('nav.signIn'), presentation: 'modal' }} />
-    </Stack>
-  );
-}
+/** The app is the COSTUM TAILOR platform itself (staff dashboard, workshop, client account), shown full screen. */
 export default function RootLayout() {
-  return <AppProvider><StatusBar style="dark" /><Nav /></AppProvider>;
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F7F4EE' } }} />
+    </SafeAreaProvider>
+  );
 }
