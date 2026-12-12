@@ -7,6 +7,7 @@ import { AdminHeader, StatusBadge } from '@/components/admin-bits';
 import { Empty } from '@/components/ui';
 import { WorkTags } from '@/components/order-parts';
 import { MyEarnings } from '@/components/my-earnings';
+import { ChipNav } from '@/components/chip-nav';
 
 type Task = { id: string; status: string; due_date: string | null; order: { id: string; order_number: string; status: string; estimated_completion: string | null; items: { product_snapshot: { name: LText }; fabric_snapshot: { sku: string; name?: LText } }[] } | null };
 
@@ -50,9 +51,7 @@ export default async function Workshop({ params, searchParams }: { params: Promi
           <Link href="?all=0" className="chip">{t('workshop.myOrders')}</Link>
           <Link href="?" className="chip is-on">{t('workshop.allOrders')} ({orders.length})</Link>
           <span className="w-px bg-line mx-1" aria-hidden />
-          {[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => (
-            <Link key={k} href={`?at=${k}`} className={`chip ${(k === 'all' ? !at : at === k) ? 'is-on' : ''}`}>{label}</Link>
-          ))}
+          <ChipNav variant="chip" className="contents" items={[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k, href: `?at=${k}`, label, on: k === 'all' ? !at : at === k }))} />
         </nav>
         {orders.length === 0 ? <Empty>{t('workshop.emptyAll')}</Empty> : (
           <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{orders.map((o) => { const due = o.due_at ?? o.estimated_completion; const late = due && due.slice(0, 10) < today; return (

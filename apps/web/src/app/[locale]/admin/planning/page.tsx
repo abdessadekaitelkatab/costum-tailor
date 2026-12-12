@@ -6,6 +6,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader } from '@/components/admin-bits';
 import { Icon } from '@/components/lux-icons';
 import { PlanningWeek, type PlanEntry as Entry } from '@/components/planning-week';
+import { ChipNav } from '@/components/chip-nav';
 
 type Who = { full_name: string | null; atelier?: string | null } | null;
 type Ord = { id: string; order_number: string; status: string; atelier: string | null; service: string; fitting_at: string | null; estimated_completion: string | null; customer: Who };
@@ -59,12 +60,7 @@ export default async function Planning({ params, searchParams }: { params: Promi
           <Link href={link(addDays(ws, 7))} className="icon-btn border border-line bg-white" aria-label={t('due.nextWeek')}><Icon name="arrow" size={16} className="rtl:rotate-180" /></Link>
           {ws !== weekStart(today) && <Link href={link(today)} className="btn btn-ghost btn-sm">{t('due.thisWeek')}</Link>}
         </nav>
-        <nav className="flex flex-wrap items-center gap-2" aria-label={t('work.atelier')}>
-          {[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
-            const on = k === 'all' ? !at : at === k;
-            return <Link key={k} href={link(ws, k)} className={`rounded-full border px-3.5 py-1.5 text-sm transition ${on ? 'bg-ink text-ivory border-ink' : 'bg-white border-line hover:border-gold'}`}>{label}</Link>;
-          })}
-        </nav>
+        <ChipNav label={t('work.atelier')} items={[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k, href: link(ws, k), label, on: k === 'all' ? !at : at === k }))} />
       </div>
       <p className="text-sm text-stone mb-4 flex flex-wrap gap-x-5 gap-y-1">
         <span><span className="num text-ink">{counts.fitting}</span> {t('due.fittings').toLowerCase()}</span>

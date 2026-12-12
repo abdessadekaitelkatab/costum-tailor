@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '@ct/shared';
 import { Icon } from './lux-icons';
 import { Toaster } from './lux-ui';
+import { startNavProgress } from './nav-progress';
 
 export interface ShellNavItem { href: string; label: string; icon: string; exact?: boolean; badge?: number; accent?: boolean }
 export interface ShellAlert { href: string; title: string; meta: string; tone?: 'danger' }
@@ -85,7 +86,7 @@ function SearchBox({ action, label, placeholder }: { action: string; label: stri
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, []);
   return (
-    <form role="search" className="search-pill hidden md:flex w-full max-w-[420px]" onSubmit={(e) => { e.preventDefault(); const q = ref.current?.value.trim(); if (q) router.push(`${action}?q=${encodeURIComponent(q)}`); }}>
+    <form role="search" className="search-pill hidden md:flex w-full max-w-[420px]" onSubmit={(e) => { e.preventDefault(); const q = ref.current?.value.trim(); if (q) { startNavProgress(); router.push(`${action}?q=${encodeURIComponent(q)}`); } }}>
       <Icon name="search" size={18} className="text-stone shrink-0" />
       <input ref={ref} name="q" type="search" placeholder={placeholder} aria-label={label} className="bg-transparent outline-none flex-1 min-w-0 text-sm placeholder:text-stone/80" />
       <kbd className="hidden lg:inline text-[11px] text-stone/80 font-sans">⌘ K</kbd>

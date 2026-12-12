@@ -44,7 +44,7 @@ export async function proxy(req: NextRequest) {
         },
       },
     });
-    await sb.auth.getUser();
+    await sb.auth.getClaims();   // refreshes an expired session; verified locally, no auth-server call per click
   }
   return res;
 }

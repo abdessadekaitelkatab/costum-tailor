@@ -1,5 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Form from 'next/form';
+import { usePathname } from 'next/navigation';
 
 /* ---------- Toasts: call toast('Saved') from any client component; <Toaster/> lives in the staff shell. ---------- */
 type Tone = 'ok' | 'error' | 'info';
@@ -84,7 +86,18 @@ export function downloadCsv(name: string, rows: (string | number | null | undefi
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+/** GET form (filters, search, dates) that moves to the new results without reloading the whole page. */
+export function NavForm({ children, className, autoSelect }: { children: React.ReactNode; className?: string; autoSelect?: boolean }) {
+  const path = usePathname();
+  return (
+    <Form action={path} scroll={false} className={className}
+      onChange={autoSelect ? (e) => { if ((e.target as HTMLElement).tagName === 'SELECT') (e.currentTarget as HTMLFormElement).requestSubmit(); } : undefined}>
+      {children}
+    </Form>
+  );
+}
+
 /** GET filter form: a change in any <select> applies the filters at once (the search field applies on Enter). */
 export function FilterForm({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <form className={className} onChange={(e) => { if ((e.target as HTMLElement).tagName === 'SELECT') (e.currentTarget as HTMLFormElement).requestSubmit(); }}>{children}</form>;
+  return <NavForm className={className} autoSelect>{children}</NavForm>;
 }

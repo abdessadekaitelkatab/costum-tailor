@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { ATELIERS, formatMoney, makeT, type Locale, type TKey } from '@ct/shared';
 import { staffPlaceRetoucheAction } from '@/lib/actions/admin';
 import { Icon } from '@/components/lux-icons';
+import { startNavProgress } from './nav-progress';
 
 const num = (x: string) => { const v = Number(x.replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
 
@@ -35,7 +36,7 @@ export function RetoucheForm({ locale, customerId, atelier: initialAtelier, paym
     const r = await staffPlaceRetoucheAction({ locale, customerId, lines: filled.map((l) => ({ label: l.label.trim(), price: num(l.price) })), atelier, payment, notes, delivery, address, city, fittingAt, dueAt, advance: num(advance) });
     setBusy(false);
     if (r.error) { setMsg(r.error); return; }
-    router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
+    startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
   }
 
   return (

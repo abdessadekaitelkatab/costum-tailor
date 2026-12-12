@@ -12,6 +12,7 @@ import { addOrderPieceAction } from '@/lib/actions/order-pieces';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
+import { startNavProgress } from './nav-progress';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
 export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
@@ -165,14 +166,14 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
       const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf });
       setPlacing(false);
       if (a.error) { setMsg(a.error); return; }
-      router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1`);
+      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1`);
       return;
     }
     const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: piece, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
       clientFabric: cf, group });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
-    router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
+    startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
   }
   async function saveDesign() {
     const sb = supabaseBrowser();

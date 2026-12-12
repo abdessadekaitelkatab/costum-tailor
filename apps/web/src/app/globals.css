@@ -132,6 +132,10 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .6rem; padding: 3.5rem 1.5rem; border: 1px dashed #D9CEBC; border-radius: var(--radius-lux); background: #FBF8F3; }
 }
 @keyframes shimmer { to { transform: translateX(100%); } }
+/* top loading bar (NavProgress) */
+.nav-progress-run { width: 85%; animation: nav-run 3s cubic-bezier(.08,.82,.17,1) both; }
+.nav-progress-done { width: 100%; opacity: 0; transition: width .2s ease-out, opacity .3s ease .15s; }
+@keyframes nav-run { from { width: 0; } 10% { width: 30%; } to { width: 85%; } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

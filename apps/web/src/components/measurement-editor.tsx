@@ -6,6 +6,7 @@ import { groupByMeasure } from '@ct/shared';
 import { checkMeasurement, displayValue, lt, makeT, parseInput, toUnit } from '@ct/shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { MeasureFigure } from './measure-figure';
+import { startNavProgress } from './nav-progress';
 
 interface Props { locale: Locale; profile: MeasurementProfile; definitions: MeasurementDefinition[]; values: Record<string, number>; unit: Unit; focusParts?: Part[] | null; next?: string | null; defaultMode?: 'manual' | 'guided' }
 
@@ -50,7 +51,7 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
     if (r1.error || r2.error || r3.error) return setState('error');
     setState('saved'); setConfirming(false);
     router.refresh();
-    if (next) router.push(next);
+    if (next) { startNavProgress(); router.push(next); }
   }
 
   const field = (d: MeasurementDefinition, big = false) => {

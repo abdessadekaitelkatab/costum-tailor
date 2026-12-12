@@ -9,6 +9,8 @@ import { ExpenseForm } from '@/components/expense-form';
 import { CloseCashForm } from '@/components/close-cash-form';
 import { ConfirmButton } from '@/components/forms';
 import { deleteExpense } from '@/lib/actions/cash';
+import { ChipNav } from '@/components/chip-nav';
+import { NavForm } from '@/components/lux-ui';
 
 type Pay = { id: string; kind: string; method: string; amount: number; created_at: string; order: { id: string; order_number: string; customer: { full_name: string | null } | null } | null; by: { full_name: string | null } | null };
 type Exp = { id: string; category: string; label: string; amount: number; method: string; spent_on: string; note: string | null; receipt_path: string | null; by: { full_name: string | null } | null };
@@ -36,15 +38,10 @@ export default async function Cash({ params, searchParams }: { params: Promise<{
   const href = (o: Record<string, string>) => `?${new URLSearchParams(o)}`;
   const tabs = (
     <nav className="flex flex-wrap items-center justify-between gap-3 mb-5">
-      <div className="flex items-center gap-1 rounded-full border border-line bg-white p-1 text-sm">
-        {[['', t('caisse.day')], ['month', t('caisse.month')]].map(([k, label]) => <Link key={k || 'day'} href={href({ ...(k ? { v: k } : {}), ...(at ? { at } : {}) })} className={`px-4 py-1.5 rounded-full transition ${(k === 'month') === monthView ? 'bg-ink text-ivory' : 'hover:text-gold-dark'}`}>{label}</Link>)}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {[...(monthView ? [['all', t('work.allAteliers')] as const] : []), ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
-          const on = k === 'all' ? !at : at === k;
-          return <Link key={k} href={href({ ...(monthView ? { v: 'month', ...(sp.m ? { m: sp.m } : {}) } : sp.day ? { day: sp.day } : {}), at: k })} className={`rounded-full border px-3.5 py-1.5 text-sm transition ${on ? 'bg-ink text-ivory border-ink' : 'bg-white border-line hover:border-gold'}`}>{label}</Link>;
-        })}
-      </div>
+      <ChipNav variant="seg" className="flex items-center gap-1 rounded-full border border-line bg-white p-1 text-sm" items={[['day', t('caisse.day')], ['month', t('caisse.month')]].map(([k, label]) => ({ key: k,
+        href: href({ ...(k === 'month' ? { v: k } : {}), ...(at ? { at } : {}) }), label, on: (k === 'month') === monthView }))} />
+      <ChipNav label={t('work.atelier')} items={[...(monthView ? [['all', t('work.allAteliers')] as const] : []), ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k,
+        href: href({ ...(monthView ? { v: 'month', ...(sp.m ? { m: sp.m } : {}) } : sp.day ? { day: sp.day } : {}), at: k }), label, on: k === 'all' ? !at : at === k }))} />
     </nav>
   );
 
@@ -108,7 +105,7 @@ export default async function Cash({ params, searchParams }: { params: Promise<{
         <p className="font-serif text-2xl px-1 capitalize">{formatDate(day, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
         {day < today && <Link href={href({ day: addDays(day, 1), at })} className="icon-btn border border-line bg-white" aria-label={t('caisse.nextDay')}><Icon name="arrow" size={16} className="rtl:rotate-180" /></Link>}
         {day !== today && <Link href={href({ at })} className="btn btn-ghost btn-sm">{t('caisse.today')}</Link>}
-        <form className="ms-auto flex items-center gap-2"><input type="hidden" name="at" value={at} /><input type="date" name="day" max={today} defaultValue={day} className="field !min-h-10 !w-auto" aria-label={t('caisse.date')} /><button className="btn btn-ghost btn-sm">OK</button></form>
+        <NavForm className="ms-auto flex items-center gap-2"><input type="hidden" name="at" value={at} /><input type="date" name="day" max={today} defaultValue={day} className="field !min-h-10 !w-auto" aria-label={t('caisse.date')} /><button className="btn btn-ghost btn-sm">OK</button></NavForm>
       </div>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 mb-3">
         {tiles.map(([k, n]) => <div key={k} className="card p-4 sm:p-5"><p className="text-sm text-stone">{t(k)}</p><p className="num font-light text-2xl sm:text-3xl mt-1">{money(n)}</p></div>)}

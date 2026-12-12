@@ -9,6 +9,8 @@ import { WaSend } from '@/components/wa-send';
 import { CampaignList } from '@/components/campaign-list';
 import { waNumber } from '@/lib/phone';
 import { CAMPAIGN_MONTHS, campaignFilter, loadCampaign } from '@/lib/reminders';
+import { ChipNav } from '@/components/chip-nav';
+import { NavForm } from '@/components/lux-ui';
 
 const TABS = ['today', 'birthdays', 'reviews', 'campaign'] as const;
 type Tab = (typeof TABS)[number];
@@ -121,17 +123,12 @@ export default async function Reminders({ params, searchParams }: { params: Prom
         <nav className="flex flex-wrap gap-1 rounded-full border border-line bg-white p-1" aria-label={t('remind.title')}>
           {TABS.map((k) => <Link key={k} href={link({ tab: k })} aria-current={tab === k ? 'page' : undefined} className={`rounded-full px-4 py-1.5 text-sm transition ${tab === k ? 'bg-ink text-ivory' : 'hover:text-gold-dark'}`}>{t(`remind.${k}`)}</Link>)}
         </nav>
-        <nav className="flex flex-wrap items-center gap-2" aria-label={t('work.atelier')}>
-          {[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
-            const on = k === 'all' ? !at : at === k;
-            return <Link key={k} href={link({ at: k })} className={`rounded-full border px-3.5 py-1.5 text-sm transition ${on ? 'bg-ink text-ivory border-ink' : 'bg-white border-line hover:border-gold'}`}>{label}</Link>;
-          })}
-        </nav>
+        <ChipNav label={t('work.atelier')} items={[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k, href: link({ at: k }), label, on: k === 'all' ? !at : at === k }))} />
       </div>
 
       {tab === 'campaign' ? (
         <div className="grid xl:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
-          <form className="card p-5 space-y-4" method="get">
+          <NavForm className="card p-5 space-y-4">
             <input type="hidden" name="tab" value="campaign" /><input type="hidden" name="at" value={f.at || 'all'} />
             <p className="text-sm text-stone">{t('remind.campaignLead')}</p>
             <div><label className="label" htmlFor="c-svc">{t('work.service')}</label>
@@ -142,7 +139,7 @@ export default async function Reminders({ params, searchParams }: { params: Prom
               <select id="c-m" name="months" defaultValue={String(f.months)} className="field">{CAMPAIGN_MONTHS.map((m) => <option key={m} value={m}>{m ? t('remind.months', { n: m }) : t('remind.anyTime')}</option>)}</select></div>
             <button className="btn btn-primary btn-sm w-full">{t('remind.show')}</button>
             {can(v, 'customers.view') && <a href={exportHref} className="btn btn-ghost btn-sm w-full">{t('remind.export')}</a>}
-          </form>
+          </NavForm>
           <CampaignList locale={locale} rows={campaign.map((r) => ({ id: r.id, name: r.name, wa: waNumber(r.phone), meta: isAtelier(r.atelier) ? t(`work.${r.atelier}`) : '', orders: r.orders, spent: r.spent, last: r.last, tier: r.tier, sent: sentLabel('campaign', r.id) }))} />
         </div>
       ) : (

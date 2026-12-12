@@ -7,6 +7,8 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AreaChart, Bars, Kpi, StatusBadge } from '@/components/admin-bits';
 import { Icon } from '@/components/lux-icons';
 import { SourceIcon } from '@/components/source-picker';
+import { ChipNav } from '@/components/chip-nav';
+import { NavForm } from '@/components/lux-ui';
 
 interface Stats {
   revenue: number; booked_value: number; orders: number; pending: number; in_production: number; completed: number; cancelled: number; customers: number; returning_customers: number;
@@ -107,18 +109,14 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
               <h1 className="h-display hero text-ivory text-[2.3rem] sm:text-[3.6rem] lg:text-[4.2rem] mt-2">{t('admin.dashboard')}</h1>
               <p className="text-ivory/80 mt-3 text-[15px]">{hello}{first ? `, ${first}` : ''}. {t('dash.lead')}</p>
             </div>
-            <form className="flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto">
-              <Icon name="calendar" size={16} className="text-gold-soft ms-2 me-1" />
-              {PRESETS.map((p) => <Link key={p} href={`?p=${p}${atQ}`} className={`px-3 py-1.5 rounded-full whitespace-nowrap transition ${preset === p ? 'bg-gold text-ink' : 'text-ivory/75 hover:text-ivory'}`}>{periodLabel[p]}</Link>)}
-            </form>
+            <ChipNav variant="dark" label={t('dash.period')} className="flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto"
+              before={<Icon name="calendar" size={16} className="text-gold-soft ms-2 me-1" />}
+              items={PRESETS.map((p) => ({ key: p, href: `?p=${p}${atQ}`, label: periodLabel[p], on: preset === p }))} />
           </div>
-          <nav aria-label={t('work.atelier')} className="flex flex-wrap sm:flex-nowrap items-center gap-1 self-start rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto -mt-4">
-            <Icon name="pin" size={16} className="text-gold-soft ms-2 me-1" />
-            {[['', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
-              const q = new URLSearchParams({ ...(preset === 'custom' ? { p: 'custom', from, to } : { p: preset }), ...(k ? { at: k } : {}) });
-              return <Link key={k || 'all'} href={`?${q}`} className={`px-3 py-1.5 rounded-full whitespace-nowrap transition ${at === k ? 'bg-gold text-ink' : 'text-ivory/75 hover:text-ivory'}`}>{label}</Link>;
-            })}
-          </nav>
+          <ChipNav variant="dark" label={t('work.atelier')} className="flex flex-wrap sm:flex-nowrap items-center gap-1 self-start rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto -mt-4"
+            before={<Icon name="pin" size={16} className="text-gold-soft ms-2 me-1" />}
+            items={[['', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k || 'all',
+              href: `?${new URLSearchParams({ ...(preset === 'custom' ? { p: 'custom', from, to } : { p: preset }), ...(k ? { at: k } : {}) })}`, label, on: at === k }))} />
           <div className="flex flex-wrap items-center gap-2">
             {can(v, 'measurements.manage') && <Link href={`/${locale}/admin/customers/new`} className="btn btn-gold btn-sm"><Icon name="plus" size={15} strokeWidth={1.8} />{t('shop.newClient')}</Link>}
             {can(v, 'orders.view_all') && <Link href={`/${locale}/admin/orders`} className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold">{t('admin.orders')}<Icon name="arrow" size={14} /></Link>}
@@ -151,14 +149,14 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       {preset === 'custom' || analytics ? (
         <details className="mb-6 group" open={preset === 'custom'}>
           <summary className="text-xs uppercase tracking-[0.16em] text-stone cursor-pointer hover:text-ink inline-flex items-center gap-2"><Icon name="calendar" size={15} />{t('dash.customRange')}</summary>
-          <form className="flex flex-wrap items-end gap-3 mt-3">
+          <NavForm className="flex flex-wrap items-end gap-3 mt-3">
             <label className="text-xs text-stone">{t('admin.fromDate')}<input type="date" name="from" defaultValue={from} className="field !min-h-10 mt-1" /></label>
             <label className="text-xs text-stone">{t('admin.toDate')}<input type="date" name="to" defaultValue={to} className="field !min-h-10 mt-1" /></label>
             <input type="hidden" name="p" value="custom" />
             {at && <input type="hidden" name="at" value={at} />}
             <button className="btn btn-primary btn-sm">{t('admin.apply')}</button>
             <a href={`/api/admin/export?kind=orders&from=${from}&to=${to}&locale=${locale}${atQ}`} className="btn btn-ghost btn-sm">{t('admin.exportCsv')}</a>
-          </form>
+          </NavForm>
         </details>
       ) : null}
 

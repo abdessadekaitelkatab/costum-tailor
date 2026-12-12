@@ -5,6 +5,7 @@ import { can, requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader, StatusBadge } from '@/components/admin-bits';
 import { Icon } from '@/components/lux-icons';
+import { NavForm } from '@/components/lux-ui';
 
 /** Global search from the top bar: clients (name, e-mail, phone), orders (number or client) and fabrics. */
 export default async function Search({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ q?: string }> }) {
@@ -30,7 +31,7 @@ export default async function Search({ params, searchParams }: { params: Promise
   return (
     <div>
       <AdminHeader eyebrow={t('common.search')} title={q ? `« ${q} »` : t('common.search')} lead={go ? t('search.results', { n: total }) : t('search.hint')} />
-      <form className="search-pill !bg-white !border-line max-w-xl mb-8"><Icon name="search" size={17} className="text-stone" /><input name="q" defaultValue={q} autoFocus className="bg-transparent outline-none flex-1 text-sm" placeholder={t('shell.searchPh')} aria-label={t('common.search')} /></form>
+      <NavForm className="search-pill !bg-white !border-line max-w-xl mb-8"><Icon name="search" size={17} className="text-stone" /><input name="q" defaultValue={q} autoFocus className="bg-transparent outline-none flex-1 text-sm" placeholder={t('shell.searchPh')} aria-label={t('common.search')} /></NavForm>
       {go && total === 0 && <div className="empty-state"><Icon name="search" size={26} className="text-gold" /><p className="font-serif text-2xl">{t('search.none')}</p></div>}
       <div className="grid xl:grid-cols-2 gap-5">
         {(people?.length ?? 0) > 0 && <section className={box}><p className={head}><Icon name="customers" size={16} />{t('admin.customers')}</p>

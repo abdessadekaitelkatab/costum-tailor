@@ -6,6 +6,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader } from '@/components/admin-bits';
 import { Icon } from '@/components/lux-icons';
 import { MovementForm, SupplyForm } from '@/components/stock-forms';
+import { NavForm } from '@/components/lux-ui';
 
 type Fab = { id: string; sku: string; name: LText; composition: string; is_client?: boolean; inventory: { meters_in_stock: number; reorder_level: number; cost_per_meter: number | null } | { meters_in_stock: number; reorder_level: number; cost_per_meter: number | null }[] | null };
 type Sup = { id: string; name: string; category: string; unit: string; quantity: number; reorder_level: number; unit_cost: number | null; active: boolean; supplier: { name: string } | null };
@@ -62,9 +63,9 @@ export default async function Stock({ params, searchParams }: { params: Promise<
       {tab === 'fabrics' && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <section className="card overflow-hidden">
-            <form className="p-4 border-b hairline"><input type="hidden" name="tab" value="fabrics" />
+            <NavForm className="p-4 border-b hairline"><input type="hidden" name="tab" value="fabrics" />
               <div className="relative"><Icon name="search" size={17} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-stone pointer-events-none" />
-                <input name="q" type="search" defaultValue={term} placeholder={t('stock.refPh')} className="field !min-h-11 !ps-10" aria-label={t('common.search')} /></div></form>
+                <input name="q" type="search" defaultValue={term} placeholder={t('stock.refPh')} className="field !min-h-11 !ps-10" aria-label={t('common.search')} /></div></NavForm>
             <table className="table table-fixed">
               <thead><tr><th>{t('stock.ref')}</th><th className="w-[7.5rem] !text-end">{t('stock.inStock')}</th><th className="hidden md:table-cell w-[7.5rem] !text-end">{t('stock.reorder')}</th><th className="hidden lg:table-cell w-[8rem] !text-end">{t('stock.cost')}</th><th className="hidden sm:table-cell w-[8.5rem] !text-end">{t('stock.value')}</th></tr></thead>
               <tbody>{shownF.slice(0, 300).map((f) => { const i = inv(f); const low = lowF.includes(f); return (

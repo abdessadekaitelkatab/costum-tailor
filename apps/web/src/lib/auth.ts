@@ -9,13 +9,17 @@ export interface Viewer { id: string; email: string | null; full_name: string | 
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const sb = await supabaseServer();
   if (!sb) return null;
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return null;
-  const { data: p } = await sb.from('profiles').select('id,email,full_name,role,locale,unit_pref').eq('id', user.id).single();
-  if (!p) return null;
-  const { data: perms } = await sb.from('role_permissions').select('permission').eq('role', p.role);
-  const { data: role } = await sb.from('roles').select('is_staff').eq('code', p.role).single();
-  return { ...p, permissions: (perms ?? []).map((r) => r.permission as Permission), isStaff: Boolean(role?.is_staff) } as Viewer;
+  // getClaims checks the signed session token locally (no call to the auth server on every page, unlike getUser)
+  const { data: auth } = await sb.auth.getClaims();
+  const uid = auth?.claims?.sub;
+  if (!uid) return null;
+  // profile, role and permissions in one request
+  const { data } = await sb.from('profiles')
+    .select('id,email,full_name,role,locale,unit_pref, role_info:roles!profiles_role_fkey(is_staff, perms:role_permissions(permission))')
+    .eq('id', uid).single();
+  if (!data) return null;
+  const { role_info, ...p } = data as unknown as Omit<Viewer, 'permissions' | 'isStaff'> & { role_info: { is_staff: boolean; perms: { permission: string }[] } | null };
+  return { ...p, permissions: (role_info?.perms ?? []).map((r) => r.permission as Permission), isStaff: Boolean(role_info?.is_staff) } as Viewer;
 });
 
 export async function requireViewer(locale: Locale, next?: string) {

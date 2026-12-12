@@ -6,6 +6,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { AdminHeader, H } from '@/components/admin-bits';
 import { Empty } from '@/components/ui';
 import { updateAppointment } from '@/lib/actions/admin';
+import { ChipNav } from '@/components/chip-nav';
 
 const STATUSES = ['booked', 'confirmed', 'completed', 'cancelled', 'no_show'] as const;
 type Row = { id: string; kind: string; starts_at: string; status: string; customer_note: string | null; customer: { id: string; full_name: string | null; phone: string | null } | null; order: { id: string; order_number: string } | null };
@@ -39,12 +40,7 @@ export default async function AdminAppointments({ params, searchParams }: { para
           <Link href={`?${new URLSearchParams(sp.at ? { at: sp.at } : {})}`} className={`btn btn-sm ${past ? 'btn-ghost' : 'btn-primary'}`}>{t('admin.upcoming')}</Link>
           <Link href={link({ past: '1' })} className={`btn btn-sm ${past ? 'btn-primary' : 'btn-ghost'}`}>{t('admin.past')}</Link>
         </nav>
-        <nav className="flex flex-wrap items-center gap-2" aria-label={t('work.atelier')}>
-          {[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => {
-            const on = k === 'all' ? !at : at === k;
-            return <Link key={k} href={link({ at: k })} className={`rounded-full border px-3.5 py-1.5 text-sm transition ${on ? 'bg-ink text-ivory border-ink' : 'bg-white border-line hover:border-gold'}`}>{label}</Link>;
-          })}
-        </nav>
+        <ChipNav label={t('work.atelier')} items={[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k, href: link({ at: k }), label, on: k === 'all' ? !at : at === k }))} />
       </div>
       {rows.length === 0 ? <Empty>{t('account.noAppointments')}</Empty> : (
         <ul className="space-y-3">{rows.map((a) => (
