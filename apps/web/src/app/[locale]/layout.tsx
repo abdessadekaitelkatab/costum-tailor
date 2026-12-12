@@ -17,7 +17,9 @@ export function generateStaticParams() { return LOCALES.map((locale) => ({ local
 export const viewport: Viewport = { themeColor: '#111111', width: 'device-width', initialScale: 1 };
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { t } = await i18n(params);
-  return { title: { default: 'COSTUM TAILOR', template: '%s · COSTUM TAILOR' }, description: t('home.heroLead'), icons: { icon: [{ url: '/brand/icon-64.png', sizes: '64x64' }, { url: '/icon.svg' }], apple: '/brand/apple-icon.png' } };
+  return { title: { default: 'COSTUM TAILOR', template: '%s · COSTUM TAILOR' }, description: t('home.heroLead'), icons: { icon: [{ url: '/brand/icon-64.png', sizes: '64x64' }, { url: '/icon.svg' }], apple: '/brand/apple-icon.png' },
+    // opens full screen, like an app, once added to the iPad / iPhone home screen
+    appleWebApp: { capable: true, title: 'Costum Tailor', statusBarStyle: 'black' } };
 }
 
 export default async function LocaleLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
