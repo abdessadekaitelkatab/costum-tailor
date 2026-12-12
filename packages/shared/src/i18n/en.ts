@@ -86,7 +86,7 @@ export const en: Dict = {
     title: 'Book an appointment', kind: 'Reason', consultation: 'Advice & fabric choice', measurement: 'Measurements', fitting: 'Fitting', pickup: 'Pick-up',
     day: 'Day', slots: 'Available slots', noSlots: 'No slots that day.', book: 'Book', booked: 'Appointment booked.', note: 'Message (optional)', order: 'Related order',
   },
-  auth: {
+  auth: { linkInvalid: 'This link is no longer valid (expired or already used). Ask for a new link below.', newLink: 'Get a new link', checkingLink: 'Checking the link…',
     signInTitle: 'Sign in', signUpTitle: 'Create an account', email: 'Email', password: 'Password', fullName: 'Full name', phone: 'Phone',
     signIn: 'Sign in', signUp: 'Create my account', forgot: 'Forgot your password?', noAccount: 'No account yet?', haveAccount: 'Already have an account?',
     resetTitle: 'Reset your password', resetSend: 'Send the link', resetSent: 'If an account exists, a reset link has been sent.',

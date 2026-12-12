@@ -86,7 +86,7 @@ export const ar: Dict = {
     title: 'حجز موعد', kind: 'السبب', consultation: 'نصيحة واختيار الثوب', measurement: 'أخذ المقاسات', fitting: 'قياس تجريبي', pickup: 'استلام',
     day: 'اليوم', slots: 'المواعيد المتاحة', noSlots: 'لا توجد مواعيد في هذا اليوم.', book: 'حجز', booked: 'تم حجز الموعد.', note: 'رسالة (اختياري)', order: 'الطلب المرتبط',
   },
-  auth: {
+  auth: { linkInvalid: 'هذا الرابط لم يعد صالحاً (انتهت صلاحيته أو استُعمل من قبل). اطلب رابطاً جديداً أسفله.', newLink: 'الحصول على رابط جديد', checkingLink: 'جارٍ التحقق من الرابط…',
     signInTitle: 'تسجيل الدخول', signUpTitle: 'إنشاء حساب', email: 'البريد الإلكتروني', password: 'كلمة السر', fullName: 'الاسم الكامل', phone: 'الهاتف',
     signIn: 'دخول', signUp: 'إنشاء حسابي', forgot: 'نسيت كلمة السر؟', noAccount: 'ليس لديك حساب؟', haveAccount: 'لديك حساب؟',
     resetTitle: 'إعادة تعيين كلمة السر', resetSend: 'إرسال الرابط', resetSent: 'إذا كان الحساب موجودا، فقد أرسلنا رابط إعادة التعيين.',

@@ -34,7 +34,7 @@ export function AuthForm({ kind, locale, next }: { kind: Kind; locale: Locale; n
       <div className="mt-8 text-sm text-center space-y-2 text-stone">
         {kind === 'signin' && <><p><Link className="underline" href={`/${locale}/forgot-password`}>{t('auth.forgot')}</Link></p><p>{t('auth.noAccount')} <Link className="underline text-ink" href={`/${locale}/signup${next ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('auth.signUp')}</Link></p></>}
         {kind === 'signup' && <p>{t('auth.haveAccount')} <Link className="underline text-ink" href={`/${locale}/login`}>{t('auth.signIn')}</Link></p>}
-        {kind === 'reset' && state?.ok && <p><Link className="underline text-ink" href={`/${locale}/account`}>{t('nav.account')}</Link></p>}
+        {kind === 'reset' && state?.ok && <p><Link className="btn btn-gold w-full" href={`/${locale}`}>{t('nav.account')}</Link></p>}
       </div>
     </div>
   );

@@ -86,7 +86,7 @@ export const de: Dict = {
     title: 'Termin vereinbaren', kind: 'Anlass', consultation: 'Beratung & Stoffwahl', measurement: 'Maßnehmen', fitting: 'Anprobe', pickup: 'Abholung',
     day: 'Tag', slots: 'Freie Zeiten', noSlots: 'An diesem Tag keine freien Zeiten.', book: 'Buchen', booked: 'Termin gebucht.', note: 'Nachricht (optional)', order: 'Zugehörige Bestellung',
   },
-  auth: {
+  auth: { linkInvalid: 'Dieser Link ist nicht mehr gültig (abgelaufen oder bereits benutzt). Fordern Sie unten einen neuen Link an.', newLink: 'Neuen Link anfordern', checkingLink: 'Link wird geprüft…',
     signInTitle: 'Anmelden', signUpTitle: 'Konto erstellen', email: 'E-Mail', password: 'Passwort', fullName: 'Vollständiger Name', phone: 'Telefon',
     signIn: 'Anmelden', signUp: 'Mein Konto erstellen', forgot: 'Passwort vergessen?', noAccount: 'Noch kein Konto?', haveAccount: 'Sie haben bereits ein Konto?',
     resetTitle: 'Passwort zurücksetzen', resetSend: 'Link senden', resetSent: 'Falls ein Konto existiert, wurde ein Link zum Zurücksetzen gesendet.',

@@ -1,7 +1,6 @@
 import { i18n } from '@/lib/i18n';
-import { AuthForm } from '@/components/auth-form';
-export default async function Page({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string }> }) {
+import { ResetPassword } from '@/components/reset-password';
+export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await i18n(params);
-  const { next } = await searchParams;
-  return <AuthForm kind="reset" locale={locale} next={next} />;
+  return <ResetPassword locale={locale} />;
 }

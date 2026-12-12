@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { signUpSchema, makeT, type Locale } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { SITE_URL } from '../supabase/env';
+import { sendRecoveryEmail } from '../supabase/recovery';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 const loc = (fd: FormData): Locale => (['fr', 'ar', 'en', 'de'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
@@ -36,7 +37,8 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
 export async function forgotAction(_: FormState, fd: FormData): Promise<FormState> {
   const l = loc(fd), t = makeT(l);
   const sb = await supabaseServer(); if (!sb) return { error: t('auth.backendMissing') };
-  await sb.auth.resetPasswordForEmail(String(fd.get('email') ?? '').trim(), { redirectTo: `${SITE_URL}/auth/callback?next=/${l}/reset-password` });
+  const email = String(fd.get('email') ?? '').trim();
+  if (email) await sendRecoveryEmail(email, l);
   return { ok: t('auth.resetSent') }; // same answer whether or not the account exists
 }
 

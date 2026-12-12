@@ -5,6 +5,7 @@ import { i18n } from '@/lib/i18n';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { SiteChrome } from '@/components/site-chrome';
+import { AuthLinkCatcher } from '@/components/auth-link-catcher';
 import '../globals.css';
 
 // Luxury redesign (person's brief 2026-12-11): Cormorant Garamond for headings, Inter for the interface and figures.
@@ -29,6 +30,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body className="min-h-dvh flex flex-col overflow-x-clip">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-ink focus:text-ivory focus:p-3">Skip</a>
         <SiteChrome><Header locale={locale} /></SiteChrome>
+        <AuthLinkCatcher locale={locale} />
         <main id="main" className="flex-1">{children}</main>
         <SiteChrome><Footer locale={locale} /></SiteChrome>
       </body>

@@ -4,7 +4,8 @@ import { createClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { isAtelier, makeT, type Locale } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
-import { SITE_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from '../supabase/env';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../supabase/env';
+import { sendRecoveryEmail } from '../supabase/recovery';
 
 export interface StaffAccountResult { error?: string; email?: string; password?: string; id?: string }
 const ALPHA = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -66,7 +67,7 @@ export async function sendStaffReset(locale: Locale, userId: string): Promise<{ 
   if (!allowed) return { error: t('err.not_allowed') };
   const { data: p } = await sb.from('profiles').select('email').eq('id', userId).maybeSingle();
   if (!p?.email) return { error: t('err.not_found') };
-  const { error } = await sb.auth.resetPasswordForEmail(p.email, { redirectTo: `${SITE_URL}/auth/callback?next=/${locale}/reset-password` });
+  const { error } = await sendRecoveryEmail(p.email, locale);
   return error ? { error: error.status === 429 ? t('shop.accountRateLimit') : t('common.error') } : { ok: t('staff.resetSent', { email: p.email }) };
 }
 

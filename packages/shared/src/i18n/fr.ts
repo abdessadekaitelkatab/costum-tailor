@@ -85,7 +85,7 @@ export const fr = {
     title: 'Prendre rendez-vous', kind: 'Motif', consultation: 'Conseil & choix du tissu', measurement: 'Prise de mesures', fitting: 'Essayage', pickup: 'Retrait',
     day: 'Jour', slots: 'Créneaux disponibles', noSlots: 'Aucun créneau ce jour-là.', book: 'Réserver', booked: 'Rendez-vous réservé.', note: 'Message (facultatif)', order: 'Commande liée',
   },
-  auth: {
+  auth: { linkInvalid: 'Ce lien n’est plus valable (expiré ou déjà utilisé). Demandez un nouveau lien ci-dessous.', newLink: 'Recevoir un nouveau lien', checkingLink: 'Vérification du lien…',
     signInTitle: 'Connexion', signUpTitle: 'Créer un compte', email: 'E-mail', password: 'Mot de passe', fullName: 'Nom complet', phone: 'Téléphone',
     signIn: 'Se connecter', signUp: 'Créer mon compte', forgot: 'Mot de passe oublié ?', noAccount: 'Pas encore de compte ?', haveAccount: 'Déjà un compte ?',
     resetTitle: 'Réinitialiser le mot de passe', resetSend: 'Envoyer le lien', resetSent: 'Si un compte existe, un lien de réinitialisation vient d’être envoyé.',
