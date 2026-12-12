@@ -21,6 +21,7 @@ import { CLIENT_FABRIC_SKU } from '@ct/shared';
 import { setOrderGroup } from '@/lib/actions/order-pieces';
 import { TryOnCard } from './try-on-card';
 import { waNumber } from '@/lib/phone';
+import { agreedPriceReady } from '@/lib/price-ready';
 
 type Area = 'admin' | 'workshop';
 const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as const;
@@ -66,6 +67,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
   const fabricRefs = [...new Set(items.map((it) => (it.fabric_snapshot as { sku?: string }).sku).filter((x): x is string => !!x && x !== CLIENT_FABRIC_SKU))];
   const staffStock = area === 'workshop' || can(viewer, 'orders.manage') || can(viewer, 'catalog.manage');
   const invoiced = (inv.data ?? []).length > 0;
+  const priceReady = area === 'admin' && can(viewer, 'orders.manage') ? await agreedPriceReady(sb) : false;
   const piecesOpen = o.service !== 'retouche' && !['ready', 'shipped', 'delivered', 'cancelled'].includes(o.status);
   const editPieces = area === 'admin' && can(viewer, 'orders.manage') && piecesOpen;
   const { data: fitting } = await sb.from('appointments').select('starts_at').eq('order_id', o.id).eq('kind', 'fitting').in('status', ['booked', 'confirmed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle();
@@ -121,7 +123,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               <ItemDetails item={it} locale={locale} defs={dl} priceSlot={area === 'admin' && seeMoney && o.service !== 'retouche' ? (
                 <PiecePrice locale={locale} orderId={o.id} itemId={it.id} unitPrice={Number(it.unit_price)} quantity={it.quantity}
                   catalogue={it.price_breakdown?.computed_unit_price != null ? Number(it.price_breakdown.computed_unit_price) : null} manual={Boolean(it.price_breakdown?.manual)}
-                  editable={can(viewer, 'orders.manage') && !['delivered', 'cancelled'].includes(o.status) && !invoiced} />) : null} />
+                  editable={priceReady && can(viewer, 'orders.manage') && !['delivered', 'cancelled'].includes(o.status) && !invoiced} />) : null} />
               {editPieces && items.length > 1 && <div className="flex justify-end -mt-1"><RemovePieceButton locale={locale} orderId={o.id} itemId={it.id} name={lt((it.product_snapshot as { name?: LText }).name, locale)} /></div>}
               {it.snapshot && canReview && (
                 <details className="card p-5" open={it.snapshot.status !== 'approved'}>

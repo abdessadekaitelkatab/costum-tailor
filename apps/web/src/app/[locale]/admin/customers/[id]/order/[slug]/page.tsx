@@ -6,6 +6,7 @@ import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getPaymentMethods, getProduct } from '@/lib/catalog';
 import { Configurator } from '@/components/configurator';
+import { agreedPriceReady } from '@/lib/price-ready';
 
 export default async function ShopOrderConfigure({ params, searchParams }: { params: Promise<{ locale: string; id: string; slug: string }>; searchParams: Promise<{ profile?: string; add?: string }> }) {
   const { profile: wanted, add } = await searchParams;
@@ -39,7 +40,7 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link> · {addTo ? <Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${addTo.orderId}`}>{addTo.orderNumber}</Link> : null}{addTo && ' · '}<Link className="link-u" href={`/${locale}/admin/customers/${id}/order${sub}`}>{addTo ? t('piece.add') : t('shop.newOrder')}</Link></p>
       <h1 className="h-display text-4xl mt-1 mb-8">{lt(d.product.name, locale)}</h1>
       <Configurator locale={locale} product={d.product} fabrics={d.fabrics} options={d.options} signedIn
-        shop={{ customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: `/${locale}/admin/customers/${id}/measurements/new`, atelier: ik?.atelier, make: ik?.make_request, addTo, groups }} />
+        shop={{ priceReady: await agreedPriceReady(sb), customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: `/${locale}/admin/customers/${id}/measurements/new`, atelier: ik?.atelier, make: ik?.make_request, addTo, groups }} />
     </div>
   );
 }

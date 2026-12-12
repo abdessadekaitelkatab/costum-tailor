@@ -15,7 +15,8 @@ import { fabricTexture, imageSrc, isCheck } from './ui';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
 export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
-  /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[] }
+  /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[];
+  /** false while the database cannot take an agreed price yet */ priceReady?: boolean }
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
@@ -70,7 +71,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [dueAt, setDueAt] = useState('');
   const [advance, setAdvance] = useState('');
   const [agreed, setAgreed] = useState('');   // price agreed with this client (staff), empty = catalogue price
-  const agreedNum = shop ? agreedPrice(agreed) : null;
+  const agreedNum = shop && shop.priceReady !== false ? agreedPrice(agreed) : null;
   const [atelier, setAtelier] = useState(shop?.atelier ?? '');
   const [make, setMake] = useState(shop?.make ?? '');
   const [group, setGroup] = useState('');
@@ -298,7 +299,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
               </ul>
               <label className="label mt-6" htmlFor="qty">{t('common.quantity')}</label>
               <input id="qty" type="number" min={1} max={20} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} className="field w-28" />
-              {shop && (
+              {shop && shop.priceReady !== false && (
                 <div className="mt-5">
                   <label className="label" htmlFor="shop-price">{qty > 1 ? t('price.agreedEach') : t('price.agreed')}</label>
                   <input id="shop-price" inputMode="decimal" className="field max-w-[220px]" value={agreed} onChange={(e) => setAgreed(e.target.value.replace(/[^\d.,]/g, ''))} placeholder={String(quote.unit_price)} aria-describedby="shop-price-h" />

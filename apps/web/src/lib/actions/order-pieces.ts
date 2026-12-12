@@ -4,6 +4,7 @@ import { errorKey, makeT, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { orderErrorMessage } from '../order-errors';
 import { agreedPrice } from '../agreed-price';
+import { agreedPriceReady } from '../price-ready';
 
 export type PieceState = { error?: string; ok?: string } | undefined;
 const toLocale = (x: unknown): Locale => (['fr', 'ar', 'en', 'de'].includes(String(x)) ? String(x) : 'fr') as Locale;
@@ -28,6 +29,7 @@ export async function addOrderPieceAction(input: { locale: Locale; orderId: stri
   const locale = toLocale(input.locale), t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   if (!UUID.test(input.orderId)) return fail(t, 'not_found');
+  if (agreedPrice(input.item.agreed_price) !== null && !(await agreedPriceReady(sb))) return { error: t('common.error') };
   const { data, error } = await sb.rpc('staff_add_order_item', { p_order: input.orderId, p_item: { ...input.item, agreed_price: agreedPrice(input.item.agreed_price) } });
   if (error) return { error: await orderErrorMessage(sb, locale, error.message) };
   const itemId = (data as { item_id: string }).item_id;
