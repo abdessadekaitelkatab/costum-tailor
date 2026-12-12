@@ -7,6 +7,7 @@ import type { Sb } from '@/lib/supabase/server';
 
 export interface ItemRow {
   id: string; quantity: number; unit_price: number; line_total: number;
+  price_breakdown?: { manual?: boolean; computed_unit_price?: number } | null;
   product_snapshot: { name: LText; slug: string; gender: 'men' | 'women'; parts: ('jacket' | 'trousers' | 'waistcoat' | 'shirt')[]; production_days: number };
   fabric_snapshot: { sku: string; name: LText; composition: string; weight_gsm: number | null; color_name: LText; color_hex: string | null; texture: string | null };
   customizations: { option_code: string; option_name: LText; value_code: string | null; value_name: LText | null; text_value: string | null; price_supplement: number }[];
@@ -14,7 +15,7 @@ export interface ItemRow {
   snapshot: { id: string; profile_name: string | null; gender: string; values_cm: Record<string, number>; corrected_values_cm: Record<string, number> | null; status: string; review_note: string | null; height_cm: number | null; fit_preference: string | null; source?: { notes: string | null } | null } | null;
 }
 export async function loadOrderItems(sb: Sb, orderId: string): Promise<ItemRow[]> {
-  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,corrected_values_cm,status,review_note,height_cm,fit_preference,source:measurement_profiles(notes))').eq('order_id', orderId).order('created_at');
+  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,price_breakdown,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,corrected_values_cm,status,review_note,height_cm,fit_preference,source:measurement_profiles(notes))').eq('order_id', orderId).order('created_at');
   return ((data ?? []) as unknown as (Omit<ItemRow, 'snapshot'> & { snapshot: ItemRow['snapshot'] | ItemRow['snapshot'][] })[]).map((r) => ({ ...r, snapshot: Array.isArray(r.snapshot) ? r.snapshot[0] ?? null : r.snapshot }));
 }
 
@@ -39,7 +40,7 @@ export function Timeline({ status, statuses, history, locale, advance }: { statu
   );
 }
 
-export function ItemDetails({ item, locale, defs, showMeasurements = true, unit = 'cm' }: { item: ItemRow; locale: Locale; defs: MeasurementDefinition[]; showMeasurements?: boolean; unit?: 'cm' | 'in' }) {
+export function ItemDetails({ item, locale, defs, showMeasurements = true, unit = 'cm', priceSlot }: { item: ItemRow; locale: Locale; defs: MeasurementDefinition[]; showMeasurements?: boolean; unit?: 'cm' | 'in'; priceSlot?: React.ReactNode }) {
   const t = makeT(locale);
   const p = item.product_snapshot, f = item.fabric_snapshot;
   const style = Object.fromEntries(item.customizations.map((c) => [c.option_code === 'jacket_closure' ? 'closure' : c.option_code === 'jacket_buttons' ? 'buttons' : c.option_code, c.value_code ?? undefined]));
@@ -56,7 +57,7 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
         {photo && f.sku && <span className="absolute bottom-2 start-2 inline-flex items-center rounded-full bg-ink/75 text-ivory text-[10px] px-2.5 py-1 backdrop-blur max-w-[90%]"><span className="truncate">{f.sku !== CLIENT_FABRIC_SKU && <><span className="font-semibold tracking-[0.06em]" dir="ltr">{f.sku}</span> · </>}{lt(f.name, locale)}</span></span>}
       </div>
       <div className="min-w-0">
-        <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><p className="num">{formatMoney(item.line_total, locale)}</p></div>
+        <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><div className="ms-auto"><p className="num text-end">{formatMoney(item.line_total, locale)}</p>{priceSlot}</div></div>
         <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)}{f.sku !== CLIENT_FABRIC_SKU && <> · <span dir="ltr">{f.sku}</span> · {f.composition}</>}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
         <h4 className="label mt-5">{t('account.customizations')}</h4>
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-0.5 text-sm">{item.customizations.map((c) => <div key={c.option_code} className="flex justify-between items-baseline gap-3 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0">{lt(c.option_name, locale)}</dt><dd className="text-end min-w-0 break-words">{c.text_value ?? lt(c.value_name, locale)}</dd></div>)}</dl>

@@ -7,6 +7,7 @@ import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
 import { ensureFabricRefAction, staffPlaceOrderAction } from '@/lib/actions/admin';
+import { agreedPrice } from '@/lib/agreed-price';
 import { addOrderPieceAction } from '@/lib/actions/order-pieces';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
@@ -68,6 +69,8 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [fittingAt, setFittingAt] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [advance, setAdvance] = useState('');
+  const [agreed, setAgreed] = useState('');   // price agreed with this client (staff), empty = catalogue price
+  const agreedNum = shop ? agreedPrice(agreed) : null;
   const [atelier, setAtelier] = useState(shop?.atelier ?? '');
   const [make, setMake] = useState(shop?.make ?? '');
   const [group, setGroup] = useState('');
@@ -155,7 +158,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     if (!shop || !quote || !profileId || (!payment && !shop.addTo)) return;
     setPlacing(true); setMsg(null);
     if (cfInvalid) { setPlacing(false); setStep('fabric'); setMsg(t('cfab.needDesc')); return; }
-    const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId };
+    const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId, agreed_price: agreedNum };
     const cf = clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null;
     if (shop.addTo) {
       const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf });
@@ -164,7 +167,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
       router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1`);
       return;
     }
-    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId }, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
+    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: piece, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
       clientFabric: cf, group });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
@@ -296,6 +299,13 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
               <label className="label mt-6" htmlFor="qty">{t('common.quantity')}</label>
               <input id="qty" type="number" min={1} max={20} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} className="field w-28" />
               {shop && (
+                <div className="mt-5">
+                  <label className="label" htmlFor="shop-price">{qty > 1 ? t('price.agreedEach') : t('price.agreed')}</label>
+                  <input id="shop-price" inputMode="decimal" className="field max-w-[220px]" value={agreed} onChange={(e) => setAgreed(e.target.value.replace(/[^\d.,]/g, ''))} placeholder={String(quote.unit_price)} aria-describedby="shop-price-h" />
+                  <p id="shop-price-h" className="text-xs text-stone mt-1">{t('price.agreedHint', { price: formatMoney(quote.unit_price, locale) })}</p>
+                </div>
+              )}
+              {shop && (
                 <div className="mt-6 space-y-4">
                   <div>
                     <label className="label" htmlFor="shop-profile">{t('shop.profileFor')}</label>
@@ -333,7 +343,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                   <div>
                     <label className="label" htmlFor="shop-adv">{t('shop.advance')} (DH)</label>
                     <input id="shop-adv" inputMode="decimal" className="field max-w-[200px]" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" aria-describedby="shop-adv-h" />
-                    <p id="shop-adv-h" className="text-xs text-stone mt-1">{t('shop.advanceHint')}{quote && ` · ${t('account.remaining')} : ${formatMoney(Math.max(0, quote.unit_price * qty - (Number(advance.replace(',', '.')) || 0)), locale)}`}</p>
+                    <p id="shop-adv-h" className="text-xs text-stone mt-1">{t('shop.advanceHint')}{quote && ` · ${t('account.remaining')} : ${formatMoney(Math.max(0, (agreedNum ?? quote.unit_price) * qty - (Number(advance.replace(',', '.')) || 0)), locale)}`}</p>
                   </div>
                   <div>
                     <label className="label" htmlFor="shop-notes">{t('shop.orderNotes')}</label>
@@ -355,10 +365,11 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
         <div className="border-t border-ink pt-6">
           <div className="flex items-baseline justify-between gap-4">
             <span className="label !mb-0">{t('config.summary')}</span>
-            <span className="font-serif text-4xl" aria-live="polite">{busy && !quote ? t('config.quoting') : quote ? formatMoney(quote.unit_price * (step === 'summary' ? qty : 1), locale, quote.currency) : '—'}</span>
+            <span className="font-serif text-4xl" aria-live="polite">{busy && !quote ? t('config.quoting') : quote ? formatMoney((agreedNum ?? quote.unit_price) * (step === 'summary' ? qty : 1), locale, quote.currency) : '—'}</span>
           </div>
           {quote && <p className="text-xs text-stone mt-2">{t('config.base')} {formatMoney(quote.base_price, locale)} · {t('config.fabric')} {formatMoney(quote.fabric_supplement, locale)} · {t('config.options')} {formatMoney(quote.options_supplement, locale)}</p>}
-          <p className="text-xs text-stone mt-1">{t('config.priceServer')}</p>
+          {quote && agreedNum !== null ? <p className="text-xs text-gold-dark mt-1">{t('price.manual')} · {t('price.catalogue', { price: formatMoney(quote.unit_price * (step === 'summary' ? qty : 1), locale) })}</p>
+            : <p className="text-xs text-stone mt-1">{t('config.priceServer')}</p>}
           {qErr && <p className="text-sm text-danger mt-3" role="alert">{qErr}</p>}
           {shop && clientFab && !cfDesc.trim() && <p className="text-sm text-gold-dark mt-3"><button type="button" className="link-u" onClick={() => setStep('fabric')}>{t('cfab.needDesc')}</button></p>}
           {shop && !fabricId && <p className="text-sm text-gold-dark mt-3"><button type="button" className="link-u" onClick={() => setStep('fabric')}>{t('fab.pick')}</button></p>}

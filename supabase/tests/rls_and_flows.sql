@@ -880,3 +880,67 @@ select pg_temp.expect_error(format('select public.set_client_birthday(%L, %L)', 
 select pg_temp.expect_error(format('select public.set_client_consent(%L, true)', '11111111-1111-4111-8111-111111111111'), 'not_allowed');
 do $$ begin if exists (select 1 from public.reminder_log) then raise exception 'client reads reminder log'; end if; end $$;
 reset role;
+
+\echo '-- price agreed with each client'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; d record; r jsonb; o public.orders; it public.order_items; computed numeric;
+begin
+  w := public.create_walk_in_client('Client Prix', '+212644444444', null, 'men', null, true);
+  select id into p from public.products where slug = 'double-breasted-suit';
+  select fabric_id into f from public.product_fabrics where product_id = p limit 1;
+  if f is null then select id into f from public.fabrics where active limit 1; end if;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Moi', 'men') returning id into mp;
+  for d in select * from public.required_measurements(p) loop
+    insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, d.code, coalesce(d.typical_min_cm, d.min_cm) + 1);
+  end loop;
+  computed := (public.price_quote(p, f, '{}'::jsonb)->>'unit_price')::numeric;
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 4321.5)));
+  select * into o from public.orders where id = (r->>'order_id')::uuid;
+  select * into it from public.order_items where order_id = o.id;
+  if it.unit_price <> 4321.5 or it.line_total <> 4321.5 then raise exception 'agreed price not used: %', it.unit_price; end if;
+  if (it.price_breakdown->>'computed_unit_price')::numeric <> computed or not (it.price_breakdown->>'manual')::boolean then raise exception 'catalogue price not kept'; end if;
+  if o.total <> 4321.5 + o.delivery_fee then raise exception 'order total ignores the agreed price: %', o.total; end if;
+  -- an empty price keeps the catalogue price
+  r := public.staff_add_order_item(o.id, jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', ''));
+  if (select unit_price from public.order_items where id = (r->>'item_id')::uuid) <> computed then raise exception 'empty price should keep the catalogue price'; end if;
+  perform public.staff_remove_order_item((r->>'item_id')::uuid);
+  -- changed later on the order page
+  r := public.set_item_price(it.id, 3900);
+  if (r->>'total')::numeric <> 3900 or (select total from public.orders where id = o.id) <> 3900 then raise exception 'new price not in the total'; end if;
+  if (select deposit_required from public.orders where id = o.id) <> round(3900 * coalesce((public.setting('deposit')->>'percent')::numeric, 50) / 100, 2) then raise exception 'deposit not updated'; end if;
+  if (select (price_breakdown->>'computed_unit_price')::numeric from public.order_items where id = it.id) <> computed then raise exception 'catalogue price lost'; end if;
+  if not exists (select 1 from public.production_notes where order_id = o.id and body like 'Prix modifié%') then raise exception 'price change not noted'; end if;
+  perform pg_temp.expect_error(format('select public.set_item_price(%L, %L)', it.id, -1), 'invalid_amount');
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L)', w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 2000000))), 'invalid_amount');
+  -- never below what the client already paid
+  perform public.record_payment(o.id, 'deposit', 'cash', 3000);
+  perform pg_temp.expect_error(format('select public.set_item_price(%L, %L)', it.id, 2500), 'paid_exceeds_total');
+  if (select unit_price from public.order_items where id = it.id) <> 3900 then raise exception 'refused price change was kept'; end if;
+  perform set_config('ct.priceorder', o.id::text, false);
+  perform set_config('ct.priceitem', it.id::text, false);
+  perform set_config('ct.pricewalk', w::text, false);
+  perform set_config('ct.priceprofile', mp::text, false);
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.audit_logs where table_name = 'order_items' and action = 'UPDATE') then raise exception 'price change not in the journal'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.set_item_price(%L, 1)', current_setting('ct.priceitem')), 'not_allowed');
+do $$
+declare p uuid; f uuid; mp uuid;
+begin
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  select id into mp from public.measurement_profiles where user_id = auth.uid() limit 1;
+  perform pg_temp.expect_error(format('select public.place_order(%L, %L)', jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 1)), 'pickup'), 'not_allowed');
+end $$;
+reset role;
+update public.orders set status = 'delivered' where id = current_setting('ct.priceorder')::uuid;
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.set_item_price(%L, 4000)', current_setting('ct.priceitem')), 'price_locked');
+reset role;
