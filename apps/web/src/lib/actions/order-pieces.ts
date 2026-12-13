@@ -29,7 +29,9 @@ export async function addOrderPieceAction(input: { locale: Locale; orderId: stri
   const locale = toLocale(input.locale), t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   if (!UUID.test(input.orderId)) return fail(t, 'not_found');
-  if (agreedPrice(input.item.agreed_price) !== null && !(await agreedPriceReady(sb))) return { error: t('common.error') };
+  const ready = await agreedPriceReady(sb);
+  if (agreedPrice(input.item.agreed_price) !== null && !ready) return { error: t('common.error') };
+  if (ready && agreedPrice(input.item.agreed_price) === null) return { error: t('err.price_required') };
   const { data, error } = await sb.rpc('staff_add_order_item', { p_order: input.orderId, p_item: { ...input.item, agreed_price: agreedPrice(input.item.agreed_price) } });
   if (error) return { error: await orderErrorMessage(sb, locale, error.message) };
   const itemId = (data as { item_id: string }).item_id;

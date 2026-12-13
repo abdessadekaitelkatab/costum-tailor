@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatMoney, lt } from '@ct/shared';
+import { lt } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -43,7 +43,6 @@ export default async function ShopOrderPick({ params, searchParams }: { params: 
                   <li key={p.id}><Link href={`/${locale}/admin/customers/${id}/order/${p.slug}${q}`} className="group block">
                     <div className="aspect-[4/5] bg-ink overflow-hidden">{img ? <img src={imageSrc(img)} alt={lt(p.name, locale)} loading="lazy" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : null}</div>
                     <p className="mt-2 font-medium text-sm">{lt(p.name, locale)} <DemoBadge show={p.is_demo} locale={locale} /></p>
-                    <p className="num text-xs text-stone">{formatMoney(p.base_price, locale)}</p>
                   </Link></li>
                 );
               })}

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { formatMoney, makeT, type Locale } from '@ct/shared';
+import { makeT, type Locale } from '@ct/shared';
 import { removeOrderPiece, setItemPrice } from '@/lib/actions/order-pieces';
 import { toast, useConfirm } from './lux-ui';
 
@@ -30,7 +30,7 @@ export function RemovePieceButton({ locale, orderId, itemId, name }: { locale: L
 }
 
 /** Price of one piece on the order page: shows when it was agreed with the client and lets staff change it. */
-export function PiecePrice({ locale, orderId, itemId, unitPrice, quantity, catalogue, manual, editable }: { locale: Locale; orderId: string; itemId: string; unitPrice: number; quantity: number; catalogue: number | null; manual: boolean; editable: boolean }) {
+export function PiecePrice({ locale, orderId, itemId, unitPrice, quantity, editable }: { locale: Locale; orderId: string; itemId: string; unitPrice: number; quantity: number; catalogue: number | null; manual: boolean; editable: boolean }) {
   const t = makeT(locale);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -45,7 +45,6 @@ export function PiecePrice({ locale, orderId, itemId, unitPrice, quantity, catal
   }
   return (
     <div className="text-xs text-end">
-      {manual && catalogue !== null && <p className="text-gold-dark">{t('price.manual')} · <span className="text-stone">{t('price.catalogue', { price: formatMoney(catalogue * quantity, locale) })}</span></p>}
       {editable && !open && <button type="button" onClick={() => { setValue(String(unitPrice)); setOpen(true); }} className="mt-1 underline underline-offset-4 hover:no-underline">{t('price.edit')}</button>}
       {editable && open && (
         <div className="mt-2 flex flex-wrap items-end justify-end gap-2">

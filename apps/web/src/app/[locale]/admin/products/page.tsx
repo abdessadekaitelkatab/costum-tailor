@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatMoney, lt, type LText } from '@ct/shared';
+import { lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -32,7 +32,6 @@ export default async function AdminProducts({ params }: { params: Promise<{ loca
             <div className="p-4">
               <h3 className="font-serif text-xl leading-tight group-hover:text-gold-dark transition-colors">{lt(p.name, locale)}</h3>
               <p className="text-xs text-stone mt-1 truncate">{p.parts.map((x) => t(`parts.${x as 'jacket'}`)).join(' + ')} · {p.production_days} {t('common.days')}</p>
-              <p className="text-sm font-medium mt-2 tabular-nums">{formatMoney(p.base_price, locale)}</p>
             </div>
           </Link></li>); })}</ul>
       )}

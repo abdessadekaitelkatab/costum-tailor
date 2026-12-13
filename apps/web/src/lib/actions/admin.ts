@@ -388,7 +388,10 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
   const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
-  if (agreedPrice(input.item.agreed_price) !== null && !(await agreedPriceReady(sb))) return { error: t('common.error') };
+  // no catalogue price in the shop: every piece needs the price agreed with the client
+  const ready = await agreedPriceReady(sb);
+  if (agreedPrice(input.item.agreed_price) !== null && !ready) return { error: t('common.error') };
+  if (ready && agreedPrice(input.item.agreed_price) === null) return { error: t('err.price_required') };
   const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [{ ...input.item, agreed_price: agreedPrice(input.item.agreed_price) }], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
     p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
     p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0 });
