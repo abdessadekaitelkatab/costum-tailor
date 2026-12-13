@@ -24,13 +24,13 @@ export function StaffShell({ locale, nav, user, alerts, alertsHref, labels, sign
 
   const side = (
     <div className="staff-side relative flex flex-col h-full text-ivory overflow-hidden">
-      <Link href={nav[0]?.href ?? `/${locale}`} className="relative z-10 block px-8 pt-7 pb-2" aria-label="COSTUM TAILOR">
+      <Link href={nav[0]?.href ?? `/${locale}`} className="relative z-10 block px-8 pt-7 pb-2 [@media(max-height:860px)]:pt-4" aria-label="COSTUM TAILOR">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo.webp" alt="COSTUM TAILOR" width={720} height={586} className="w-full max-w-[176px] mx-auto h-auto drop-shadow-[0_6px_18px_rgb(182_154_106/.18)]" />
+        <img src="/brand/logo.webp" alt="COSTUM TAILOR" width={720} height={586} className="w-full max-w-[176px] [@media(max-height:860px)]:max-w-[118px] mx-auto h-auto drop-shadow-[0_6px_18px_rgb(182_154_106/.18)]" />
       </Link>
       <p className="relative z-10 text-center text-[10px] tracking-[0.34em] uppercase text-gold/80">{labels.section}</p>
-      <span className="relative z-10 gold-rule mx-10 mt-5 mb-4" aria-hidden />
-      <nav className="relative z-10 flex-1 overflow-y-auto px-4 space-y-1 text-[13.5px]" aria-label={labels.menu}>
+      <span className="relative z-10 gold-rule mx-10 mt-5 mb-4 [@media(max-height:860px)]:mt-3 [@media(max-height:860px)]:mb-2" aria-hidden />
+      <nav className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 space-y-1 text-[13.5px]" aria-label={labels.menu}>
         {nav.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active(i) ? 'page' : undefined}
             className={`lux-nav ${active(i) ? 'is-active' : ''} ${i.accent && !active(i) ? '!text-gold-soft' : ''}`}>
@@ -40,18 +40,41 @@ export function StaffShell({ locale, nav, user, alerts, alertsHref, labels, sign
           </Link>
         ))}
       </nav>
-      <div className="relative z-10 px-4 pb-6 pt-4">
+      <div className="relative z-10 px-4 pb-6 pt-4 [@media(max-height:860px)]:pb-3 [@media(max-height:860px)]:pt-2">
         <form action={signOut}><input type="hidden" name="locale" value={locale} />
           <button className="lux-nav w-full !text-ivory/60 hover:!text-ivory"><Icon name="logout" size={19} /><span>{labels.signOut}</span></button></form>
-        <div className="mt-6 ms-4 border-s border-gold/60 ps-4 [@media(max-height:780px)]:hidden text-[10.5px] tracking-[0.3em] uppercase text-gold-soft/80 leading-6">{labels.tagline1}<br />{labels.tagline2}</div>
+        <div className="mt-6 ms-4 border-s border-gold/60 ps-4 [@media(max-height:860px)]:hidden text-[10.5px] tracking-[0.3em] uppercase text-gold-soft/80 leading-6">{labels.tagline1}<br />{labels.tagline2}</div>
       </div>
     </div>
   );
 
+  // tablets (iPad portrait): a slim icon rail, so every page stays one tap away and the labelled menu opens from ☰
+  const rail = (
+    <div className="staff-side relative flex flex-col h-full text-ivory overflow-hidden items-center">
+      <Link href={nav[0]?.href ?? `/${locale}`} className="relative z-10 block pt-4 pb-3" aria-label="COSTUM TAILOR">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo.webp" alt="" width={720} height={586} className="w-[58px] h-auto" />
+      </Link>
+      <span className="relative z-10 gold-rule w-8 mb-3" aria-hidden />
+      <nav className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full px-2.5 space-y-1" aria-label={labels.menu}>
+        {nav.map((i) => (
+          <Link key={i.href} href={i.href} title={i.label} aria-label={i.label} aria-current={active(i) ? 'page' : undefined}
+            className={`relative flex h-11 w-full items-center justify-center rounded-[10px] transition ${active(i) ? 'bg-gold text-ink' : `${i.accent ? 'text-gold-soft' : 'text-ivory/75'} hover:bg-white/10 hover:text-ivory`}`}>
+            <Icon name={i.icon} size={20} />
+            {(i.badge ?? 0) > 0 && <span className="absolute top-1.5 end-2 w-2 h-2 rounded-full bg-gold ring-2 ring-ink" aria-hidden />}
+          </Link>
+        ))}
+      </nav>
+      <form action={signOut} className="relative z-10 pb-4 pt-2"><input type="hidden" name="locale" value={locale} />
+        <button className="flex h-11 w-11 items-center justify-center rounded-[10px] text-ivory/60 hover:text-ivory hover:bg-white/10" title={labels.signOut} aria-label={labels.signOut}><Icon name="logout" size={19} /></button></form>
+    </div>
+  );
+
   return (
-    <div className="min-h-dvh lg:ps-[264px]">
+    <div className="min-h-dvh md:ps-[76px] lg:ps-[264px]">
       <Toaster />
       <aside className="hidden lg:block fixed inset-y-0 start-0 w-[264px] z-30">{side}</aside>
+      <aside className="hidden md:block lg:hidden fixed inset-y-0 start-0 w-[76px] z-30">{rail}</aside>
       {open && (
         <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={labels.menu}>
           <button className="absolute inset-0 bg-ink/60 backdrop-blur-[2px]" aria-label={labels.close} onClick={() => setOpen(false)} />
@@ -86,7 +109,7 @@ function SearchBox({ action, label, placeholder }: { action: string; label: stri
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, []);
   return (
-    <form role="search" className="search-pill hidden md:flex w-full max-w-[420px]" onSubmit={(e) => { e.preventDefault(); const q = ref.current?.value.trim(); if (q) { startNavProgress(); router.push(`${action}?q=${encodeURIComponent(q)}`); } }}>
+    <form role="search" className="search-pill hidden md:flex flex-1 min-w-0 max-w-[420px]" onSubmit={(e) => { e.preventDefault(); const q = ref.current?.value.trim(); if (q) { startNavProgress(); router.push(`${action}?q=${encodeURIComponent(q)}`); } }}>
       <Icon name="search" size={18} className="text-stone shrink-0" />
       <input ref={ref} name="q" type="search" placeholder={placeholder} aria-label={label} className="bg-transparent outline-none flex-1 min-w-0 text-sm placeholder:text-stone/80" />
       <kbd className="hidden lg:inline text-[11px] text-stone/80 font-sans">⌘ K</kbd>
@@ -135,7 +158,7 @@ function LangSwitch({ locale }: { locale: Locale }) {
   const rest = path.split('/').slice(2).join('/');
   const names: Record<Locale, string> = { fr: 'FR', en: 'EN', ar: 'AR', de: 'DE' };
   return (
-    <div className="hidden sm:flex items-center rounded-full bg-[#EFE8DC] p-0.5 text-[11px] font-medium" role="navigation" aria-label="Language">
+    <div className="hidden xl:flex items-center rounded-full bg-[#EFE8DC] p-0.5 text-[11px] font-medium" role="navigation" aria-label="Language">
       {(['fr', 'en', 'de', 'ar'] as Locale[]).map((l) => (
         <Link key={l} href={`/${l}/${rest}`} hrefLang={l} aria-current={l === locale ? 'true' : undefined}
           className={`px-2.5 py-1 rounded-full transition ${l === locale ? 'bg-ink text-ivory' : 'text-stone hover:text-ink'}`}>{names[l]}</Link>
@@ -153,13 +176,13 @@ function Profile({ user, locale, labels, signOut }: { user: { name: string; role
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-2.5 rounded-full ps-1 pe-2 sm:pe-3 py-1 hover:bg-[#EFE8DC] transition">
         <span className="inline-flex w-9 h-9 rounded-full bg-ink text-gold-soft items-center justify-center font-serif text-[15px] ring-2 ring-gold/40">{user.initials}</span>
-        <span className="hidden md:block text-start leading-tight"><span className="block text-[13px] font-medium max-w-[140px] truncate">{user.name}</span><span className="block text-[11px] text-stone">{user.role}</span></span>
-        <Icon name="down" size={16} className="hidden md:block text-stone" />
+        <span className="hidden xl:block text-start leading-tight"><span className="block text-[13px] font-medium max-w-[140px] truncate">{user.name}</span><span className="block text-[11px] text-stone">{user.role}</span></span>
+        <Icon name="down" size={16} className="hidden xl:block text-stone" />
       </button>
       {open && (
         <div className="absolute end-0 mt-2 w-60 card !shadow-[0_30px_60px_-30px_rgb(0_0_0/.45)] overflow-hidden text-sm" style={{ animation: 'toast-in .2s ease both' }}>
           <div className="px-5 py-4 border-b border-line"><p className="font-medium truncate">{user.name}</p><p className="text-xs text-stone">{user.role}</p></div>
-          <div className="sm:hidden flex gap-1 px-4 py-3 border-b border-line">{(['fr', 'en', 'de', 'ar'] as Locale[]).map((l) => <Link key={l} href={`/${l}/${rest}`} className={`chip !h-7 ${l === locale ? 'is-on' : ''}`}>{l.toUpperCase()}</Link>)}</div>
+          <div className="xl:hidden flex gap-1 px-4 py-3 border-b border-line">{(['fr', 'en', 'de', 'ar'] as Locale[]).map((l) => <Link key={l} href={`/${l}/${rest}`} className={`chip !h-7 ${l === locale ? 'is-on' : ''}`}>{l.toUpperCase()}</Link>)}</div>
           <Link href={`/${locale}/account`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-[#FBF7F0]"><Icon name="team" size={17} />{labels.account}</Link>
           <form action={signOut}><input type="hidden" name="locale" value={locale} /><button className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-[#FBF7F0] text-danger"><Icon name="logout" size={17} />{labels.signOut}</button></form>
         </div>
