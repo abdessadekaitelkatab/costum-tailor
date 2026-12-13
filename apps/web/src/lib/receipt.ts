@@ -14,14 +14,8 @@ export interface ReceiptData {
 }
 
 const money = (n: number) => `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[  ]/g, ' ')} DH`;
-const PARTS = ['jacket', 'trousers', 'waistcoat', 'shirt', 'extras'] as const;
-/** The client's receipt keeps only the main lines of the paper receipt; every other detail stays on the workshop sheet. */
-const ON_RECEIPT = new Set(['jacket_closure', 'jacket_buttons', 'lapel', 'vent', 'pockets', 'trouser_front', 'trouser_front_pocket', 'trouser_back_pocket', 'trouser_hem', 'trouser_lining', 'waistcoat_style', 'monogram']);
-const PART_FR: Record<string, string> = { jacket: 'Veste', trousers: 'Pantalon', waistcoat: 'Gilet', shirt: 'Chemise', extras: 'Finitions' };
-const PART_EN: Record<string, string> = { jacket: 'Jacket', trousers: 'Trousers', waistcoat: 'Waistcoat', shirt: 'Shirt', extras: 'Finishing' };
-const PART_DE: Record<string, string> = { jacket: 'Sakko', trousers: 'Hose', waistcoat: 'Weste', shirt: 'Hemd', extras: 'Feinheiten' };
 
-/** The workshop's order receipt, laid out like the paper one (client, garment details per piece, dates, total / advance / balance). */
+/** The workshop's order receipt, laid out like the paper one (client, garment + fabric per piece, dates, total / advance / balance). */
 export async function receiptPdf(d: ReceiptData, locale: Locale, download = false) {
   const de = locale === 'de', fr = locale !== 'en' && !de;
   const loc: Locale = de ? 'de' : fr ? 'fr' : 'en';
@@ -92,10 +86,7 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
     y -= 16;
     const rows: [string, string][] = [[tr('Tissu', 'Fabric', 'Stoff'), `${lt(it.fabric, loc)}${it.sku && it.sku !== CLIENT_FABRIC_SKU ? ` (${it.sku})` : ''}`]];
     if (makeName) rows.push([tr('Fabrication', 'Make', 'Fertigung'), makeName]);
-    for (const part of PARTS) {
-      const xs = it.details.filter((x) => x.part === part && (x.text || x.value) && (!x.code || ON_RECEIPT.has(x.code)));
-      if (xs.length) rows.push([(de ? PART_DE : fr ? PART_FR : PART_EN)[part], xs.map((x) => `${lt(x.option, loc)} : ${x.text ?? lt(x.value, loc)}`).join('  ·  ')]);
-    }
+    // style details (Veste / Pantalon options) stay on the workshop sheet only, not on the client's receipt
     for (const [k, v] of rows) {
       label(k, M, y + 1, GOLD);
       const lines = wrap(v, 8.5, CW - LW);
