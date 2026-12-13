@@ -944,3 +944,20 @@ select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, fal
 set role authenticated;
 select pg_temp.expect_error(format('select public.set_item_price(%L, 4000)', current_setting('ct.priceitem')), 'price_locked');
 reset role;
+
+\echo '-- receipt extras: who took the order, payments, workshop contact'
+update public.settings set value = '{"casablanca":{"address":"12 rue Test, Casablanca","phone":"0522000000"},"agadir":{}}' where key = 'atelier_contacts';
+update public.orders set atelier = 'casablanca' where receipt_token = current_setting('ct.token');
+set role anon;
+do $$ declare j jsonb; begin
+  j := public.order_receipt(current_setting('ct.token'));
+  assert j->'order'->>'token' = current_setting('ct.token'), 'receipt carries its token';
+  assert coalesce(j->>'taken_by', '') <> '', 'receipt names who took the order';
+  assert jsonb_array_length(j->'payments') = 1 and (j->'payments'->0->>'amount')::numeric = 1000 and j->'payments'->0->>'method' = 'in_store', 'receipt lists the advance: ' || (j->'payments')::text;
+  assert j->'atelier_contact'->>'phone' = '0522000000', 'receipt has the workshop phone';
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.orders o join public.profiles p on p.id = o.created_by join public.roles r on r.code = p.role
+              where o.receipt_token = current_setting('ct.token') and not r.is_staff) then raise exception 'created_by is not staff'; end if;
+end $$;

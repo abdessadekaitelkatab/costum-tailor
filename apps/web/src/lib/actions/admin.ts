@@ -273,6 +273,10 @@ export async function saveSettings(_: AdminState, fd: FormData): Promise<AdminSt
     review[a] = u.slice(0, 500);
   }
   ups.push({ key: 'review_links', value: review as never, is_public: false });
+  // address / phone of each workshop, printed on its receipts and shown on the client's tracking page
+  const shops: Record<string, { address: string; phone: string; whatsapp: string }> = {};
+  for (const a of ATELIERS) shops[a] = { address: s(fd, `at_addr_${a}`).slice(0, 300), phone: s(fd, `at_phone_${a}`).slice(0, 40), whatsapp: s(fd, `at_wa_${a}`).slice(0, 40) };
+  ups.push({ key: 'atelier_contacts', value: shops as never, is_public: true });
   const { error } = await sb.from('settings').upsert(ups);
   if (error) return err(t, error.message);
   for (let d = 0; d < 7; d++) {

@@ -26,6 +26,7 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
   const bank = get<Record<string, string>>('bank_details', {});
   const company = get<Record<string, string>>('company', {});
   const reviews = get<Record<string, string>>('review_links', {});
+  const shops = get<Record<string, { address?: string; phone?: string; whatsapp?: string }>>('atelier_contacts', {});
   const qc = get<{ enabled?: boolean }>('qc_required', { enabled: true });
   const day = (d: number) => new Date(Date.UTC(2024, 0, 7 + d)).toLocaleDateString(locale === 'ar' ? 'ar-MA' : locale, { weekday: 'long', timeZone: 'UTC' });
   const sName = (c: string) => lt(statuses?.find((s) => s.code === c)?.name as LText, locale) || c;
@@ -75,6 +76,22 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
             <input name="co_if" defaultValue={company.if_number ?? ''} placeholder="IF" className="field" dir="ltr" />
             <input name="co_rc" defaultValue={company.rc ?? ''} placeholder="RC" className="field" dir="ltr" />
             <input name="co_patente" defaultValue={company.patente ?? ''} placeholder="Patente" className="field" dir="ltr" />
+          </div>
+        </section>
+        <section id="ateliers" className="card p-6 scroll-mt-24">
+          <h2 className="font-serif text-2xl">{t('atelierSet.title')}</h2>
+          <p className="text-xs text-stone mb-4">{t('atelierSet.lead')}</p>
+          <div className="grid md:grid-cols-2 gap-8">
+            {ATELIERS.map((a) => (
+              <fieldset key={a} className="space-y-3">
+                <legend className="label">{t(`work.${a}`)}</legend>
+                <textarea name={`at_addr_${a}`} rows={2} maxLength={300} defaultValue={shops[a]?.address ?? ''} placeholder={t('atelierSet.address')} aria-label={`${t('atelierSet.address')} · ${t(`work.${a}`)}`} className="field" />
+                <div className="grid grid-cols-2 gap-3">
+                  <input name={`at_phone_${a}`} maxLength={40} defaultValue={shops[a]?.phone ?? ''} placeholder={t('atelierSet.phone')} aria-label={`${t('atelierSet.phone')} · ${t(`work.${a}`)}`} className="field" dir="ltr" inputMode="tel" />
+                  <input name={`at_wa_${a}`} maxLength={40} defaultValue={shops[a]?.whatsapp ?? ''} placeholder={t('atelierSet.whatsapp')} aria-label={`${t('atelierSet.whatsapp')} · ${t(`work.${a}`)}`} className="field" dir="ltr" inputMode="tel" />
+                </div>
+              </fieldset>
+            ))}
           </div>
         </section>
         <section id="reviews" className="card p-6 grid md:grid-cols-2 gap-8 scroll-mt-24">

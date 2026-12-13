@@ -1,17 +1,29 @@
 import 'server-only';
 import { formatDate, lt, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { rgb } from 'pdf-lib';
+import QRCode from 'qrcode';
+import { CREST_JPG_BASE64, CREST_JPG_HEIGHT, CREST_JPG_WIDTH } from '@/lib/receipt-logo';
 import { newDoc, pdfResponse, safe } from '@/lib/pdf';
 import { SITE_URL } from '@/lib/supabase/env';
 
 type L = LText | null;
 export interface ReceiptData {
-  order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null;
+  order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null; token?: string;
     atelier?: string | null; service?: string | null; make?: string | null; retouche_lines?: { label: string; price: number }[] | null; group_label?: string | null };
   customer: { full_name: string | null; phone: string | null; email: string | null; claim_code: string | null };
   items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
   company: Record<string, string>; contact: Record<string, string>;
+  /** staff member who took the order */ taken_by?: string | null;
+  /** payments received (advance, balance), oldest first */ payments?: { amount: number; method: string; kind: string; at: string }[];
+  /** address / phone of the order's workshop (Réglages) */ atelier_contact?: { address?: string; phone?: string; whatsapp?: string };
 }
+
+/** How a payment was made, as read in "2 000 DH en espèces le 13/12/2026" (FR, EN, DE). */
+const METHOD: Record<string, [string, string, string]> = {
+  cash: ['en espèces', 'in cash', 'bar'], card_terminal: ['par carte (TPE)', 'by card', 'mit Karte'], bank_transfer: ['par virement', 'by bank transfer', 'per Überweisung'],
+  cheque: ['par chèque', 'by cheque', 'per Scheck'], in_store: ['en boutique', 'in the shop', 'im Geschäft'], cash_on_delivery: ['à la livraison', 'on delivery', 'bei Lieferung'],
+  cmi: ['par carte (CMI)', 'by card (CMI)', 'mit Karte (CMI)'], stripe: ['par carte', 'by card', 'mit Karte'], manual: ['', '', ''],
+};
 
 const money = (n: number) => `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[  ]/g, ' ')} DH`;
 
@@ -45,23 +57,39 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
     if (line) out.push(line); return out;
   };
 
-  // header band
-  const top = H;
-  P.drawRectangle({ x: 0, y: top - 74, width: W, height: 74, color: INK });
-  txt('COSTUM', M, top - 40, 20, w.serif, IVORY);
-  txt('TAILOR', M + w.serif.widthOfTextAtSize('COSTUM ', 20), top - 40, 20, w.serif, GOLD);
-  txt([d.company.address ?? d.contact.address, d.contact.phone].filter(Boolean).join('  ·  ') || tr('Tailleur sur mesure', 'Bespoke tailor', 'Maßschneider'), M, top - 56, 7.5, w.font, rgb(0.75, 0.73, 0.7));
+  // header band: crest on the left, receipt number + the workshop's address on the right
+  const top = H, HB = 104;
+  P.drawRectangle({ x: 0, y: top - HB, width: W, height: HB, color: INK });
+  const crest = await w.doc.embedJpg(Buffer.from(CREST_JPG_BASE64, 'base64'));
+  const ch = 88, cw = ch * CREST_JPG_WIDTH / CREST_JPG_HEIGHT;
+  P.drawImage(crest, { x: M - 6, y: top - HB + (HB - ch) / 2, width: cw, height: ch });
+  const LIGHT = rgb(0.75, 0.73, 0.7);
   right(`${title}${atelierName ? `  ·  ${tr('Atelier', 'Workshop', 'Werkstatt')} ${atelierName}` : ''}`.toUpperCase(), W - M, top - 30, 7, w.font, GOLD);
-  right(`N° ${o.order_number}`, W - M, top - 46, 14, w.bold, IVORY);
-  right(day(o.created_at), W - M, top - 60, 7.5, w.font, rgb(0.75, 0.73, 0.7));
-  let y = top - 74 - 22;
+  right(`N° ${o.order_number}`, W - M, top - 47, 14, w.bold, IVORY);
+  right(day(o.created_at), W - M, top - 61, 7.5, w.font, LIGHT);
+  const ac = d.atelier_contact ?? {};
+  const shopAddr = (ac.address || d.company.address || d.contact.address || '').replace(/\s*\n\s*/g, ', ');
+  const shopPhone = ac.phone || d.contact.phone || '';
+  const shopLines = [shopAddr, [shopPhone && `${tr('Tél.', 'Tel.', 'Tel.')} ${shopPhone}`, ac.whatsapp && ac.whatsapp !== shopPhone ? `WhatsApp ${ac.whatsapp}` : ''].filter(Boolean).join('  ·  ')]
+    .filter(Boolean).flatMap((l) => wrap(l, 7, W - 2 * M - cw - 30)).slice(0, 3);
+  shopLines.forEach((l, j) => right(l, W - M, top - 76 - j * 9.5, 7, w.font, LIGHT));
+  let y = top - HB - 22;
 
   // client strip
   const third = CW / 3;
   const cells: [string, string][] = [[tr('Client', 'Client', 'Kunde'), c.full_name ?? '-'], [tr('Téléphone', 'Phone', 'Telefon'), c.phone ?? '-'],
     [tr('Remise', 'Handover', 'Übergabe'), o.delivery_method === 'delivery' ? `${tr('Livraison', 'Delivery', 'Lieferung')}${o.delivery_address?.city ? ` · ${o.delivery_address.city}` : ''}` : tr('Retrait en boutique', 'Pickup in shop', 'Abholung im Geschäft')]];
-  cells.forEach(([k, v], i) => { label(k, M + i * third, y); txt(v, M + i * third, y - 13, 10, w.bold); });
-  y -= 22;
+  if (d.taken_by) cells.push([tr('Pris par', 'Taken by', 'Aufgenommen von'), d.taken_by]);
+  const cellW = CW / cells.length;
+  // long names go on two lines rather than being cut
+  const wrapB = (s: string, size: number, maxW: number) => {
+    const out: string[] = []; let line = '';
+    for (const word of safe(s).split(' ')) { const t2 = line ? `${line} ${word}` : word; if (w.bold.widthOfTextAtSize(t2, size) > maxW && line) { out.push(line); line = word; } else line = t2; }
+    if (line) out.push(line); return out.slice(0, 2);
+  };
+  const cellLines = cells.map(([, v]) => wrapB(v, 10, cellW - 10));
+  cells.forEach(([k], i) => { label(k, M + i * cellW, y); cellLines[i].forEach((l, j) => txt(l, M + i * cellW, y - 13 - j * 12, 10, w.bold)); });
+  y -= 22 + (Math.max(...cellLines.map((l) => l.length)) - 1) * 12;
   if (o.delivery_method === 'delivery' && o.delivery_address?.line1) { txt(`${tr('Adresse', 'Address', 'Adresse')} : ${o.delivery_address.line1}`, M, y - 4, 8.5, w.font, STONE); y -= 12; }
   if (o.group_label) { txt(`${tr('Groupe', 'Group', 'Gruppe')} : ${o.group_label}`, M, y - 4, 8.5, w.bold, GOLD); y -= 12; }
   y -= 6; rule(y); y -= 18;
@@ -116,20 +144,53 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   y -= bh + 8;
   const extra = [Number(o.delivery_fee) ? `${tr('Livraison', 'Delivery', 'Lieferung')} ${money(o.delivery_fee)}` : '', Number(o.discount) ? `${tr('Remise', 'Discount', 'Rabatt')} -${money(o.discount)}` : ''].filter(Boolean).join('  ·  ');
   if (extra) { txt(extra, M, y - 4, 7.5, w.font, STONE); y -= 10; }
+  const pays = (d.payments ?? []).map((pm) => {
+    const m = METHOD[pm.method]; const how = m ? (de ? m[2] : fr ? m[0] : m[1]) : pm.method;
+    return `${money(pm.amount)}${how ? ` ${how}` : ''} ${tr('le', 'on', 'am')} ${formatDate(pm.at, loc, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' })}`;
+  });
+  if (pays.length) {
+    label(pays.length > 1 ? tr('Paiements reçus', 'Payments received', 'Erhaltene Zahlungen') : tr('Avance payée', 'Advance paid', 'Anzahlung bezahlt'), M, y - 4);
+    const ls = wrap(pays.join('   ·   '), 8, CW - LW);
+    ls.forEach((l, j) => txt(l, M + LW, y - 4 - j * 10, 8));
+    y -= ls.length * 10 + 2;
+  }
   y -= 10;
 
-  // online follow-up
-  if (c.claim_code) {
-    const code = c.claim_code.replace(/(.{5})/, '$1 ');
-    const codeW = w.bold.widthOfTextAtSize(code, 14) + 24;
-    const lines = wrap(tr(`Suivez votre commande en ligne : créez votre compte sur ${SITE_URL.replace(/^https?:\/\//, '')} et saisissez ce code dans "Mon compte".`,
-      `Follow your order online: create your account on ${SITE_URL.replace(/^https?:\/\//, '')} and enter this code in "My account".`,
-      `Verfolgen Sie Ihre Bestellung online: Erstellen Sie Ihr Konto auf ${SITE_URL.replace(/^https?:\/\//, '')} und geben Sie diesen Code unter "Mein Konto" ein.`), 8, CW - codeW - 28);
-    const hgt = Math.max(36, lines.length * 10 + 16);
+  // online follow-up: QR code to the tracking page, and the code that links a walk-in client to an account
+  const site = SITE_URL.replace(/\/$/, '');
+  const trackUrl = o.token ? `${site}/${loc}/suivi/${o.token}` : null;
+  if (trackUrl || c.claim_code) {
+    const qrS = trackUrl ? 66 : 0, pad = 10;
+    const tw = CW - 24 - (qrS ? qrS + pad + 6 : 0);
+    const head = trackUrl ? [tr('Suivez votre commande', 'Follow your order', 'Verfolgen Sie Ihre Bestellung'), ...wrap(tr('Scannez ce code avec votre téléphone : où en est votre commande, dates d’essai et de retrait, reste à payer.',
+      'Scan this code with your phone: where your order stands, fitting and pickup dates, balance due.',
+      'Scannen Sie diesen Code mit Ihrem Telefon: Stand Ihrer Bestellung, Anprobe- und Abholtermine, Restbetrag.'), 8.5, tw)] : [];
+    const acct = c.claim_code ? wrap(tr(`Pour recevoir les nouvelles de votre commande, créez votre compte sur ${site.replace(/^https?:\/\//, '')} avec ce code :`,
+      `To get news about your order, create your account on ${site.replace(/^https?:\/\//, '')} with this code:`,
+      `Für Neuigkeiten zu Ihrer Bestellung erstellen Sie Ihr Konto auf ${site.replace(/^https?:\/\//, '')} mit diesem Code:`), 7.5, tw) : [];
+    const code = c.claim_code ? c.claim_code.replace(/(.{5})/, '$1 ') : '';
+    const textH = head.length * 11 + (acct.length ? 6 + acct.length * 9.5 + 26 : 0);
+    const hgt = Math.max(qrS + 2 * pad, textH + 2 * pad);
     P.drawRectangle({ x: M, y: y - hgt, width: CW, height: hgt, color: rgb(0.965, 0.95, 0.925) });
-    lines.forEach((l, j) => txt(l, M + 12, y - 15 - j * 10, 8));
-    P.drawRectangle({ x: W - M - codeW - 10, y: y - hgt + 8, width: codeW, height: hgt - 16, borderColor: GOLD, borderWidth: 0.8, color: rgb(1, 1, 1) });
-    txt(code, W - M - codeW - 10 + 12, y - hgt / 2 - 5, 14, w.bold);
+    let ty = y - pad - 8;
+    head.forEach((l, j) => (j === 0 ? txt(l, M + 12, ty, 11, w.serif) : txt(l, M + 12, ty - 4 - j * 11, 8.5)));
+    if (head.length) ty -= 4;
+    ty -= head.length * 11 + (head.length ? 6 : 0);
+    acct.forEach((l, j) => txt(l, M + 12, ty - j * 9.5, 7.5, w.font, STONE));
+    if (code) {
+      ty -= acct.length * 9.5 + 4;
+      const codeW = w.bold.widthOfTextAtSize(code, 13) + 20;
+      P.drawRectangle({ x: M + 12, y: ty - 16, width: codeW, height: 22, borderColor: GOLD, borderWidth: 0.8, color: rgb(1, 1, 1) });
+      txt(code, M + 22, ty - 9.5, 13, w.bold);
+    }
+    if (trackUrl) {
+      const qr = QRCode.create(trackUrl, { errorCorrectionLevel: 'M' });
+      const n = qr.modules.size, cell = (qrS - 8) / n, qx = W - M - pad - qrS, qy = y - pad - qrS;
+      P.drawRectangle({ x: qx, y: qy, width: qrS, height: qrS, color: rgb(1, 1, 1) });
+      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) {
+        if (qr.modules.get(r, k)) P.drawRectangle({ x: qx + 4 + k * cell, y: qy + 4 + (n - 1 - r) * cell, width: cell + 0.05, height: cell + 0.05, color: INK });
+      }
+    }
     y -= hgt + 14;
   }
 
