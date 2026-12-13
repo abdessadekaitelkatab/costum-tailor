@@ -961,3 +961,32 @@ do $$ begin
   if exists (select 1 from public.orders o join public.profiles p on p.id = o.created_by join public.roles r on r.code = p.role
               where o.receipt_token = current_setting('ct.token') and not r.is_staff) then raise exception 'created_by is not staff'; end if;
 end $$;
+
+\echo '-- two numbers for one measurement (80-77)'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare p uuid; f uuid; mp uuid := current_setting('ct.priceprofile')::uuid; w uuid := current_setting('ct.pricewalk')::uuid;
+        code text; r jsonb; s public.order_measurement_snapshots; n int;
+begin
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  select d.code into code from public.required_measurements(p) d join public.measurement_definitions md on md.code = d.code where md.min_cm <= 77 and md.max_cm >= 82 order by d.code limit 1;
+  update public.measurement_values set value_cm = 80, value2_cm = 77 where profile_id = mp and definition_code = code;
+  if not exists (select 1 from public.measurement_history where profile_id = mp and definition_code = code and new_value_cm = 80 and new_value2_cm = 77) then raise exception 'history lost the second number'; end if;
+  perform pg_temp.expect_error(format('update public.measurement_values set value2_cm = 0 where profile_id = %L and definition_code = %L', mp, code), 'out of range');
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 3000)));
+  select s2.* into s from public.order_measurement_snapshots s2 join public.order_items i on i.id = s2.order_item_id where i.order_id = (r->>'order_id')::uuid;
+  if (s.values_cm->>code)::numeric <> 80 or (s.values2_cm->>code)::numeric <> 77 then raise exception 'snapshot lost 80-77: % %', s.values_cm->code, s.values2_cm; end if;
+  if (select count(*) from jsonb_object_keys(s.values2_cm)) <> 1 then raise exception 'single values got a second number: %', s.values2_cm; end if;
+  -- correction typed as 81-78, then as a single 82 (clears the second number)
+  perform public.review_measurements(s.id, 'approved', jsonb_build_object(code, 81), null, jsonb_build_object(code, 78));
+  select * into s from public.order_measurement_snapshots where id = s.id;
+  if (s.corrected_values_cm->>code)::numeric <> 81 or (s.corrected_values2_cm->>code)::numeric <> 78 then raise exception 'dual correction not kept: % %', s.corrected_values_cm, s.corrected_values2_cm; end if;
+  perform public.review_measurements(s.id, 'approved', jsonb_build_object(code, 82));
+  select * into s from public.order_measurement_snapshots where id = s.id;
+  if (s.corrected_values_cm->>code)::numeric <> 82 or jsonb_typeof(s.corrected_values2_cm->code) <> 'null' then raise exception 'single correction should clear the second number: %', s.corrected_values2_cm; end if;
+  perform pg_temp.expect_error(format('select public.review_measurements(%L, %L, %L, null, %L)', s.id, 'approved', jsonb_build_object(code, 80), jsonb_build_object(code, 5000)), 'invalid_measurement');
+  update public.measurement_values set value2_cm = null where profile_id = mp and definition_code = code;
+end $$;
+reset role;
