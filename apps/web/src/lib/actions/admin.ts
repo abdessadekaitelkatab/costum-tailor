@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { ATELIERS, errorKey, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
+import { ATELIERS, errorKey, parseDual, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { notifyOrder } from '../notify';
 import { orderErrorMessage } from '../order-errors';
@@ -96,9 +96,17 @@ export async function saveOrderNotes(_: AdminState, fd: FormData): Promise<Admin
 }
 export async function reviewMeasurements(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
-  const corrections: Record<string, number> = {};
-  for (const [k, v] of fd.entries()) if (k.startsWith('fix_') && String(v).trim()) corrections[k.slice(4)] = Number(String(v).replace(',', '.'));
-  const { error } = await sb.rpc('review_measurements', { p_snapshot: s(fd, 'snapshot_id'), p_status: s(fd, 'status'), p_corrections: Object.keys(corrections).length ? corrections : null, p_note: s(fd, 'note') || null });
+  // a correction may be one number or two as on the paper sheet ("80-77")
+  const corrections: Record<string, number> = {}, corrections2: Record<string, number> = {};
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith('fix_') || !String(v).trim()) continue;
+    const x = parseDual(String(v), 'cm');
+    if (x.bad || x.a == null) return { error: t('measure.dualBad') };
+    corrections[k.slice(4)] = x.a;
+    if (x.b != null) corrections2[k.slice(4)] = x.b;
+  }
+  const { error } = await sb.rpc('review_measurements', { p_snapshot: s(fd, 'snapshot_id'), p_status: s(fd, 'status'), p_corrections: Object.keys(corrections).length ? corrections : null, p_note: s(fd, 'note') || null,
+    ...(Object.keys(corrections2).length ? { p_corrections2: corrections2 } : {}) });
   return error ? err(t, error.message) : done(t, `/${locale}/${s(fd, 'area') || 'admin'}/orders/${s(fd, 'order_id')}`);
 }
 export async function addProductionNote(_: AdminState, fd: FormData): Promise<AdminState> {

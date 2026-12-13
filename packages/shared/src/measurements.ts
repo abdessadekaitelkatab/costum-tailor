@@ -33,6 +33,30 @@ export function parseInput(raw: string, unit: Unit): number | null {
   return Number.isFinite(n) ? Math.round(fromUnit(n, unit) * 10) / 10 : null;
 }
 
+/** Two numbers for one measurement, as on the paper sheet: "80-77" (also "80/77", "80 77", "80–77"). */
+export interface DualInput { a: number | null; b: number | null; bad: boolean }
+export function parseDual(raw: string, unit: Unit): DualInput {
+  const t = raw.trim();
+  if (!t) return { a: null, b: null, bad: false };
+  const parts = t.split(/\s*[-\/–—]\s*|\s+/);
+  if (parts.length > 2 || !parts[0]) return { a: null, b: null, bad: true };
+  const a = parseInput(parts[0], unit);
+  const b = parts[1] ? parseInput(parts[1], unit) : null;   // "80-" while typing = just 80
+  return { a, b, bad: a == null || (!!parts[1] && b == null) };
+}
+/** "80" or "80-77" in the chosen unit. */
+export function displayDual(a: number | null | undefined, b: number | null | undefined, unit: Unit): string {
+  const x = displayValue(a, unit);
+  return x && b != null && !Number.isNaN(b) ? `${x}-${displayValue(b, unit)}` : x;
+}
+
+/** One measurement of an order snapshot: what was entered, and the tailor's correction if any (both may be "80-77"). */
+export interface SnapshotNumbers { values_cm: Record<string, number>; values2_cm?: Record<string, number> | null; corrected_values_cm?: Record<string, number> | null; corrected_values2_cm?: Record<string, number | null> | null }
+export function snapshotDual(s: SnapshotNumbers, code: string, unit: Unit): { orig: string; fixed: string | null } {
+  const c = s.corrected_values_cm?.[code];
+  return { orig: displayDual(s.values_cm[code], s.values2_cm?.[code], unit), fixed: c != null ? displayDual(c, s.corrected_values2_cm?.[code], unit) : null };
+}
+
 /** Paper-sheet grouping: LA VESTE (v_*) then LE PANTALON (p_*), anything else after. */
 export type MeasureGroup = 'jacket' | 'trousers' | 'other';
 export const MEASURE_GROUPS: MeasureGroup[] = ['jacket', 'trousers', 'other'];

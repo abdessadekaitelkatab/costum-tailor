@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { CLIENT_SOURCES, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale, isDueView, type TKey } from '@ct/shared';
+import { CLIENT_SOURCES, displayDual, groupByMeasure, isAtelier, isService, lt, makeT, type LText, type Locale, isDueView, type TKey } from '@ct/shared';
 import { withDueView } from '@/lib/deadlines';
 import { supabaseServer } from '@/lib/supabase/server';
 import { can, getViewer } from '@/lib/auth';
@@ -154,9 +154,9 @@ export async function GET(req: Request) {
       const ids = rows.map((r) => r.id);
       const [{ data: defs }, { data: profs }] = await Promise.all([
         sb.from('measurement_definitions').select('code,name,sort').order('sort'),
-        sb.from('measurement_profiles').select('user_id,name,gender,height_cm,weight_kg,is_verified,updated_at,notes,values:measurement_values(definition_code,value_cm)').in('user_id', ids.slice(0, 2000)),
+        sb.from('measurement_profiles').select('user_id,name,gender,height_cm,weight_kg,is_verified,updated_at,notes,values:measurement_values(definition_code,value_cm,value2_cm)').in('user_id', ids.slice(0, 2000)),
       ]);
-      type P = { user_id: string; name: string; gender: string; height_cm: number | null; weight_kg: number | null; is_verified: boolean; updated_at: string; notes: string | null; values: { definition_code: string; value_cm: number }[] };
+      type P = { user_id: string; name: string; gender: string; height_cm: number | null; weight_kg: number | null; is_verified: boolean; updated_at: string; notes: string | null; values: { definition_code: string; value_cm: number; value2_cm: number | null }[] };
       const plist = (profs ?? []) as unknown as P[];
       const used = new Set(plist.flatMap((p) => p.values.map((x) => x.definition_code)));
       const ordered = groupByMeasure((defs ?? []).filter((d) => used.has(d.code)), (d) => d.code).flatMap(({ group, items }) => items.map((d) => ({ ...d, group })));
@@ -167,7 +167,7 @@ export async function GET(req: Request) {
         ...ordered.map((d) => ({ header: `${t(`measure.group_${d.group}`).slice(0, 3).toUpperCase()} · ${lt(d.name as LText, locale)} (cm)`, key: `m_${d.code}`, width: 16 })),
         { header: t('shop.notes'), key: 'notes', width: 30 },
       ], plist.map((p) => ({ client: byId.get(p.user_id)?.full_name, phone: byId.get(p.user_id)?.phone, profile: p.name, gender: t(`common.${p.gender as 'men'}`), h: p.height_cm != null ? Number(p.height_cm) : null, w: p.weight_kg != null ? Number(p.weight_kg) : null,
-        ver: p.is_verified ? t('common.yes') : t('common.no'), upd: day(p.updated_at), notes: p.notes, ...Object.fromEntries(p.values.map((x) => [`m_${x.definition_code}`, Number(x.value_cm)])) })));
+        ver: p.is_verified ? t('common.yes') : t('common.no'), upd: day(p.updated_at), notes: p.notes, ...Object.fromEntries(p.values.map((x) => [`m_${x.definition_code}`, x.value2_cm != null ? displayDual(Number(x.value_cm), Number(x.value2_cm), 'cm') : Number(x.value_cm)])) })));
     }
     name = 'clients';
   } else if (kind === 'expenses') {

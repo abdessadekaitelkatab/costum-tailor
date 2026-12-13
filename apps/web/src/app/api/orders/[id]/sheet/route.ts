@@ -1,4 +1,4 @@
-import { displayValue, groupByMeasure, formatDate, lt, makeT, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { snapshotDual, groupByMeasure, formatDate, lt, makeT, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getViewer, can } from '@/lib/auth';
 import { loadOrderItems } from '@/components/order-parts';
@@ -49,9 +49,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       if (s.height_cm || s.fit_preference) w.text(`${s.height_cm ? `${t('measure.height')}: ${s.height_cm}  ` : ''}${s.fit_preference ? `${t('measure.fit')}: ${s.fit_preference}` : ''}`, { color: 'stone', size: 9 });
       for (const { group, items } of groupByMeasure(Object.entries(s.values_cm).sort(([a], [b]) => rank(a) - rank(b)), ([k]) => k)) {
         w.text(t(`measure.group_${group}`).toUpperCase(), { size: 9 });
-        w.pairs(items.map(([k, val]) => {
-          const c = s.corrected_values_cm?.[k];
-          return [nm(k), c != null ? `${displayValue(c, 'cm')} cm (${t('workshop.original')}: ${displayValue(val, 'cm')})` : `${displayValue(val, 'cm')} cm`] as [string, string];
+        w.pairs(items.map(([k]) => {
+          const { orig, fixed } = snapshotDual(s, k, 'cm');
+          return [nm(k), fixed != null ? `${fixed} cm (${t('workshop.original')}: ${orig})` : `${orig} cm`] as [string, string];
         }));
       }
       if (s.source?.notes) { w.text(t('measure.observation').toUpperCase(), { size: 9 }); w.text(s.source.notes, { size: 9 }); }

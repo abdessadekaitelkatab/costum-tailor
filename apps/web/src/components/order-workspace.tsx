@@ -1,4 +1,4 @@
-import { displayValue, groupByMeasure, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
+import { snapshotDual, groupByMeasure, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
 import { makeT } from '@ct/shared';
 import type { Sb } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/auth';
@@ -135,12 +135,12 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                     <div key={group} className="mb-4">
                     <p className="label !mb-2">{t(`measure.group_${group}`)}</p>
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
-                      {rows.map(([k, v]) => (
+                      {rows.map(([k]) => { const { orig, fixed } = snapshotDual(it.snapshot!, k, 'cm'); return (
                         <label key={k} className="text-sm">
-                          <span className="flex justify-between text-stone"><span>{nm(k)}</span><span className="num">{displayValue(v, 'cm')} cm</span></span>
-                          <input name={`fix_${k}`} inputMode="decimal" defaultValue={it.snapshot!.corrected_values_cm?.[k] ?? ''} placeholder={String(v)} className="field !min-h-10 mt-1" />
+                          <span className="flex justify-between text-stone"><span>{nm(k)}</span><span className="num" dir="ltr">{orig} cm</span></span>
+                          <input name={`fix_${k}`} inputMode="decimal" defaultValue={fixed ?? ''} placeholder={orig} className="field !min-h-10 mt-1" dir="ltr" />
                         </label>
-                      ))}
+                      ); })}
                     </div>
                     </div>
                     ))}

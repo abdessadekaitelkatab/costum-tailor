@@ -2,11 +2,28 @@ import { daysToBirthday, loyaltyTier } from './loyalty';
 import { qcChecks } from './stock';
 import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
 import { describe, it, expect } from 'vitest';
-import { checkMeasurement, parseInput, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
+import { checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
 import type { MeasurementDefinition } from './types';
 
 const def = (code: string, genders: ('men'|'women')[], parts: ('jacket'|'trousers'|'waistcoat'|'shirt')[], sort = 0): MeasurementDefinition => ({
   code, genders, parts, name: { fr: code }, instructions: {}, illustration: null, video_url: null, min_cm: 50, max_cm: 150, typical_min_cm: 70, typical_max_cm: 130, sort, active: true });
+
+describe('two numbers (80-77)', () => {
+  it('parses and shows both numbers', () => {
+    expect(parseDual('80-77', 'cm')).toEqual({ a: 80, b: 77, bad: false });
+    expect(parseDual(' 80 / 77,5 ', 'cm')).toEqual({ a: 80, b: 77.5, bad: false });
+    expect(parseDual('80 77', 'cm')).toEqual({ a: 80, b: 77, bad: false });
+    expect(parseDual('80', 'cm')).toEqual({ a: 80, b: null, bad: false });
+    expect(parseDual('80-', 'cm')).toEqual({ a: 80, b: null, bad: false });
+    expect(parseDual('', 'cm')).toEqual({ a: null, b: null, bad: false });
+    expect(parseDual('80-77-75', 'cm').bad).toBe(true);
+    expect(parseDual('-77', 'cm').bad).toBe(true);
+    expect(parseDual('80-x', 'cm').bad).toBe(true);
+    expect(displayDual(80, 77, 'cm')).toBe('80-77');
+    expect(displayDual(80, null, 'cm')).toBe('80');
+    expect(displayDual(null, 77, 'cm')).toBe('');
+  });
+});
 
 describe('measurements', () => {
   it('validates hard limits and unusual values', () => {

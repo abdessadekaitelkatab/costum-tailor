@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { displayValue, groupByMeasure, formatDate, formatMoney, lt, type LText } from '@ct/shared';
+import { displayDual, groupByMeasure, formatDate, formatMoney, lt, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
 import { PhotoPanel } from '@/components/photos';
@@ -27,7 +27,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
   const [{ data: c }, { data: orders }, { data: profiles }, { data: defs }, { data: statuses }, { data: addresses }, { data: appts }, { data: intakeRow }] = await Promise.all([
     sb.from('profiles').select('id,full_name,email,phone,locale,unit_pref,marketing_consent,created_at,is_walk_in,claim_code,acquisition_source,cp:customer_profiles(notes)').eq('id', id).maybeSingle(),
     sb.from('orders').select('id,order_number,status,total,created_at,service').eq('customer_id', id).order('created_at', { ascending: false }),
-    sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,notes,values:measurement_values(definition_code,value_cm)').eq('user_id', id).order('created_at'),
+    sb.from('measurement_profiles').select('id,name,gender,height_cm,fit_preference,is_verified,verified_at,updated_at,notes,values:measurement_values(definition_code,value_cm,value2_cm)').eq('user_id', id).order('created_at'),
     sb.from('measurement_definitions').select('code,name,sort').order('sort'),
     sb.from('order_statuses').select('code,name'),
     sb.from('addresses').select('id,label,recipient,line1,city,phone,is_default').eq('user_id', id),
@@ -107,10 +107,10 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
                   : <span className="badge">{t('measure.notVerified')}</span>}
               </div>
               <div className="grid md:grid-cols-2 gap-x-10 mt-3">
-                {groupByMeasure([...(p.values as { definition_code: string; value_cm: number }[])].sort((a, b) => order(a.definition_code) - order(b.definition_code)), (m) => m.definition_code).map(({ group, items }) => (
+                {groupByMeasure([...(p.values as { definition_code: string; value_cm: number; value2_cm: number | null }[])].sort((a, b) => order(a.definition_code) - order(b.definition_code)), (m) => m.definition_code).map(({ group, items }) => (
                   <div key={group}>
                     <p className="label !mb-1 mt-2">{t(`measure.group_${group}`)}</p>
-                    <dl className="text-sm">{items.map((m) => <div key={m.definition_code} className="flex justify-between border-b hairline py-1"><dt className="text-stone">{nm(m.definition_code)}</dt><dd className="num">{displayValue(m.value_cm, 'cm')} cm</dd></div>)}</dl>
+                    <dl className="text-sm">{items.map((m) => <div key={m.definition_code} className="flex justify-between border-b hairline py-1"><dt className="text-stone">{nm(m.definition_code)}</dt><dd className="num" dir="ltr">{displayDual(m.value_cm, m.value2_cm, 'cm')} cm</dd></div>)}</dl>
                   </div>
                 ))}
               </div>

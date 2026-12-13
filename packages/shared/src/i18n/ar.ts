@@ -52,7 +52,7 @@ export const ar: Dict = {
     title: 'مقاساتي', lead: 'مقاساتك تبقى خاصة. يتحقق منها خياط قبل أي تفصيل.', newProfile: 'ملف مقاسات جديد', profiles: 'ملفات المقاسات',
     profileName: 'اسم الملف', profileNamePh: 'مثال: أنا، زوجي، بدلة العرس', gender: 'القوام', height: 'الطول (سم)', weight: 'الوزن (كلغ)', fit: 'الراحة المفضلة',
     fitSlim: 'ضيقة', fitRegular: 'عادية', fitRelaxed: 'واسعة', unit: 'الوحدة', modeManual: 'إدخال سريع', modeGuided: 'دليل خطوة بخطوة', switchMode: 'تغيير الطريقة',
-    howTo: 'كيف تقيس', progress: '{done} من {total}', invalid: 'قيمة مستحيلة: بين {min} و {max} {unit}.', unusual: 'قيمة غير معتادة. تحقق من القياس أو احتفظ به إن كان صحيحا.',
+    addSecond: 'إضافة رقم ثانٍ (مثلاً 80-77)', addSecondShort: '+ رقم ثانٍ', dualHint: 'رقمان لقياس واحد؟ اكتبهما بينهما شرطة، مثلاً 80-77.', dualBad: 'اكتب رقماً واحداً، أو رقمين بينهما شرطة (80-77).', howTo: 'كيف تقيس', progress: '{done} من {total}', invalid: 'قيمة مستحيلة: بين {min} و {max} {unit}.', unusual: 'قيمة غير معتادة. تحقق من القياس أو احتفظ به إن كان صحيحا.',
     missing: 'ينقص {n} قياس لهذا اللباس.', confirmTitle: 'أكد مقاساتك', confirmLead: 'أعد قراءة القيم. سيتحقق منها خياط، لكن خطأ في الإدخال يؤخر الخياطة.',
     confirmCheck: 'راجعت مقاساتي', saveProfile: 'حفظ الملف', verified: 'تحقق منه خياط', notVerified: 'غير متحقق منه', history: 'سجل التعديلات',
     videoSoon: 'فيديو توضيحي قريبا', forGarment: 'المقاسات اللازمة لـ: {garment}', allMeasurements: 'كل المقاسات', tip: 'نصيحة: اطلب المساعدة، البس ملابس خفيفة، استعمل شريطا لينا دون شد.',
