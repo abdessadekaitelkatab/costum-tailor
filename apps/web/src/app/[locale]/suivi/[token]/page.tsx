@@ -4,6 +4,15 @@ import { i18n } from '@/lib/i18n';
 import { supabaseServer } from '@/lib/supabase/server';
 import { waNumber } from '@/lib/phone';
 import type { ReceiptData } from '@/lib/receipt';
+import { getViewer } from '@/lib/auth';
+import { TrackLogin } from '@/components/track-login';
+
+/** m•••@gmail.com: enough for the client to recognise their account, without showing the whole address. */
+function maskEmail(e: string | null | undefined) {
+  if (!e || !e.includes('@')) return null;
+  const [u, dom] = e.split('@');
+  return `${u.slice(0, 1)}${'•'.repeat(Math.max(3, Math.min(8, u.length - 1)))}@${dom}`;
+}
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -41,6 +50,9 @@ export default async function Track({ params }: { params: Promise<{ locale: stri
   const wa = waNumber(ac.whatsapp || d.contact.whatsapp || phone);
   const address = ac.address || d.contact.address || '';
   const first = (d.customer.full_name ?? '').split(' ')[0];
+  const viewer = await getViewer();
+  const orderId = (o as { id?: string }).id;
+  const hasAccount = !d.customer.claim_code;   // walk-in clients without an online account get a code instead
 
   return (
     <div className="container-x max-w-2xl py-10 sm:py-14">
@@ -93,13 +105,26 @@ export default async function Track({ params }: { params: Promise<{ locale: stri
         </div>
       </section>
 
-      {d.customer.claim_code && (
-        <section className="card p-6 sm:p-7 mt-4 !bg-[#F3EEE6]">
-          <p className="text-sm">{t('track.accountLead')}</p>
-          <p className="font-bold tracking-wider text-xl mt-2" dir="ltr">{d.customer.claim_code.replace(/(.{5})/, '$1 ')}</p>
-          <a href={`/${L}/signup`} className="btn btn-primary btn-sm mt-4">{t('track.account')}</a>
-        </section>
-      )}
+      <section className="card p-6 sm:p-7 mt-4 !bg-[#F3EEE6]">
+        <p className="label">{t('track.accountTitle')}</p>
+        {viewer ? (
+          <a href={viewer.isStaff && orderId ? `/${L}/admin/orders/${orderId}` : `/${L}/account/orders/${encodeURIComponent(o.order_number)}`} className="btn btn-primary btn-sm mt-2">{viewer.isStaff ? t('track.openStaff') : t('track.open')}</a>
+        ) : hasAccount ? (
+          <>
+            <p className="text-sm text-stone">{t('track.accountLeadLogin')}</p>
+            <TrackLogin locale={L} next={`/${L}/account/orders/${encodeURIComponent(o.order_number)}`} emailHint={maskEmail(d.customer.email)} />
+          </>
+        ) : (
+          <>
+            <p className="text-sm">{t('track.accountLead')}</p>
+            <p className="font-bold tracking-wider text-xl mt-2" dir="ltr">{d.customer.claim_code!.replace(/(.{5})/, '$1 ')}</p>
+            <div className="flex flex-wrap items-center gap-4 mt-4">
+              <a href={`/${L}/signup?next=${encodeURIComponent(`/${L}/account`)}`} className="btn btn-primary btn-sm">{t('track.account')}</a>
+              <a href={`/${L}/login?next=${encodeURIComponent(`/${L}/account`)}`} className="link-u text-sm">{t('track.haveAccount')}</a>
+            </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }
