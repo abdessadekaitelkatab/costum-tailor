@@ -44,6 +44,35 @@ export async function addOrderPieceAction(input: { locale: Locale; orderId: stri
   return { orderId: input.orderId };
 }
 
+/** Rewrites one piece of a saved order in place (model, fabric, options, quantity, price, profile), checked by staff_update_order_item. */
+export async function updateOrderPieceAction(input: { locale: Locale; orderId: string; itemId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string; agreed_price?: number | null }; clientFabric?: { description: string; meters: number | null } | null }): Promise<{ error?: string; measures?: string }> {
+  const locale = toLocale(input.locale), t = makeT(locale);
+  const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
+  if (!UUID.test(input.orderId) || !UUID.test(input.itemId)) return fail(t, 'not_found');
+  if (agreedPrice(input.item.agreed_price) === null) return { error: t('err.price_required') };
+  const { data, error } = await sb.rpc('staff_update_order_item', { p_item: input.itemId, p_piece: { ...input.item, agreed_price: agreedPrice(input.item.agreed_price) } });
+  if (error) return { error: await orderErrorMessage(sb, locale, error.message) };
+  const cf = input.clientFabric;
+  if (cf && cf.description.trim()) {
+    const m = typeof cf.meters === 'number' && cf.meters > 0 && cf.meters <= 99 ? Math.round(cf.meters * 100) / 100 : null;
+    await sb.rpc('set_item_client_fabric', { p_item: input.itemId, p_description: cf.description.trim().slice(0, 200), p_meters: m });
+  }
+  revalidatePath(`/${locale}/admin/orders/${input.orderId}`);
+  return { measures: (data as { measures?: string } | null)?.measures };
+}
+
+/** The jobs and prices of an alteration (retouche) order. */
+export async function updateRetoucheAction(input: { locale: Locale; orderId: string; lines: { label: string; price: number }[] }): Promise<{ error?: string; ok?: string }> {
+  const locale = toLocale(input.locale), t = makeT(locale);
+  const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
+  if (!UUID.test(input.orderId)) return fail(t, 'not_found');
+  const lines = input.lines.filter((l) => l.label.trim()).slice(0, 20).map((l) => ({ label: l.label.trim().slice(0, 200), price: Number.isFinite(l.price) && l.price >= 0 ? Math.round(l.price * 100) / 100 : 0 }));
+  const { error } = await sb.rpc('staff_update_retouche', { p_order: input.orderId, p_lines: lines });
+  if (error) return fail(t, error.message);
+  revalidatePath(`/${locale}/admin/orders/${input.orderId}`);
+  return { ok: t('common.saved') };
+}
+
 export async function removeOrderPiece(_: PieceState, fd: FormData): Promise<PieceState> {
   const locale = toLocale(fd.get('locale')), t = makeT(locale), sb = await supabaseServer();
   if (!sb) return fail(t);

@@ -7,7 +7,8 @@ import { PhotoPanel } from '@/components/photos';
 import { loadPhotos } from '@/lib/photos';
 import { supabaseServer } from '@/lib/supabase/server';
 import { H, StatusBadge } from '@/components/admin-bits';
-import { setClientIntake, setClientSource, updateWalkInClient, verifyProfile } from '@/lib/actions/admin';
+import { setClientIntake, setClientSource, verifyProfile } from '@/lib/actions/admin';
+import { ClientEditForm } from '@/components/client-edit';
 import { IntakePicker } from '@/components/intake-picker';
 import { Icon } from '@/components/lux-icons';
 import { isAtelier, isMake, isService } from '@ct/shared';
@@ -81,17 +82,9 @@ export default async function AdminCustomer({ params }: { params: Promise<{ loca
           <SourcePicker locale={locale} defaultValue={c.acquisition_source} />
         </ActionForm>
       </details>
-      {c.is_walk_in && canMeasure && (
-        <details className="mt-5 card p-5 max-w-xl"><summary className="label cursor-pointer !mb-0">{t('shop.editClient')}</summary>
-          <ActionForm action={updateWalkInClient} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4 space-y-4">
-            <H locale={locale} /><input type="hidden" name="customer_id" value={c.id} />
-            <div><label className="label" htmlFor="full_name">{t('shop.fullName')}</label><input id="full_name" name="full_name" required maxLength={120} defaultValue={c.full_name ?? ''} className="field" /></div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div><label className="label" htmlFor="phone">{t('common.phone')}</label><input id="phone" name="phone" type="tel" maxLength={40} defaultValue={c.phone ?? ''} className="field" dir="ltr" /></div>
-              <div><label className="label" htmlFor="email">{t('common.email')}</label><input id="email" name="email" type="email" maxLength={160} defaultValue={c.email ?? ''} className="field" dir="ltr" /></div>
-            </div>
-            <div><label className="label" htmlFor="notes">{t('shop.notes')}</label><textarea id="notes" name="notes" maxLength={2000} defaultValue={notes ?? ''} className="field min-h-20" /></div>
-          </ActionForm>
+      {canClient && (
+        <details className="mt-5 card p-5 max-w-xl"><summary className="label cursor-pointer !mb-0">{t('edit.client')}</summary>
+          <ClientEditForm locale={locale} customer={c} notes={notes ?? null} />
         </details>
       )}
       <div className="grid xl:grid-cols-[minmax(0,1fr)_320px] gap-8 mt-8">

@@ -8,7 +8,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
 import { ensureFabricRefAction, staffPlaceOrderAction } from '@/lib/actions/admin';
 import { agreedPrice } from '@/lib/agreed-price';
-import { addOrderPieceAction } from '@/lib/actions/order-pieces';
+import { addOrderPieceAction, updateOrderPieceAction } from '@/lib/actions/order-pieces';
 import { GarmentArt, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
@@ -17,25 +17,30 @@ import { startNavProgress } from './nav-progress';
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
 export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
   /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[];
-  /** false while the database cannot take an agreed price yet */ priceReady?: boolean }
+  /** false while the database cannot take an agreed price yet */ priceReady?: boolean;
+  /** rewrite this piece of a saved order instead of adding one */ edit?: { orderId: string; orderNumber: string; itemId: string; quantity: number; price: number | null; fabric?: Fabric | null; clientFabric?: { id: string; description: string; meters: number | null } | null } }
 interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
+
+/** The client's own fabric (reserved reference, no supplement): described on the order, printed on the receipt. */
+const clientFabric = (id: string) => ({ id, sku: CLIENT_FABRIC_SKU, name: { fr: 'Tissu du client', en: 'Client’s fabric', ar: 'ثوب الزبون', de: 'Stoff des Kunden' }, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: -1 } as Fabric);
 
 export function Configurator({ locale, product, fabrics: allFabrics, options, signedIn, initial, shop }: Props) {
   const fabricList = useMemo(() => allFabrics.filter((f) => f.sku !== CLIENT_FABRIC_SKU), [allFabrics]);
   const t = makeT(locale);
   const router = useRouter();
-  const [extra, setExtra] = useState<Fabric[]>([]);
+  const editing = shop?.edit;
+  const [extra, setExtra] = useState<Fabric[]>(editing?.fabric ? [editing.fabric] : []);
   const fabrics = useMemo(() => [...fabricList, ...extra.filter((e) => e.sku !== CLIENT_FABRIC_SKU && !fabricList.some((f) => f.id === e.id))], [fabricList, extra]);
   // fabric brought by the client (reserved reference, no supplement): described here, printed on the receipt
-  const [clientFab, setClientFab] = useState<Fabric | null>(null);
-  const [cfDesc, setCfDesc] = useState('');
-  const [cfMeters, setCfMeters] = useState('');
+  const [clientFab, setClientFab] = useState<Fabric | null>(editing?.clientFabric ? clientFabric(editing.clientFabric.id) : null);
+  const [cfDesc, setCfDesc] = useState(editing?.clientFabric?.description ?? '');
+  const [cfMeters, setCfMeters] = useState(editing?.clientFabric?.meters != null ? String(editing.clientFabric.meters).replace('.', ',') : '');
   const avail = fabricList.filter((f) => f.available);
   const photo = (product.images ?? [])[0];
   const [view, setView] = useState<'photo' | 'drawing'>('photo');
   // in the shop the fabric is typed by its reference: nothing is pre-selected
-  const [fabricId, setFabricId] = useState<string>(initial?.fabric_id && avail.some((f) => f.id === initial.fabric_id) ? initial.fabric_id : shop ? '' : avail[0]?.id ?? '');
+  const [fabricId, setFabricId] = useState<string>(initial?.fabric_id && (avail.some((f) => f.id === initial.fabric_id) || editing) ? initial.fabric_id : shop ? '' : avail[0]?.id ?? '');
   const [chosen, setChosen] = useState<Record<string, string[]>>(() => {
     const m: Record<string, string[]> = {};
     for (const o of options) {
@@ -60,7 +65,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [qErr, setQErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(editing?.quantity ?? 1);
   const [profileId, setProfileId] = useState(shop?.profileId ?? shop?.profiles[0]?.id ?? '');
   const [payment, setPayment] = useState(shop?.payments[0] ?? '');
   const [notes, setNotes] = useState('');
@@ -71,7 +76,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [fittingAt, setFittingAt] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [advance, setAdvance] = useState('');
-  const [agreed, setAgreed] = useState('');   // price agreed with this client (staff), empty = catalogue price
+  const [agreed, setAgreed] = useState(editing?.price != null ? String(editing.price) : '');   // price agreed with this client (staff), empty = catalogue price
   // in the shop there is no catalogue price: staff type the price agreed with each client
   const shopPrice = !!shop && shop.priceReady !== false;
   const agreedNum = shopPrice ? agreedPrice(agreed) : null;
@@ -107,8 +112,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     const r = await ensureFabricRefAction(locale, CLIENT_FABRIC_SKU, product.id);
     setRefBusy(false);
     if (r.error || !r.id) { setRefErr(r.error ?? t('common.error')); return; }
-    const label = { fr: 'Tissu du client', en: 'Client’s fabric', ar: 'ثوب الزبون', de: 'Stoff des Kunden' };
-    setClientFab({ id: r.id, sku: CLIENT_FABRIC_SKU, name: label, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: -1 } as Fabric);
+    setClientFab(clientFabric(r.id));
     setFabricId(r.id);
   }
   const cfMetersNum = cfMeters.trim() ? Number(cfMeters.replace(',', '.')) : null;
@@ -160,11 +164,18 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     router.push(`/${locale}/bag`);
   }
   async function placeShopOrder() {
-    if (!shop || !quote || !profileId || (!payment && !shop.addTo) || needPrice) return;
+    if (!shop || !quote || !profileId || (!payment && !shop.addTo && !shop.edit) || needPrice) return;
     setPlacing(true); setMsg(null);
     if (cfInvalid) { setPlacing(false); setStep('fabric'); setMsg(t('cfab.needDesc')); return; }
     const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId, agreed_price: agreedNum };
     const cf = clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null;
+    if (shop.edit) {
+      const e = await updateOrderPieceAction({ locale, orderId: shop.edit.orderId, itemId: shop.edit.itemId, item: piece, clientFabric: cf });
+      setPlacing(false);
+      if (e.error) { setMsg(e.error); return; }
+      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.edit.orderId}?edited=${e.measures === 'updated' ? 'updated' : 'kept'}`);
+      return;
+    }
     if (shop.addTo) {
       const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf });
       setPlacing(false);
@@ -320,7 +331,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                       <p className="text-sm text-gold-dark">{t('shop.noProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>
                     )}
                   </div>
-                  {shop.addTo ? <p className="text-sm text-stone bg-[#F3EEE6] rounded-lg px-4 py-3">{t('piece.addLead')}</p> : <>
+                  {shop.addTo || shop.edit ? <p className="text-sm text-stone bg-[#F3EEE6] rounded-lg px-4 py-3">{shop.edit ? t('edit.pieceLead') : t('piece.addLead')}</p> : <>
                   <div className="grid sm:grid-cols-2 gap-4">
                     {([['atelier', ATELIERS, atelier, setAtelier], ['make', MAKES, make, setMake]] as const).map(([k, codes, val, set]) => (
                       <fieldset key={k}>
@@ -384,13 +395,15 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
             {step !== 'summary'
               ? <button type="button" className="btn btn-primary flex-1" onClick={() => setStep(steps[idx + 1])}>{t('common.next')}</button>
               : shop
-                ? shop.addTo
+                ? shop.edit
+                  ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || placing || cfInvalid || needPrice} onClick={placeShopOrder}>{placing ? t('common.saving') : t('edit.save')}</button>
+                  : shop.addTo
                   ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || placing || cfInvalid || needPrice} onClick={placeShopOrder}>{placing ? t('common.saving') : t('piece.addTo', { order: shop.addTo.orderNumber })}</button>
                   : <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || cfInvalid || needPrice || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>
-          {shop && step === 'summary' && !profileId && <p className="text-sm mt-3 text-danger" role="alert">{t('shop.blockNoProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/order${shop.addTo ? `?add=${shop.addTo.orderId}` : ''}`}>{t('shop.otherModel')}</a> · <a className="link-u text-ink" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>}
+          {shop && step === 'summary' && !profileId && <p className="text-sm mt-3 text-danger" role="alert">{t('shop.blockNoProfile', { gender: t(`common.${product.gender}`) })} <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/order${shop.edit ? `?edit=${shop.edit.itemId}` : shop.addTo ? `?add=${shop.addTo.orderId}` : ''}`}>{t('shop.otherModel')}</a> · <a className="link-u text-ink" href={shop.newProfileHref}>{t('shop.newProfile')}</a></p>}
           {msg && <p className="text-sm mt-3 text-danger" role="status">{msg}{shop && profileId && /mesure|measure|قياس/i.test(msg) && <> <a className="link-u text-ink" href={`/${locale}/admin/customers/${shop.customerId}/measurements/${profileId}`}>{t('shop.editMeasurements')} →</a></>}</p>}
         </div>
       </div>

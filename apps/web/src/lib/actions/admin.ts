@@ -335,11 +335,23 @@ export async function setClientSource(_: AdminState, fd: FormData): Promise<Admi
   const { error } = await sb.rpc('set_client_source', { p_id: id, p_source: isClientSource(src) ? src : null });
   return error ? err(t, error.message) : done(t, `/${locale}/admin/customers/${id}`);
 }
-export async function updateWalkInClient(_: AdminState, fd: FormData): Promise<AdminState> {
+export async function updateClient(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
   const id = s(fd, 'customer_id');
-  const { error } = await sb.rpc('update_walk_in_client', { p_id: id, p_full_name: s(fd, 'full_name'), p_phone: s(fd, 'phone') || null, p_email: s(fd, 'email') || null, p_notes: s(fd, 'notes') || null });
-  return error ? err(t, error.message) : done(t, `/${locale}/admin/customers/${id}`);
+  const { error } = await sb.rpc('staff_update_client', { p_id: id, p_full_name: s(fd, 'full_name'), p_phone: s(fd, 'phone') || null, p_email: s(fd, 'email') || null,
+    p_notes: fd.has('notes') ? s(fd, 'notes') : null });
+  if (error) return err(t, error.message);
+  const order = s(fd, 'order_id');
+  if (/^[0-9a-f-]{36}$/i.test(order)) revalidatePath(`/${locale}/admin/orders/${order}`);
+  return done(t, `/${locale}/admin/customers/${id}`);
+}
+/** Hand-over (pickup / delivery address) and the order note of a saved order. */
+export async function updateOrderDetails(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
+  const delivery = s(fd, 'delivery') === 'delivery' ? 'delivery' : 'pickup';
+  const { error } = await sb.rpc('staff_update_order_details', { p_order: s(fd, 'order_id'), p_delivery_method: delivery,
+    p_address: delivery === 'delivery' ? s(fd, 'address') || null : null, p_city: delivery === 'delivery' ? s(fd, 'city') || null : null, p_notes: s(fd, 'customer_notes') || null });
+  return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
 }
 export async function createClientMeasurementProfile(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);

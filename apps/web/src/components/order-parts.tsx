@@ -40,7 +40,7 @@ export function Timeline({ status, statuses, history, locale, advance }: { statu
   );
 }
 
-export function ItemDetails({ item, locale, defs, showMeasurements = true, unit = 'cm', priceSlot }: { item: ItemRow; locale: Locale; defs: MeasurementDefinition[]; showMeasurements?: boolean; unit?: 'cm' | 'in'; priceSlot?: React.ReactNode }) {
+export function ItemDetails({ item, locale, defs, showMeasurements = true, unit = 'cm', priceSlot, editSlot }: { item: ItemRow; locale: Locale; defs: MeasurementDefinition[]; showMeasurements?: boolean; unit?: 'cm' | 'in'; priceSlot?: React.ReactNode; editSlot?: React.ReactNode }) {
   const t = makeT(locale);
   const p = item.product_snapshot, f = item.fabric_snapshot;
   const style = Object.fromEntries(item.customizations.map((c) => [c.option_code === 'jacket_closure' ? 'closure' : c.option_code === 'jacket_buttons' ? 'buttons' : c.option_code, c.value_code ?? undefined]));
@@ -59,6 +59,7 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
       <div className="min-w-0">
         <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><div className="ms-auto"><p className="num text-end">{formatMoney(item.line_total, locale)}</p>{priceSlot}</div></div>
         <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)}{f.sku !== CLIENT_FABRIC_SKU && <> · <span dir="ltr">{f.sku}</span> · {f.composition}</>}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
+        {editSlot}
         <h4 className="label mt-5">{t('account.customizations')}</h4>
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-0.5 text-sm">{item.customizations.map((c) => <div key={c.option_code} className="flex justify-between items-baseline gap-3 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0">{lt(c.option_name, locale)}</dt><dd className="text-end min-w-0 break-words">{c.text_value ?? lt(c.value_name, locale)}</dd></div>)}</dl>
         {showMeasurements && item.snapshot && (

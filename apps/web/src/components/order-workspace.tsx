@@ -1,4 +1,5 @@
 import { snapshotDual, groupByMeasure, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
+import { Icon } from './lux-icons';
 import { makeT } from '@ct/shared';
 import type { Sb } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/auth';
@@ -10,9 +11,11 @@ import { ItemDetails, loadOrderItems, RetoucheLines, Timeline, WorkTags } from '
 import { ATELIERS, MAKES } from '@ct/shared';
 import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
-import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateTask } from '@/lib/actions/admin';
+import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateOrderDetails, updateTask } from '@/lib/actions/admin';
+import { HandoverFields, RetoucheEdit } from './order-edit';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
+import { ClientEditForm } from './client-edit';
 import { PiecePrice, RemovePieceButton } from './order-pieces';
 import { QcCard, StockUseCard, TransferCard, type TransferRow, type UsedRow } from './order-extras';
 import { PhotoPanel } from './photos';
@@ -28,7 +31,7 @@ const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as cons
 const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
 
 /** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
-export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false, added = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean; added?: boolean }) {
+export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false, added = false, edited = null }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean; added?: boolean; edited?: string | null }) {
   const t = makeT(locale);
   const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone,is_walk_in)').eq('id', orderId).maybeSingle();
   if (!o) return null;
@@ -77,7 +80,9 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
   const canReview = can(viewer, 'measurements.manage') || area === 'workshop';
   const ctx = <><H locale={locale} /><input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="area" value={area} /></>;
   const nm = (code: string) => lt(dl.find((d) => d.code === code)?.name, locale) || code;
-  const customer = o.customer as { id: string; full_name: string | null; email: string | null; phone: string | null } | null;
+  const customer = o.customer as { id: string; full_name: string | null; email: string | null; phone: string | null; is_walk_in: boolean | null } | null;
+  const closed = ['delivered', 'cancelled'].includes(o.status);
+  const canEdit = area === 'admin' && can(viewer, 'orders.manage') && !closed;
 
   return (
     <div>
@@ -94,6 +99,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
         </div>
       )}
       {added && area === 'admin' && <p className="bg-ink text-ivory rounded-[10px] px-5 py-4 mb-6 text-sm" role="status">{t('piece.added')}</p>}
+      {edited && area === 'admin' && <p className="bg-ink text-ivory rounded-[10px] px-5 py-4 mb-6 text-sm" role="status">{t('edit.saved')}{edited === 'updated' && <span className="block text-gold-soft mt-1">{t('edit.measuresUpdated')}</span>}</p>}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{area === 'admin' ? t('admin.orders') : t('workshop.title')}</p>
@@ -118,12 +124,20 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
       <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-8 mt-8">
         <div className="space-y-6 min-w-0">
           {o.service === 'retouche' && <RetoucheLines lines={(o.retouche_lines ?? []) as { label: string; price: number }[]} locale={locale} showPrices={seeMoney} />}
+          {o.service === 'retouche' && canEdit && seeMoney && !invoiced && (
+            <details className="card p-5"><summary className="cursor-pointer font-medium inline-flex items-center gap-2"><Icon name="edit" size={16} className="text-gold-dark" />{t('edit.retouche')}</summary>
+              <RetoucheEdit locale={locale} orderId={o.id} lines={(o.retouche_lines ?? []) as { label: string; price: number }[]} />
+            </details>
+          )}
           {items.map((it) => (
             <div key={it.id} className="space-y-3">
               <ItemDetails item={it} locale={locale} defs={dl} priceSlot={area === 'admin' && seeMoney && o.service !== 'retouche' ? (
                 <PiecePrice locale={locale} orderId={o.id} itemId={it.id} unitPrice={Number(it.unit_price)} quantity={it.quantity}
                   catalogue={it.price_breakdown?.computed_unit_price != null ? Number(it.price_breakdown.computed_unit_price) : null} manual={Boolean(it.price_breakdown?.manual)}
-                  editable={priceReady && can(viewer, 'orders.manage') && !['delivered', 'cancelled'].includes(o.status) && !invoiced} />) : null} />
+                  editable={priceReady && can(viewer, 'orders.manage') && !['delivered', 'cancelled'].includes(o.status) && !invoiced} />) : null}
+                editSlot={canEdit && o.service !== 'retouche' && customer && !invoiced && (it.product_snapshot as { slug?: string }).slug ? (
+                  <a className="btn btn-ghost btn-sm mt-3" href={`/${locale}/admin/customers/${customer.id}/order/${(it.product_snapshot as { slug: string }).slug}?edit=${it.id}`}>
+                    <Icon name="edit" size={15} />{t('edit.piece')}</a>) : null} />
               {editPieces && items.length > 1 && <div className="flex justify-end -mt-1"><RemovePieceButton locale={locale} orderId={o.id} itemId={it.id} name={lt((it.product_snapshot as { name?: LText }).name, locale)} /></div>}
               {it.snapshot && canReview && (
                 <details className="card p-5" open={it.snapshot.status !== 'approved'}>
@@ -237,6 +251,22 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                 {can(viewer, 'customers.view') && <a className="link-u text-gold-dark" href={`/${locale}/admin/customers/${customer.id}`}>{t('common.view')} →</a>}</>}
               <p className="text-stone pt-2">{o.delivery_method === 'delivery' && o.delivery_address ? [o.delivery_address.recipient, o.delivery_address.line1, o.delivery_address.city].filter(Boolean).join(', ') : t('checkout.pickup')}</p>
               {o.customer_notes && <p className="pt-2"><span className="text-stone">{t('admin.customerNotes')}:</span> {o.customer_notes}</p>}
+              {area === 'admin' && (can(viewer, 'orders.manage') || can(viewer, 'measurements.manage')) && (
+                <details className="border-t hairline mt-3 pt-3"><summary className="cursor-pointer text-gold-dark link-u w-fit">{t('edit.client')}</summary>
+                  <ClientEditForm locale={locale} customer={customer} orderId={o.id} idPrefix="oc" />
+                </details>
+              )}
+            </section>
+          )}
+          {canEdit && (
+            <section className="card p-5 text-sm">
+              <h2 className="label">{t('edit.handover')}</h2>
+              <ActionForm action={updateOrderDetails} submit={t('common.save')} pendingLabel={t('common.saving')}>
+                {ctx}
+                <HandoverFields locale={locale} method={o.delivery_method} address={o.delivery_address?.line1 ?? ''} city={o.delivery_address?.city ?? ''} />
+                <label className="label mt-3" htmlFor="ho-notes">{t('edit.orderNote')}</label>
+                <textarea id="ho-notes" name="customer_notes" rows={2} maxLength={2000} defaultValue={o.customer_notes ?? ''} className="field" />
+              </ActionForm>
             </section>
           )}
           {area === 'admin' && customer && can(viewer, 'customers.view') && <TryOnCard locale={locale} orderId={o.id} customerId={customer.id} canCreate={can(viewer, 'orders.manage')} />}
