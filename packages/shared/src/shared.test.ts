@@ -2,7 +2,7 @@ import { daysToBirthday, loyaltyTier } from './loyalty';
 import { qcChecks } from './stock';
 import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
 import { describe, it, expect } from 'vitest';
-import { checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
+import { receiptFileName, checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
 import type { MeasurementDefinition } from './types';
 
 const def = (code: string, genders: ('men'|'women')[], parts: ('jacket'|'trousers'|'waistcoat'|'shirt')[], sort = 0): MeasurementDefinition => ({
@@ -96,5 +96,14 @@ describe('loyalty and birthdays', () => {
     expect(daysToBirthday('1990-12-15', '2026-12-11')).toBe(4);
     expect(daysToBirthday('1990-01-02', '2026-12-30')).toBe(3);
     expect(qcChecks('retouche')).toEqual(['work_done', 'pressing', 'packaging']);
+  });
+});
+
+describe('receipt file name', () => {
+  it('carries the client name and the order number', () => {
+    expect(receiptFileName('Mohammed Amine Benjelloun', 'CT26-001014')).toBe('Recu-Mohammed-Amine-Benjelloun-CT26-001014.pdf');
+    expect(receiptFileName('  Hélène  d’Arcy ', 'CT26-000001')).toBe('Recu-Helene-d-Arcy-CT26-000001.pdf');
+    expect(receiptFileName('محمد أمين', 'CT26-000002')).toBe('Recu-محمد-أمين-CT26-000002.pdf');
+    expect(receiptFileName(null, 'CT26-000003')).toBe('Recu-CT26-000003.pdf');
   });
 });

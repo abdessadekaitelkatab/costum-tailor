@@ -1,5 +1,5 @@
 import 'server-only';
-import { formatDate, formatMoney, type Locale } from '@ct/shared';
+import { formatDate, formatMoney, receiptFileName, type Locale } from '@ct/shared';
 import type { Sb } from './supabase/server';
 import { SITE_URL } from './supabase/env';
 import { sendWhatsAppTemplate, whatsappConfigured, type WaResult } from './whatsapp';
@@ -14,7 +14,7 @@ export async function notifyOrder(sb: Sb, orderId: string, kind: 'receipt' | 'fi
   // the receipt goes as a PDF document in the message itself, no link (person, 2026-12-16: "m3ah pdf direct without link")
   if (kind === 'receipt') return sendWhatsAppTemplate(c?.phone, 'ct_commande_recu', [name, o.order_number], {
     link: `${SITE_URL}/api/receipt/${o.receipt_token}?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`,
-    filename: `recu-${o.order_number}.pdf`,
+    filename: receiptFileName(c?.full_name, o.order_number),
   });
   if (kind === 'fitting') {
     if (!o.fitting_at) return { sent: false, reason: 'error', detail: 'no fitting date' };

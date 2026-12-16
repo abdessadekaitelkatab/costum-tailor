@@ -1,5 +1,5 @@
 'use server';
-import { makeT, type Locale } from '@ct/shared';
+import { makeT, receiptFileName, type Locale } from '@ct/shared';
 import { supabaseServer } from '../supabase/server';
 import { SITE_URL } from '../supabase/env';
 import { receiptPdf, type ReceiptData } from '../receipt';
@@ -30,7 +30,7 @@ export async function sendReceiptToClient(locale: Locale, orderId: string): Prom
   const { data } = await sb.rpc('order_receipt', { p_token: o.receipt_token });
   if (!data) return { email: 'manual', to: email, subject, body };
   const pdf = new Uint8Array(await (await receiptPdf(data as ReceiptData, locale === 'en' || locale === 'de' ? locale : 'fr')).arrayBuffer());
-  const r = await sendEmail(email, subject, t('files.mailBodyPdf', { name, order: o.order_number }), [{ filename: `recu-${o.order_number}.pdf`, content: pdf, contentType: 'application/pdf' }]);
+  const r = await sendEmail(email, subject, t('files.mailBodyPdf', { name, order: o.order_number }), [{ filename: receiptFileName(c?.full_name, o.order_number), content: pdf, contentType: 'application/pdf' }]);
   return { email: r.sent ? 'sent' : 'failed', to: email, subject, body };
 }
 

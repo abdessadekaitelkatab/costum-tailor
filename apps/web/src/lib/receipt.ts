@@ -1,5 +1,5 @@
 import 'server-only';
-import { formatDate, lt, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { formatDate, lt, receiptFileName, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { CREST_JPG_BASE64, CREST_JPG_HEIGHT, CREST_JPG_WIDTH } from '@/lib/receipt-logo';
@@ -218,5 +218,5 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   const bottom = Math.max(0, y);
   P.setMediaBox(0, bottom, W, H - bottom);
   P.setCropBox(0, bottom, W, H - bottom);
-  return pdfResponse(await w.bytes(), `recu-${o.order_number}.pdf`, download);
+  return pdfResponse(await w.bytes(), receiptFileName(c.full_name, o.order_number), download);
 }

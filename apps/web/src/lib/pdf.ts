@@ -100,4 +100,9 @@ export class Writer {
   footer(s: string) { const pages = this.doc.getPages(); pages.forEach((p, i) => p.drawText(`${safe(s)} · ${i + 1}/${pages.length}`, { x: this.m, y: 24, size: 7, font: this.font, color: STONE })); }
   async bytes() { return this.doc.save(); }
 }
-export const pdfResponse = (bytes: Uint8Array, name: string, download = false) => new Response(new Blob([bytes as BlobPart], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="${name.replace(/[^\w.-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } });
+/** File name for the Content-Disposition header: an ASCII copy for old clients plus the real name (accents, Arabic) in filename*. */
+export const contentDisposition = (name: string, download = false) => {
+  const ascii = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]/g, '_');
+  return `${download ? 'attachment' : 'inline'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+};
+export const pdfResponse = (bytes: Uint8Array, name: string, download = false) => new Response(new Blob([bytes as BlobPart], { type: 'application/pdf' }), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': contentDisposition(name, download), 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } });

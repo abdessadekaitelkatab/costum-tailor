@@ -42,7 +42,10 @@ export async function POST(req: Request) {
   const type = res.headers.get('content-type') ?? 'application/octet-stream';
   const disp = res.headers.get('content-disposition') ?? '';
   const isPdf = type.includes('pdf');
-  const name = (disp.match(/filename="?([^";]+)"?/i)?.[1] ?? (isPdf ? 'document.pdf' : 'export.xlsx')).replace(/[^\w.-]/g, '_').slice(0, 120);
+  const real = disp.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const shown = (real ? decodeURIComponent(real) : disp.match(/filename="?([^";]+)"?/i)?.[1]) ?? (isPdf ? 'document.pdf' : 'export.xlsx');
+  // storage keys stay plain ASCII; the real name (accents, Arabic) is kept for downloads
+  const name = shown.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]/g, '_').slice(0, 120);
   const bytes = new Uint8Array(await res.arrayBuffer());
 
   const sb = await supabaseServer();
@@ -52,7 +55,7 @@ export async function POST(req: Request) {
   const up = await store.upload(path, bytes, { contentType: type, upsert: false, cacheControl: '60' });
   if (up.error) return Response.json({ error: 'upload' }, { status: 502 });
   // PDFs open in the viewer; spreadsheets download under their own name
-  const signed = await store.createSignedUrl(path, 15 * 60, isPdf ? undefined : { download: name });
+  const signed = await store.createSignedUrl(path, 15 * 60, isPdf ? undefined : { download: shown });
   if (signed.error || !signed.data?.signedUrl) return Response.json({ error: 'sign' }, { status: 502 });
 
   // copies older than an hour are removed (best effort)

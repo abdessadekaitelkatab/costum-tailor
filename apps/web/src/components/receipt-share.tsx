@@ -16,8 +16,8 @@ type ShareNav = Navigator & { canShare?: (d: ShareData) => boolean };
  * The PDF is prepared as soon as the panel shows, so the share sheet opens straight from the tap (Safari refuses it
  * when the tap is too long ago).
  */
-export function ReceiptShare({ locale, orderId, order, name, wa, waAuto = false, version = '', dark = false }: {
-  locale: Locale; orderId: string; order: string; name: string; wa: string | null; waAuto?: boolean; version?: string; dark?: boolean;
+export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAuto = false, version = '', dark = false }: {
+  locale: Locale; orderId: string; order: string; name: string; fileName?: string; wa: string | null; waAuto?: boolean; version?: string; dark?: boolean;
 }) {
   const t = makeT(locale);
   const [busy, setBusy] = useState(false);
@@ -30,10 +30,10 @@ export function ReceiptShare({ locale, orderId, order, name, wa, waAuto = false,
   const load = useCallback(async () => {
     const res = await fetch(`/api/orders/${orderId}/receipt?locale=${loc}&dl=1`, { credentials: 'same-origin', cache: 'no-store' });
     if (!res.ok) throw new Error(String(res.status));
-    const file = new File([await res.blob()], `recu-${order}.pdf`, { type: 'application/pdf' });
+    const file = new File([await res.blob()], fileName ?? `Recu-${order}.pdf`, { type: 'application/pdf' });
     ready.current = file;
     return file;
-  }, [orderId, loc, order]);
+  }, [orderId, loc, order, fileName]);
 
   // prepare the PDF in the background (again whenever the order changes: payments, pieces, dates)
   useEffect(() => {

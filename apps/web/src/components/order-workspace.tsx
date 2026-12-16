@@ -1,4 +1,4 @@
-import { snapshotDual, groupByMeasure, formatDate, formatMoney, lt, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
+import { snapshotDual, groupByMeasure, formatDate, formatMoney, lt, receiptFileName, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
 import { Icon } from './lux-icons';
 import { makeT } from '@ct/shared';
 import type { Sb } from '@/lib/supabase/server';
@@ -95,7 +95,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p>{waSent && <p className="text-sm text-[#7BE0A0] mt-1">{t('shop.waReceiptAutoSent')}</p>}</div>
           <div className="flex flex-wrap items-start gap-2">
             <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`} target="_blank" rel="noopener" className="btn btn-sm btn-gold">{t('shop.printReceipt')}</a>
-            {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} wa={waNumber(customer.phone)} waAuto={waAuto} version={receiptVersion} />}
+            {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} fileName={receiptFileName(customer.full_name, o.order_number)} wa={waNumber(customer.phone)} waAuto={waAuto} version={receiptVersion} />}
             {customer && <SendToClient dark locale={locale} orderId={o.id} />}
           </div>
           {customer && <div className="basis-full"><ClientAccountCard locale={locale} orderId={o.id} wa={waNumber(customer.phone)} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
@@ -332,7 +332,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           </section>
           {customer && area === 'admin' && <WhatsAppPanel status={o.status} statusName={lt(st.find((x) => x.code === o.status)?.name, locale)} orderId={o.id} locale={locale} phone={customer.phone} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
             balance={formatMoney(Math.max(0, Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))), locale)} delivery={o.delivery_method === 'delivery'}
-            fittingAt={o.fitting_at ?? fitting?.starts_at ?? null} receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} waAuto={waAuto} version={receiptVersion} />}
+            fittingAt={o.fitting_at ?? fitting?.starts_at ?? null} receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} waAuto={waAuto} version={receiptVersion} fileName={receiptFileName(customer.full_name, o.order_number)} />}
 
           <section className="card p-5 text-sm">
             <h2 className="label">{t('admin.tasks')}</h2>
@@ -414,7 +414,7 @@ function localInput(iso: string | null): string | undefined {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-function WhatsAppPanel({ status, statusName, orderId, locale, phone, name, order, balance, delivery, fittingAt, receiptUrl, waAuto, version }: { status: string; statusName: string; orderId: string; locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string; waAuto: boolean; version: string }) {
+function WhatsAppPanel({ status, statusName, orderId, locale, phone, name, order, balance, delivery, fittingAt, receiptUrl, waAuto, version, fileName }: { status: string; statusName: string; orderId: string; locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string; waAuto: boolean; version: string; fileName: string }) {
   const t = makeT(locale);
   const n = waNumber(phone);
   const date = fittingAt ? formatDate(fittingAt, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '';
@@ -431,7 +431,7 @@ function WhatsAppPanel({ status, statusName, orderId, locale, phone, name, order
   return (
     <section className="card p-5 text-sm">
       <h2 className="label">{t('shop.whatsapp')}</h2>
-      <div className="flex flex-wrap gap-3 items-start mb-3"><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} wa={n} waAuto={waAuto} version={version} /><SendToClient locale={locale} orderId={orderId} /></div>
+      <div className="flex flex-wrap gap-3 items-start mb-3"><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} fileName={fileName} wa={n} waAuto={waAuto} version={version} /><SendToClient locale={locale} orderId={orderId} /></div>
       {now && n && <div className="bg-[#25D366]/10 border border-[#25D366]/50 p-3 mb-3">
         <p className="text-xs">{t('shop.waNow', { step: statusName })}</p>
         <a className="btn btn-sm mt-2 bg-[#25D366] text-ink border-[#25D366]" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(now[1])}`}>{now[0]} →</a>
