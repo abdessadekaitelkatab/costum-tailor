@@ -1068,3 +1068,16 @@ set role authenticated;
 select pg_temp.expect_error(format('select public.staff_update_client(%L, %L)', '11111111-1111-4111-8111-111111111111', 'Moi'), 'not_allowed');
 select pg_temp.expect_error(format('select public.staff_update_order_details(%L, %L)', (select id from public.orders limit 1), 'pickup'), 'not_allowed');
 reset role;
+
+\echo '-- files opened outside the app: each user only their own exports/<uid>/ copies'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+insert into storage.objects(bucket_id, name) values ('exports', '76767676-7676-4676-8676-767676767676/1-recu.pdf');
+select pg_temp.expect_error($$insert into storage.objects(bucket_id, name) values ('exports', '11111111-1111-4111-8111-111111111111/x.pdf')$$, 'row-level security') \g /dev/null
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+do $$ begin
+  if exists (select 1 from storage.objects where bucket_id = 'exports') then raise exception 'another user''s export is visible'; end if;
+end $$;
+reset role;
