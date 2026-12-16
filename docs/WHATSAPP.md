@@ -17,10 +17,13 @@ Names must match exactly.
 
 | Name | Body |
 |---|---|
-| `ct_commande_recu` | Bonjour {{1}}, merci pour votre commande {{2}} chez COSTUM TAILOR. Votre reçu : {{3}} |
+| `ct_commande_recu` | **Header: Document** (upload any sample PDF when creating it). Body: Bonjour {{1}}, merci pour votre commande {{2}} chez COSTUM TAILOR. Votre reçu est joint à ce message. |
 | `ct_compte_client` | Bonjour {{1}}, votre compte COSTUM TAILOR est prêt pour suivre vos commandes, vos mesures et vos rendez-vous. Connexion : {{2}} · E-mail : {{3}} · Mot de passe provisoire : {{4}}. Changez-le après votre première connexion. |
 | `ct_essayage` | Bonjour {{1}}, votre essayage pour la commande {{2}} est prévu {{3}}. À bientôt chez COSTUM TAILOR. |
 | `ct_commande_prete` | Bonjour {{1}}, votre commande {{2}} est prête. Reste à payer : {{3}}. À bientôt chez COSTUM TAILOR. |
+
+The receipt goes **as the PDF itself** in the message (no link): the server gives WhatsApp the receipt's private
+address and WhatsApp attaches the file.
 
 Meta may refuse a template that contains a password; if `ct_compte_client` is refused, remove the password part
 and the client uses "Mot de passe oublié" on the sign-in page.
@@ -31,7 +34,14 @@ and the client uses "Mot de passe oublié" on the sign-in page.
 - optional: `WHATSAPP_API_VERSION` (default `v23.0`), `WHATSAPP_TEMPLATE_LANG` (default `fr`)
 
 Then redeploy. When are messages sent:
-- order saved in the shop → `ct_commande_recu`
+- order saved in the shop, or "Envoyer le reçu (PDF) sur WhatsApp" on the order page → `ct_commande_recu` with the PDF
 - "Créer le compte du client" → `ct_compte_client`
 - fitting date set or changed → `ct_essayage`
 - order moved to "Prête" → `ct_commande_prete`
+
+## Until the API is set up
+"Envoyer le reçu (PDF) sur WhatsApp" sends the PDF file itself, never a link:
+- iPad / iPhone / Android / Safari on Mac: the share sheet opens with the PDF → WhatsApp → the client.
+  If the client is not in WhatsApp yet, open their chat first (link under the button), then send the PDF again.
+- Android app 2.1+: Android's share sheet with the PDF.
+- Mac app and computer browsers: the PDF is saved in Downloads and the client's WhatsApp chat opens: drop the file in.

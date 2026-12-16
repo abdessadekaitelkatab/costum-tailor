@@ -7,6 +7,7 @@ import { Footer } from '@/components/footer';
 import { SiteChrome } from '@/components/site-chrome';
 import { AuthLinkCatcher } from '@/components/auth-link-catcher';
 import { NavProgress } from '@/components/nav-progress';
+import { ExternalFiles } from '@/components/external-files';
 import { Suspense } from 'react';
 import '../globals.css';
 
@@ -33,6 +34,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-ink focus:text-ivory focus:p-3">Skip</a>
         <SiteChrome><Header locale={locale} /></SiteChrome>
         <AuthLinkCatcher locale={locale} />
+        <ExternalFiles locale={locale} />
         <Suspense fallback={null}><NavProgress /></Suspense>
         <main id="main" className="flex-1">{children}</main>
         <SiteChrome><Footer locale={locale} /></SiteChrome>

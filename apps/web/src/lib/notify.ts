@@ -11,7 +11,11 @@ export async function notifyOrder(sb: Sb, orderId: string, kind: 'receipt' | 'fi
   if (!o) return { sent: false, reason: 'error', detail: 'order' };
   const c = (Array.isArray(o.customer) ? o.customer[0] : o.customer) as { full_name: string | null; phone: string | null } | null;
   const name = (c?.full_name ?? '').split(' ')[0] || 'client';
-  if (kind === 'receipt') return sendWhatsAppTemplate(c?.phone, 'ct_commande_recu', [name, o.order_number, `${SITE_URL}/api/receipt/${o.receipt_token}`]);
+  // the receipt goes as a PDF document in the message itself, no link (person, 2026-12-16: "m3ah pdf direct without link")
+  if (kind === 'receipt') return sendWhatsAppTemplate(c?.phone, 'ct_commande_recu', [name, o.order_number], {
+    link: `${SITE_URL}/api/receipt/${o.receipt_token}?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`,
+    filename: `recu-${o.order_number}.pdf`,
+  });
   if (kind === 'fitting') {
     if (!o.fitting_at) return { sent: false, reason: 'error', detail: 'no fitting date' };
     const date = formatDate(o.fitting_at, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' });

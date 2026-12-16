@@ -16,7 +16,10 @@ export const whatsappConfigured = () => Boolean(TOKEN && PHONE_ID);
 export type WaTemplate = 'ct_commande_recu' | 'ct_compte_client' | 'ct_essayage' | 'ct_commande_prete';
 export interface WaResult { sent: boolean; reason?: 'not_configured' | 'no_phone' | 'error'; detail?: string }
 
-export async function sendWhatsAppTemplate(phone: string | null | undefined, template: WaTemplate, params: string[]): Promise<WaResult> {
+/** A template whose header is a document: WhatsApp downloads the file from `link` and the client receives it in the message. */
+export interface WaDocument { link: string; filename: string }
+
+export async function sendWhatsAppTemplate(phone: string | null | undefined, template: WaTemplate, params: string[], document?: WaDocument): Promise<WaResult> {
   if (!whatsappConfigured()) return { sent: false, reason: 'not_configured' };
   const to = waNumber(phone);
   if (!to) return { sent: false, reason: 'no_phone' };
@@ -26,7 +29,10 @@ export async function sendWhatsAppTemplate(phone: string | null | undefined, tem
       headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messaging_product: 'whatsapp', to, type: 'template',
-        template: { name: template, language: { code: LANG }, components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text: text.slice(0, 900) })) }] },
+        template: { name: template, language: { code: LANG }, components: [
+          ...(document ? [{ type: 'header', parameters: [{ type: 'document', document: { link: document.link, filename: document.filename } }] }] : []),
+          { type: 'body', parameters: params.map((text) => ({ type: 'text', text: text.slice(0, 900) })) },
+        ] },
       }),
       cache: 'no-store',
     });

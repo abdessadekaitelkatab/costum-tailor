@@ -92,7 +92,7 @@ export default async function Track({ params }: { params: Promise<{ locale: stri
           <div><dt className="label">{t('track.paid')}</dt><dd className="tabular-nums font-medium">{formatMoney(o.paid, L)}</dd></div>
           <div><dt className="label">{t('track.rest')}</dt><dd className={`tabular-nums font-medium ${rest > 0 ? 'text-danger' : 'text-ok'}`}>{formatMoney(rest, L)}</dd></div>
         </dl>
-        <a href={`/api/receipt/${token}?locale=${L === 'en' || L === 'de' ? L : 'fr'}`} className="link-u text-sm inline-block mt-5">{t('track.receipt')}</a>
+        <a href={`/api/receipt/${token}?locale=${L === 'en' || L === 'de' ? L : 'fr'}`} target="_blank" rel="noopener" className="link-u text-sm inline-block mt-5">{t('track.receipt')}</a>
       </section>
 
       <section className="card p-6 sm:p-7 mt-4">

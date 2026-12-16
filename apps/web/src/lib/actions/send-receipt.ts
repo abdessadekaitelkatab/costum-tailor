@@ -6,14 +6,13 @@ import { receiptPdf, type ReceiptData } from '../receipt';
 import { emailConfigured, sendEmail } from '../email';
 import { notifyOrder } from '../notify';
 
-export interface SendReceiptResult { error?: string; email: 'sent' | 'manual' | 'none' | 'failed'; waSent: boolean; to?: string; subject: string; body: string }
+export interface SendReceiptResult { error?: string; email: 'sent' | 'manual' | 'none' | 'failed'; to?: string; subject: string; body: string }
 
-/** One click after an order: the receipt goes to the client's email (PDF attached, when SMTP is set up) and WhatsApp
- *  (automatic when the WhatsApp Business API is set up). What could not be sent automatically is returned so the
- *  page can open the staff's own email app / WhatsApp chat, pre-filled. */
+/** "Send the receipt by e-mail": sent by the server with the PDF attached when SMTP is set up. Otherwise the subject
+ *  and text are returned so the page opens the staff's own e-mail app, pre-filled (an e-mail link cannot attach files). */
 export async function sendReceiptToClient(locale: Locale, orderId: string): Promise<SendReceiptResult> {
   const t = makeT(locale);
-  const empty = { email: 'none' as const, waSent: false, subject: '', body: '' };
+  const empty = { email: 'none' as const, subject: '', body: '' };
   const sb = await supabaseServer(); if (!sb) return { ...empty, error: t('common.notConfigured') };
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return { ...empty, error: t('common.error') };
   const { data: allowed } = await sb.rpc('has_permission', { p: 'orders.manage' });
@@ -25,13 +24,22 @@ export async function sendReceiptToClient(locale: Locale, orderId: string): Prom
   const link = `${SITE_URL}/api/receipt/${o.receipt_token}`;
   const subject = t('shop.mailSubject', { order: o.order_number });
   const body = t('shop.mailBody', { name, order: o.order_number, link });
-  const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   const email = c?.email?.trim();
-  if (!email) return { email: 'none', waSent: wa.sent, subject, body };
-  if (!emailConfigured()) return { email: 'manual', waSent: wa.sent, to: email, subject, body };
+  if (!email) return { email: 'none', subject, body };
+  if (!emailConfigured()) return { email: 'manual', to: email, subject, body };
   const { data } = await sb.rpc('order_receipt', { p_token: o.receipt_token });
-  if (!data) return { email: 'manual', waSent: wa.sent, to: email, subject, body };
+  if (!data) return { email: 'manual', to: email, subject, body };
   const pdf = new Uint8Array(await (await receiptPdf(data as ReceiptData, locale === 'en' || locale === 'de' ? locale : 'fr')).arrayBuffer());
-  const r = await sendEmail(email, subject, body, [{ filename: `recu-${o.order_number}.pdf`, content: pdf, contentType: 'application/pdf' }]);
-  return { email: r.sent ? 'sent' : 'failed', waSent: wa.sent, to: email, subject, body };
+  const r = await sendEmail(email, subject, t('files.mailBodyPdf', { name, order: o.order_number }), [{ filename: `recu-${o.order_number}.pdf`, content: pdf, contentType: 'application/pdf' }]);
+  return { email: r.sent ? 'sent' : 'failed', to: email, subject, body };
+}
+
+/** The receipt straight into the client's WhatsApp, as a PDF document in the message (WhatsApp Business API only). */
+export async function sendReceiptWhatsApp(locale: Locale, orderId: string): Promise<{ sent: boolean }> {
+  const sb = await supabaseServer(); if (!sb) return { sent: false };
+  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return { sent: false };
+  const { data: allowed } = await sb.rpc('has_permission', { p: 'orders.manage' });
+  if (!allowed) return { sent: false };
+  const r = await notifyOrder(sb, orderId, 'receipt', locale);
+  return { sent: r.sent };
 }

@@ -24,6 +24,7 @@ import { CLIENT_FABRIC_SKU } from '@ct/shared';
 import { setOrderGroup } from '@/lib/actions/order-pieces';
 import { TryOnCard } from './try-on-card';
 import { waNumber } from '@/lib/phone';
+import { whatsappConfigured } from '@/lib/whatsapp';
 import { agreedPriceReady } from '@/lib/price-ready';
 
 type Area = 'admin' | 'workshop';
@@ -83,6 +84,9 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
   const customer = o.customer as { id: string; full_name: string | null; email: string | null; phone: string | null; is_walk_in: boolean | null } | null;
   const closed = ['delivered', 'cancelled'].includes(o.status);
   const canEdit = area === 'admin' && can(viewer, 'orders.manage') && !closed;
+  const waAuto = whatsappConfigured();
+  // the prepared receipt PDF is made again when any of these change
+  const receiptVersion = [o.updated_at, o.status, o.total, o.amount_paid, o.amount_refunded, o.fitting_at, o.due_at, items.length].join('|');
 
   return (
     <div>
@@ -91,8 +95,8 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           <div><p className="font-serif text-2xl">{t('shop.orderSaved')}</p><p className="text-sm text-ivory/70 mt-1">{t('shop.orderSavedLead')}</p>{waSent && <p className="text-sm text-[#7BE0A0] mt-1">{t('shop.waReceiptAutoSent')}</p>}</div>
           <div className="flex flex-wrap items-start gap-2">
             <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`} target="_blank" rel="noopener" className="btn btn-sm btn-gold">{t('shop.printReceipt')}</a>
-            {customer && <SendToClient dark locale={locale} orderId={o.id} wa={waNumber(customer.phone)} waText={t('shop.waReceiptMsg', { name: (customer.full_name ?? '').split(' ')[0], order: o.order_number, link: `${SITE_URL}/api/receipt/${o.receipt_token}` })} />}
-            {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} wa={waNumber(customer.phone)} />}
+            {customer && <ReceiptShare dark locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} wa={waNumber(customer.phone)} waAuto={waAuto} version={receiptVersion} />}
+            {customer && <SendToClient dark locale={locale} orderId={o.id} />}
           </div>
           {customer && <div className="basis-full"><ClientAccountCard locale={locale} orderId={o.id} wa={waNumber(customer.phone)} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
             receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} loginUrl={`${SITE_URL}/${locale}/login`} hasEmail={Boolean(customer.email)} /></div>}
@@ -115,8 +119,8 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <StatusBadge code={o.status} statuses={st} locale={locale} />
-          {area === 'admin' && <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`} className="btn btn-primary btn-sm">{t('shop.receipt')}</a>}
-          <a href={`/api/orders/${o.id}/sheet?locale=${locale}`} className="btn btn-ghost btn-sm">{t('admin.techSheet')}</a>
+          {area === 'admin' && <a href={`/api/orders/${o.id}/receipt?locale=${locale === 'en' || locale === 'de' ? locale : 'fr'}`} target="_blank" rel="noopener" className="btn btn-primary btn-sm">{t('shop.receipt')}</a>}
+          <a href={`/api/orders/${o.id}/sheet?locale=${locale}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm">{t('admin.techSheet')}</a>
           <a href={`/api/orders/${o.id}/labels`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm" title={t('qr.lead')}>{t('qr.labels')}</a>
         </div>
       </div>
@@ -328,7 +332,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           </section>
           {customer && area === 'admin' && <WhatsAppPanel status={o.status} statusName={lt(st.find((x) => x.code === o.status)?.name, locale)} orderId={o.id} locale={locale} phone={customer.phone} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
             balance={formatMoney(Math.max(0, Number(o.total) - (Number(o.amount_paid) - Number(o.amount_refunded))), locale)} delivery={o.delivery_method === 'delivery'}
-            fittingAt={o.fitting_at ?? fitting?.starts_at ?? null} receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} />}
+            fittingAt={o.fitting_at ?? fitting?.starts_at ?? null} receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} waAuto={waAuto} version={receiptVersion} />}
 
           <section className="card p-5 text-sm">
             <h2 className="label">{t('admin.tasks')}</h2>
@@ -379,7 +383,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                     <input name="reference" maxLength={100} placeholder={t('admin.reference')} className="field mt-2" />
                   </ActionForm>
                   <div className="border-t hairline pt-3 space-y-2">
-                    {(inv.data ?? []).map((i) => <a key={i.id} href={`/api/invoices/${i.id}`} className="btn btn-ghost btn-sm w-full">{t('account.invoice')} {i.invoice_number}</a>)}
+                    {(inv.data ?? []).map((i) => <a key={i.id} href={`/api/invoices/${i.id}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm w-full">{t('account.invoice')} {i.invoice_number}</a>)}
                     {(inv.data ?? []).length === 0 && o.status !== 'cancelled' && <form action={issueInvoice}>{ctx}<button className="btn btn-ghost btn-sm w-full">{t('admin.issueInvoice')}</button></form>}
                   </div>
                 </>
@@ -410,23 +414,24 @@ function localInput(iso: string | null): string | undefined {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-function WhatsAppPanel({ status, statusName, orderId, locale, phone, name, order, balance, delivery, fittingAt, receiptUrl }: { status: string; statusName: string; orderId: string; locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string }) {
+function WhatsAppPanel({ status, statusName, orderId, locale, phone, name, order, balance, delivery, fittingAt, receiptUrl, waAuto, version }: { status: string; statusName: string; orderId: string; locale: Locale; phone: string | null; name: string; order: string; balance: string; delivery: boolean; fittingAt: string | null; receiptUrl: string; waAuto: boolean; version: string }) {
   const t = makeT(locale);
   const n = waNumber(phone);
   const date = fittingAt ? formatDate(fittingAt, locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) : '';
+  // the receipt is not in this list: it goes as a PDF file (ReceiptShare), not as a text with a link
   const msgs: [string, string][] = [
-    [t('shop.waReceipt'), t('shop.waReceiptMsg', { name, order, link: receiptUrl })],
     [t('shop.waFitting'), fittingAt ? t('shop.waFittingMsg', { name, order, date }) : t('shop.waFittingNoDate', { name, order })],
     [t('shop.waReady'), t(delivery ? 'shop.waReadyDeliveryMsg' : 'shop.waReadyMsg', { name, order, balance })],
     ...(delivery ? [[t('shop.waDelivery'), t('shop.waDeliveryMsg', { name, order })] as [string, string]] : []),
     [t('shop.waDelivered'), t('shop.waDeliveredMsg', { name, order })],
   ];
   // The message that fits the order's current step, offered first ("send now").
-  const nowIdx = status === 'fitting' ? 1 : status === 'ready' ? 2 : status === 'shipped' ? (delivery ? 3 : 2) : status === 'delivered' ? msgs.length - 1 : -1;
+  const nowIdx = status === 'fitting' ? 0 : status === 'ready' ? 1 : status === 'shipped' ? (delivery ? 2 : 1) : status === 'delivered' ? msgs.length - 1 : -1;
   const now = nowIdx >= 0 ? msgs[nowIdx] : null;
   return (
     <section className="card p-5 text-sm">
       <h2 className="label">{t('shop.whatsapp')}</h2>
+      <div className="flex flex-wrap gap-3 items-start mb-3"><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} wa={n} waAuto={waAuto} version={version} /><SendToClient locale={locale} orderId={orderId} /></div>
       {now && n && <div className="bg-[#25D366]/10 border border-[#25D366]/50 p-3 mb-3">
         <p className="text-xs">{t('shop.waNow', { step: statusName })}</p>
         <a className="btn btn-sm mt-2 bg-[#25D366] text-ink border-[#25D366]" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(now[1])}`}>{now[0]} →</a>
@@ -434,9 +439,9 @@ function WhatsAppPanel({ status, statusName, orderId, locale, phone, name, order
       </div>}
       {n ? <div className="flex flex-wrap gap-2">{msgs.map(([label, text]) => <a key={label} className="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${n}?text=${encodeURIComponent(text)}`}>{label}</a>)}</div>
         : <p className="text-stone">{t('shop.waNoPhone')}</p>}
-      <div className="mt-3 flex flex-wrap gap-3 items-start"><SendToClient locale={locale} orderId={orderId} wa={n} waText={msgs[0][1]} /><ReceiptShare locale={locale} orderId={orderId} order={order} name={name} wa={n} /></div>
-      <p className="text-xs text-stone mt-3">{t('shop.receiptLink')}:</p>
-      <a className="text-xs link-u break-all" dir="ltr" href={receiptUrl} target="_blank" rel="noopener noreferrer">{receiptUrl}</a>
+      <details className="mt-3 text-xs text-stone"><summary className="cursor-pointer">{t('shop.receiptLink')}</summary>
+        <a className="link-u break-all mt-1 inline-block" dir="ltr" href={receiptUrl} target="_blank" rel="noopener noreferrer">{receiptUrl}</a>
+      </details>
     </section>
   );
 }

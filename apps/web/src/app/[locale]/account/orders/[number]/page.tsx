@@ -55,7 +55,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
             <div className="flex justify-between font-medium border-t hairline pt-2"><span>{t('account.remaining')}</span><span className="num">{formatMoney(Math.max(0, o.total - net), locale)}</span></div>
             <p className="text-xs text-stone">{t('checkout.payment')}: {t(`payment.${o.payment_method}` as 'payment.in_store')}</p>
             {payments?.length ? <ul className="pt-2 border-t hairline">{payments.map((p) => <li key={p.id} className="flex justify-between text-xs py-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')}</span><span className="num">{formatMoney(p.amount, locale)}</span></li>)}</ul> : null}
-            {invoices?.map((inv) => <a key={inv.id} href={`/api/invoices/${inv.id}`} className="btn btn-ghost btn-sm w-full mt-2">{t('account.invoice')} {inv.invoice_number}</a>)}
+            {invoices?.map((inv) => <a key={inv.id} href={`/api/invoices/${inv.id}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm w-full mt-2">{t('account.invoice')} {inv.invoice_number}</a>)}
           </section>
           <Link href={`/${locale}/appointments?order=${o.id}`} className="btn btn-primary w-full">{t('checkout.bookFitting')}</Link>
           {o.customer_notes && <section><h2 className="label">{t('checkout.notes')}</h2><p className="text-sm">{o.customer_notes}</p></section>}

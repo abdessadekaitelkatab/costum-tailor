@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { makeT, type Locale } from '@ct/shared';
 import { sendReceiptToClient, type SendReceiptResult } from '@/lib/actions/send-receipt';
 
-/** "Send to the client": receipt by email + WhatsApp in one click. Whatever the server could not send by itself opens
- *  pre-filled in the shop's own WhatsApp / email app, so staff only press Send. */
-export function SendToClient({ locale, orderId, wa, waText, dark = false }: { locale: Locale; orderId: string; wa: string | null; waText: string; dark?: boolean }) {
+/** "Send the receipt by e-mail": sent by the server with the PDF attached when e-mail sending is set up; otherwise the
+ *  staff's own e-mail app opens pre-filled, so they only press Send. WhatsApp has its own button (ReceiptShare). */
+export function SendToClient({ locale, orderId, dark = false }: { locale: Locale; orderId: string; dark?: boolean }) {
   const t = makeT(locale);
   const [busy, setBusy] = useState(false);
   const [r, setR] = useState<SendReceiptResult | null>(null);
@@ -14,7 +14,6 @@ export function SendToClient({ locale, orderId, wa, waText, dark = false }: { lo
     const res = await sendReceiptToClient(locale, orderId);
     setR(res); setBusy(false);
     if (res.error) return;
-    if (!res.waSent && wa) window.open(`https://wa.me/${wa}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener');
     if ((res.email === 'manual' || res.email === 'failed') && res.to) {
       const a = document.createElement('a');
       a.href = `mailto:${encodeURIComponent(res.to)}?subject=${encodeURIComponent(res.subject)}&body=${encodeURIComponent(res.body)}`;
@@ -24,12 +23,9 @@ export function SendToClient({ locale, orderId, wa, waText, dark = false }: { lo
   const tone = dark ? 'text-ivory/80' : 'text-stone';
   return (
     <span className="inline-flex flex-col gap-1">
-      <button type="button" onClick={go} disabled={busy} className={dark ? 'btn btn-sm bg-ivory text-ink border border-ivory self-start' : 'btn btn-primary btn-sm self-start'}>{busy ? '…' : t('shop.sendToClient')}</button>
+      <button type="button" onClick={go} disabled={busy} className={dark ? 'btn btn-sm bg-transparent text-ivory border border-ivory/40 hover:border-gold self-start' : 'btn btn-ghost btn-sm self-start'}>{busy ? '…' : t('files.email')}</button>
       {r && <span className={`text-xs max-w-sm ${r.error ? 'text-danger' : tone}`} role="status">
-        {r.error ?? [
-          r.waSent ? t('shop.sentWaAuto') : wa ? t('shop.sentWaOpened') : t('shop.waNoPhone'),
-          r.email === 'sent' ? t('shop.sentMailAuto', { to: r.to ?? '' }) : r.email === 'none' ? t('shop.noEmail') : t('shop.sentMailOpened', { to: r.to ?? '' }),
-        ].join(' ')}
+        {r.error ?? (r.email === 'sent' ? t('shop.sentMailAuto', { to: r.to ?? '' }) : r.email === 'none' ? t('shop.noEmail') : t('shop.sentMailOpened', { to: r.to ?? '' }))}
       </span>}
     </span>
   );
