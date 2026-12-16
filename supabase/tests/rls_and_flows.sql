@@ -990,3 +990,81 @@ begin
   update public.measurement_values set value2_cm = null where profile_id = mp and definition_code = code;
 end $$;
 reset role;
+
+\echo '-- edit an order after it was taken (client name, piece, hand-over, alteration lines)'
+update public.settings set value = '{"amount":40}' where key = 'delivery_fee';
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare p uuid; f uuid; mp uuid := current_setting('ct.priceprofile')::uuid; w uuid := current_setting('ct.pricewalk')::uuid;
+        r jsonb; oid uuid; it uuid; sid uuid; sid2 uuid; n int; code text; ret uuid; c1 uuid := '11111111-1111-4111-8111-111111111111';
+begin
+  select id into p from public.products where slug = 'casablanca-two-piece';
+  select id into f from public.fabrics where sku = 'DEMO-W130-BK';
+  r := public.staff_place_order(w, jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 3000)));
+  oid := (r->>'order_id')::uuid;
+  select id into it from public.order_items where order_id = oid;
+  select id into sid from public.order_measurement_snapshots where order_item_id = it;
+  select d.code into code from public.required_measurements(p) d order by d.code limit 1;
+  perform public.review_measurements(sid, 'approved', jsonb_build_object(code, (select value_cm from public.measurement_values where profile_id = mp and definition_code = code)));
+  insert into public.production_tasks(order_id, order_item_id, status) values (oid, it, 'todo');
+  -- same measurements: quantity and price change, the line, its task and the tailor's check stay
+  r := public.staff_update_order_item(it, jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 2500, 'quantity', 2));
+  if (r->>'total')::numeric <> 5000 or r->>'measures' <> 'kept' then raise exception 'piece edit wrong: %', r; end if;
+  if (select status from public.order_measurement_snapshots where order_item_id = it) <> 'approved' or (select id from public.order_measurement_snapshots where order_item_id = it) <> sid then raise exception 'snapshot should be kept'; end if;
+  if not exists (select 1 from public.production_tasks where order_item_id = it) then raise exception 'task lost with the edit'; end if;
+  if (select count(*) from public.order_customizations where order_item_id = it) = 0 then raise exception 'options lost'; end if;
+  if not exists (select 1 from public.production_notes where order_id = oid and body like 'Pièce modifiée%') then raise exception 'edit not noted'; end if;
+  -- the client's measurements changed meanwhile: the snapshot is taken again, the correction follows
+  update public.measurement_values set value_cm = value_cm + 1 where profile_id = mp and definition_code = (select d.code from public.required_measurements(p) d order by d.code desc limit 1);
+  r := public.staff_update_order_item(it, jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 2500, 'quantity', 2));
+  select id into sid2 from public.order_measurement_snapshots where order_item_id = it;
+  if r->>'measures' <> 'updated' or sid2 = sid then raise exception 'snapshot should be renewed: %', r; end if;
+  if not (select corrected_values_cm ? code from public.order_measurement_snapshots where id = sid2) then raise exception 'correction lost'; end if;
+  perform pg_temp.expect_error(format('select public.staff_update_order_item(%L, %L)', it, jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', -1)), 'invalid_amount');
+  -- never under what was paid
+  perform public.record_payment(oid, 'deposit', 'cash', 2000);
+  perform pg_temp.expect_error(format('select public.staff_update_order_item(%L, %L)', it, jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 1000)), 'paid_exceeds_total');
+  -- hand-over and note
+  r := public.staff_update_order_details(oid, 'delivery', '5 rue Test', 'Rabat', 'Livrer après 18h');
+  if (r->>'total')::numeric <> 5040 then raise exception 'delivery fee not added: %', r; end if;
+  if (select delivery_address->>'city' from public.orders where id = oid) <> 'Rabat' or (select customer_notes from public.orders where id = oid) <> 'Livrer après 18h' then raise exception 'details not saved'; end if;
+  perform pg_temp.expect_error(format('select public.staff_update_order_details(%L, %L)', oid, 'delivery'), 'invalid_address');
+  r := public.staff_update_order_details(oid, 'pickup', null, null, null);
+  if (r->>'total')::numeric <> 5000 or (select delivery_address from public.orders where id = oid) is not null then raise exception 'pickup not restored: %', r; end if;
+  -- the client's name (shop client: e-mail too; account client: e-mail is the login)
+  perform public.staff_update_client(w, '  Nom   Corrigé ', '0611223344', 'corrige@test.local');
+  if (select full_name || '|' || phone || '|' || email from public.profiles where id = w) <> 'Nom Corrigé|0611223344|corrige@test.local' then raise exception 'walk-in not updated'; end if;
+  perform public.staff_update_client(c1, 'Client Renommé', '0600000001', (select email from public.profiles where id = c1));
+  if (select full_name from public.profiles where id = c1) <> 'Client Renommé' then raise exception 'account client name not updated'; end if;
+  perform pg_temp.expect_error(format('select public.staff_update_client(%L, %L, null, %L)', c1, 'X', 'autre@test.local'), 'email_locked');
+  perform pg_temp.expect_error(format('select public.staff_update_client(%L, %L)', c1, ' '), 'invalid_name');
+  perform pg_temp.expect_error(format('select public.staff_update_client(%L, %L)', auth.uid(), 'Staff'), 'not_found');
+  if not exists (select 1 from public.audit_logs where table_name = 'profiles' and record_id = c1::text and action = 'UPDATE') then raise exception 'name change not in the journal'; end if;
+  -- alteration lines
+  ret := (public.staff_place_retouche(w, '[{"label":"Ourlet","price":100}]'::jsonb)->>'order_id')::uuid;
+  r := public.staff_update_retouche(ret, '[{"label":"Ourlet","price":100},{"label":"Manches","price":60.5}]'::jsonb);
+end $$;
+do $$
+declare r jsonb; ret uuid;
+begin
+  select id into ret from public.orders where service = 'retouche' and retouche_lines @> '[{"label":"Manches"}]' order by created_at desc limit 1;
+  if ret is null then raise exception 'retouche lines not updated'; end if;
+  if (select subtotal from public.orders where id = ret) <> 160.5 then raise exception 'retouche total wrong: %', (select subtotal from public.orders where id = ret); end if;
+  perform pg_temp.expect_error(format('select public.staff_update_retouche(%L, %L::jsonb)', ret, '[]'), 'invalid_items');
+  perform public.record_payment(ret, 'deposit', 'cash', 150);
+  perform pg_temp.expect_error(format('select public.staff_update_retouche(%L, %L::jsonb)', ret, '[{"label":"Ourlet","price":100}]'), 'paid_exceeds_total');
+  perform set_config('ct.editret', ret::text, false);
+end $$;
+reset role;
+update public.orders set status = 'delivered' where id = current_setting('ct.editret')::uuid;
+set role authenticated;
+select pg_temp.expect_error(format('select public.staff_update_retouche(%L, %L::jsonb)', current_setting('ct.editret'), '[{"label":"Ourlet","price":300}]'), 'order_closed') \g /dev/null
+select pg_temp.expect_error(format('select public.staff_update_order_details(%L, %L)', current_setting('ct.editret'), 'pickup'), 'order_closed') \g /dev/null
+reset role;
+update public.settings set value = '{"amount":0}' where key = 'delivery_fee';
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.staff_update_client(%L, %L)', '11111111-1111-4111-8111-111111111111', 'Moi'), 'not_allowed');
+select pg_temp.expect_error(format('select public.staff_update_order_details(%L, %L)', (select id from public.orders limit 1), 'pickup'), 'not_allowed');
+reset role;
