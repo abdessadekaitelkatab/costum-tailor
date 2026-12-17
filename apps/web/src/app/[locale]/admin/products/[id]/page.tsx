@@ -24,7 +24,7 @@ export default async function ProductEditor({ params }: { params: Promise<{ loca
     isNew ? Promise.resolve({ data: null }) : sb.from('products').select('*').eq('id', id).maybeSingle(),
     sb.from('categories').select('id,name,gender').order('gender').order('sort'),
     sb.from('customization_options').select('id,code,part,name,active').order('part').order('sort'),
-    sb.from('fabrics').select('id,sku,name,active').order('sort'),
+    sb.from('fabrics').select('id,sku,name,active,archived_at').order('sort'),
     isNew ? Promise.resolve({ data: [] }) : sb.from('product_customization_options').select('option_id').eq('product_id', id),
     isNew ? Promise.resolve({ data: [] }) : sb.from('product_fabrics').select('fabric_id').eq('product_id', id),
     isNew ? Promise.resolve({ data: [] }) : sb.from('product_images').select('*').eq('product_id', id).order('sort'),
@@ -55,7 +55,7 @@ export default async function ProductEditor({ params }: { params: Promise<{ loca
         <fieldset><legend className="label">{t('admin.linkedOptions')}</legend>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 mt-2 text-sm">{(opts ?? []).map((o) => <label key={o.id} className={`flex items-center gap-2 ${o.active ? '' : 'text-stone'}`}><input type="checkbox" name="options" value={o.id} defaultChecked={oSet.has(o.id)} />{t(`parts.${o.part as 'jacket'}`)} · {lt(o.name as LText, locale)}</label>)}</div></fieldset>
         <fieldset><legend className="label">{t('admin.linkedFabrics')}</legend>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 mt-2 text-sm">{(fabs ?? []).map((f) => <label key={f.id} className={`flex items-center gap-2 ${f.active ? '' : 'text-stone'}`}><input type="checkbox" name="fabrics" value={f.id} defaultChecked={fSet.has(f.id)} /><span dir="ltr">{f.sku}</span> · {lt(f.name as LText, locale)}</label>)}</div></fieldset>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1 mt-2 text-sm">{(fabs ?? []).filter((f) => !f.archived_at || fSet.has(f.id)).map((f) => <label key={f.id} className={`flex items-center gap-2 ${f.active ? '' : 'text-stone'}`}><input type="checkbox" name="fabrics" value={f.id} defaultChecked={fSet.has(f.id)} /><span dir="ltr">{f.sku}</span> · {lt(f.name as LText, locale)}</label>)}</div></fieldset>
       </ActionForm>
 
       {p && (

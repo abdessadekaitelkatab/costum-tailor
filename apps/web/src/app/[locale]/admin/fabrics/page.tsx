@@ -9,23 +9,25 @@ import { FilterForm } from '@/components/lux-ui';
 import { Icon } from '@/components/lux-icons';
 import { ActionForm } from '@/components/forms';
 import { saveSupplier } from '@/lib/actions/admin';
+import { FabricsTable } from '@/components/fabrics-table';
 
 export default async function AdminFabrics({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ q?: string; st?: string }> }) {
   const { locale, t } = await i18n(params);
   const sp = await searchParams;
   const term = (sp.q ?? '').trim().slice(0, 60).replace(/[%,()]/g, ' ');
-  const st = sp.st === 'on' || sp.st === 'off' ? sp.st : '';
+  const st = sp.st === 'on' || sp.st === 'off' || sp.st === 'arch' ? sp.st : '';
   await requirePermission(locale, 'catalog.manage');
   const sb = (await supabaseServer())!;
   const [{ data }, { data: suppliers }] = await Promise.all([
-    sb.from('fabrics').select('id,sku,name,composition,weight_gsm,color_hex,image_path,image_url,pattern,price_supplement,available,active,is_demo,supplier:suppliers(name),inventory:fabric_inventory(meters_in_stock,reorder_level)').order('sort'),
+    sb.from('fabrics').select('id,sku,name,composition,weight_gsm,color_hex,image_path,image_url,pattern,price_supplement,available,active,archived_at,is_demo,supplier:suppliers(name),inventory:fabric_inventory(meters_in_stock,reorder_level)').order('sort'),
     sb.from('suppliers').select('id,name,country,email,phone').order('name'),
   ]);
-  type Row = { id: string; sku: string; name: LText; composition: string; weight_gsm: number | null; color_hex: string | null; image_path: string | null; image_url: string | null; pattern: string | null; price_supplement: number; available: boolean; active: boolean; is_demo: boolean; supplier: { name: string } | null; inventory: { meters_in_stock: number; reorder_level: number } | { meters_in_stock: number; reorder_level: number }[] | null };
+  type Row = { id: string; sku: string; name: LText; composition: string; weight_gsm: number | null; color_hex: string | null; image_path: string | null; image_url: string | null; pattern: string | null; price_supplement: number; available: boolean; active: boolean; archived_at: string | null; is_demo: boolean; supplier: { name: string } | null; inventory: { meters_in_stock: number; reorder_level: number } | { meters_in_stock: number; reorder_level: number }[] | null };
   const all = (data ?? []) as unknown as Row[];
   const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  // archived fabrics (removed but used in past orders) only show under their own filter
   const rows = all.filter((f) => f.sku !== CLIENT_FABRIC_SKU && (!term || norm(`${f.sku} ${lt(f.name, locale)} ${f.composition}`).includes(norm(term)))
-    && (st !== 'on' || (f.active && f.available)) && (st !== 'off' || !(f.active && f.available)));
+    && (st === 'arch' ? !!f.archived_at : !f.archived_at) && (st !== 'on' || (f.active && f.available)) && (st !== 'off' || !(f.active && f.available)));
   const inv = (r: Row) => (Array.isArray(r.inventory) ? r.inventory[0] : r.inventory);
   return (
     <div>
@@ -35,32 +37,20 @@ export default async function AdminFabrics({ params, searchParams }: { params: P
           <div className="relative"><Icon name="search" size={17} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-stone pointer-events-none" />
             <input id="f-q" name="q" type="search" defaultValue={term} placeholder={t('fab.searchPh')} className="field !min-h-11 !ps-10" /></div></div>
         <div className="col-span-2 md:col-span-1"><label className="label" htmlFor="f-st">{t('fab.status')}</label>
-          <select id="f-st" name="st" defaultValue={st} className="field !min-h-11"><option value="">{t('clients.filterAll')}</option><option value="on">{t('fab.onlyAvailable')}</option><option value="off">{t('fab.onlyUnavailable')}</option></select></div>
+          <select id="f-st" name="st" defaultValue={st} className="field !min-h-11"><option value="">{t('clients.filterAll')}</option><option value="on">{t('fab.onlyAvailable')}</option><option value="off">{t('fab.onlyUnavailable')}</option><option value="arch">{t('fab.onlyArchived')}</option></select></div>
         <div className="col-span-2 md:col-span-1 flex gap-2 md:justify-end">
           <button className="btn btn-primary btn-sm !min-h-11 flex-1 md:flex-none md:px-8">{t('common.filter')}</button>
           {(term || st) && <Link href="?" className="btn btn-ghost btn-sm !min-h-11 flex-1 md:flex-none md:px-8">{t('common.reset')}</Link>}
         </div>
       </FilterForm>
+      {st === 'arch' && <p className="text-sm text-stone mb-3 max-w-3xl">{t('fab.archivedLead')}</p>}
       <p className="text-xs text-stone mb-3">{t('fab.count', { n: rows.length })}</p>
       {all.length === 0 ? <Empty>{t('common.empty')}</Empty> : rows.length === 0 ? <Empty>{t('fab.noMatch')}</Empty> : (
-        <div className="card"><table className="table table-fixed">
-          <thead><tr>
-            <th className="w-[9.5rem]">{t('admin.reference')}</th><th>{t('admin.fabrics')}</th>
-            <th className="hidden lg:table-cell w-[11rem]">{t('admin.supplier')}</th><th className="hidden sm:table-cell w-[6.5rem] !text-end">{t('admin.stock')}</th>
-            <th className="w-[7.5rem] !text-end">{t('catalog.supplement')}</th><th className="hidden md:table-cell w-[10.5rem]">{t('common.status')}</th>
-          </tr></thead>
-          <tbody>{rows.map((f) => { const i = inv(f); const low = i && i.meters_in_stock <= i.reorder_level; const on = f.active && f.available; return (
-            <tr key={f.id}>
-              <td><Link href={`/${locale}/admin/fabrics/${f.id}`} className="link-u font-semibold tracking-[0.06em] whitespace-nowrap" dir="ltr">{f.sku}</Link></td>
-              <td className="min-w-0"><div className="min-w-0 w-full text-start"><Link href={`/${locale}/admin/fabrics/${f.id}`} className="block truncate font-medium hover:text-gold-dark">{lt(f.name, locale)}</Link>
-                <span className="block text-xs text-stone truncate">{f.composition}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</span>
-                <span className={`md:hidden block text-[11px] mt-0.5 ${on ? 'text-ok' : 'text-stone'}`}>{f.active ? (f.available ? t('admin.available') : t('catalog.unavailable')) : t('common.inactive')}</span></div></td>
-              <td className="hidden lg:table-cell truncate text-stone">{f.supplier?.name ?? '—'}</td>
-              <td className={`hidden sm:table-cell num ${low ? 'text-danger font-medium' : ''}`}>{i ? `${i.meters_in_stock} m` : '—'}</td>
-              <td data-label={t('catalog.supplement')} className="num">{Number(f.price_supplement) ? `+ ${formatMoney(f.price_supplement, locale)}` : '—'}</td>
-              <td className="hidden md:table-cell"><span className={`badge ${on ? '!text-ok !border-ok/40' : '!text-stone'}`}>{f.active ? (f.available ? t('admin.available') : t('catalog.unavailable')) : t('common.inactive')}</span></td>
-            </tr>); })}</tbody>
-        </table></div>
+        <FabricsTable locale={locale} archivedView={st === 'arch'} rows={rows.map((f) => { const i = inv(f); const on = f.active && f.available; return {
+          id: f.id, sku: f.sku, name: lt(f.name, locale), detail: `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}`, supplier: f.supplier?.name ?? null,
+          stock: i ? `${i.meters_in_stock} m` : null, low: !!i && i.meters_in_stock <= i.reorder_level,
+          supplement: Number(f.price_supplement) ? `+ ${formatMoney(f.price_supplement, locale)}` : null, on, archived: !!f.archived_at,
+          statusLabel: f.archived_at ? t('fab.archived') : f.active ? (f.available ? t('admin.available') : t('catalog.unavailable')) : t('common.inactive') }; })} />
       )}
       <section className="mt-12 grid lg:grid-cols-2 gap-8">
         <div>

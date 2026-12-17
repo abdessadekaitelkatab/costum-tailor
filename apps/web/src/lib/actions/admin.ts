@@ -64,6 +64,23 @@ export async function deleteCustomers(locale: Locale, ids: string[]): Promise<{ 
   revalidatePath(`/${locale}/admin/customers`);
   return { deleted, kept, error: firstError };
 }
+/** Tissus list, bulk: fabrics never used are deleted, those used in an order or in stock are archived (orders keep their fabric). */
+export async function removeFabrics(locale: Locale, ids: string[]): Promise<{ deleted: number; archived: number; error?: string }> {
+  const t = makeT(locale); const sb = await supabaseServer(); if (!sb) return { deleted: 0, archived: 0, error: t('common.notConfigured') };
+  const list = ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 500);
+  const { data, error } = await sb.rpc('remove_fabrics', { p_ids: list });
+  if (error) return { deleted: 0, archived: 0, error: err(t, error.message).error };
+  revalidatePath(`/${locale}/admin/fabrics`);
+  const r = (data ?? {}) as { deleted?: number; archived?: number };
+  return { deleted: r.deleted ?? 0, archived: r.archived ?? 0 };
+}
+export async function restoreFabrics(locale: Locale, ids: string[]): Promise<{ restored: number; error?: string }> {
+  const t = makeT(locale); const sb = await supabaseServer(); if (!sb) return { restored: 0, error: t('common.notConfigured') };
+  const { data, error } = await sb.rpc('restore_fabrics', { p_ids: ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 500) });
+  if (error) return { restored: 0, error: err(t, error.message).error };
+  revalidatePath(`/${locale}/admin/fabrics`);
+  return { restored: Number(data ?? 0) };
+}
 export async function deleteOrders(locale: Locale, ids: string[]): Promise<{ deleted: number; failed: number; error?: string }> {
   const t = makeT(locale); const sb = await supabaseServer(); if (!sb) return { deleted: 0, failed: 0, error: t('common.notConfigured') };
   let deleted = 0, failed = 0, firstError: string | undefined;
@@ -176,7 +193,8 @@ export async function saveFabric(_: AdminState, fd: FormData): Promise<AdminStat
   const d = p.data;
   const row = { sku: d.sku, name: ltext(fd, 'name'), composition: d.composition, weight_gsm: d.weight_gsm ?? null, color_name: { fr: d.color_fr ?? '' }, color_hex: d.color_hex || null, texture: d.texture || null, pattern: d.pattern || null, season: d.season || null, supplier_id: d.supplier_id || null, price_supplement: d.price_supplement, available: d.available, active: d.active };
   const id = s(fd, 'id');
-  const res = id ? await sb.from('fabrics').update(row).eq('id', id).select('id').single() : await sb.from('fabrics').insert(row).select('id').single();
+  // an archived fabric switched back to active from its page leaves the archive
+  const res = id ? await sb.from('fabrics').update(row.active ? { ...row, archived_at: null } : row).eq('id', id).select('id').single() : await sb.from('fabrics').insert(row).select('id').single();
   if (res.error) return err(t, res.error.message);
   const file = fd.get('file');
   if (file instanceof File && file.size && /^image\/(jpeg|png|webp)$/.test(file.type) && file.size < 8_000_000) {

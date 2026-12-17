@@ -1081,3 +1081,34 @@ do $$ begin
   if exists (select 1 from storage.objects where bucket_id = 'exports') then raise exception 'another user''s export is visible'; end if;
 end $$;
 reset role;
+
+\echo '-- Tissus: several fabrics removed at once (unused deleted, used archived, client fabric kept)'
+insert into public.fabrics(sku, name, composition) values ('TEST-UNUSED-1', '{"fr":"Test 1"}', ''), ('TEST-UNUSED-2', '{"fr":"Test 2"}', '');
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare used uuid; u1 uuid; u2 uuid; cli uuid; r jsonb; back uuid; usku text; n int;
+begin
+  select fabric_id into used from public.order_items where fabric_id is not null and fabric_id not in (select id from public.fabrics where sku = 'TISSU-CLIENT') limit 1;
+  select sku into usku from public.fabrics where id = used;
+  select id into u1 from public.fabrics where sku = 'TEST-UNUSED-1';
+  select id into u2 from public.fabrics where sku = 'TEST-UNUSED-2';
+  select id into cli from public.fabrics where sku = 'TISSU-CLIENT';
+  r := public.remove_fabrics(array[used, u1, u2, cli]);
+  if (r->>'deleted')::int <> 2 or (r->>'archived')::int <> 1 then raise exception 'remove_fabrics counts wrong: %', r; end if;
+  if exists (select 1 from public.fabrics where id in (u1, u2)) then raise exception 'unused fabrics not deleted'; end if;
+  if not exists (select 1 from public.fabrics where id = used and archived_at is not null and not active and not available) then raise exception 'used fabric not archived'; end if;
+  if not exists (select 1 from public.fabrics where id = cli and archived_at is null and active) then raise exception 'client fabric touched'; end if;
+  if not exists (select 1 from public.order_items where fabric_id = used) then raise exception 'order lost its fabric'; end if;
+  -- typing the reference again in an order brings it back
+  back := public.ensure_fabric_ref(usku);
+  if back <> used or not exists (select 1 from public.fabrics where id = used and archived_at is null and active and available) then raise exception 'archived reference not restored'; end if;
+  perform public.remove_fabrics(array[used]);
+  n := public.restore_fabrics(array[used]);
+  if n <> 1 then raise exception 'restore_fabrics returned %', n; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error($$select public.remove_fabrics(array[(select id from public.fabrics limit 1)])$$, 'not_allowed') \g /dev/null
+reset role;
