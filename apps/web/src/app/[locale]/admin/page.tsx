@@ -109,19 +109,19 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
               <h1 className="h-display hero text-ivory text-[2.3rem] sm:text-[3.6rem] lg:text-[4.2rem] mt-2">{t('admin.dashboard')}</h1>
               <p className="text-ivory/80 mt-3 text-[15px]">{hello}{first ? `, ${first}` : ''}. {t('dash.lead')}</p>
             </div>
-            <ChipNav variant="dark" label={t('dash.period')} className="flex flex-wrap sm:flex-nowrap items-center gap-1 rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto"
-              before={<Icon name="calendar" size={16} className="text-gold-soft ms-2 me-1" />}
+            <ChipNav variant="dark" row label={t('dash.period')} className="!gap-1 w-full sm:w-auto rounded-full border border-ivory/25 bg-ink/40 backdrop-blur p-1 text-xs [&>a]:flex-1 sm:[&>a]:flex-none [&>a]:text-center"
+              before={<Icon name="calendar" size={16} className="hidden sm:block text-gold-soft ms-2 me-1" />}
               items={PRESETS.map((p) => ({ key: p, href: `?p=${p}${atQ}`, label: periodLabel[p], on: preset === p }))} />
           </div>
-          <ChipNav variant="dark" label={t('work.atelier')} className="flex flex-wrap sm:flex-nowrap items-center gap-1 self-start rounded-2xl sm:rounded-full border border-ivory/25 bg-ink/40 backdrop-blur px-1.5 py-1.5 text-xs whitespace-nowrap max-w-full sm:overflow-x-auto -mt-4"
-            before={<Icon name="pin" size={16} className="text-gold-soft ms-2 me-1" />}
+          <ChipNav variant="dark" row label={t('work.atelier')} className="!gap-1 self-start -mt-4 w-full sm:w-auto rounded-full border border-ivory/25 bg-ink/40 backdrop-blur p-1 text-xs [&>a]:flex-1 sm:[&>a]:flex-none [&>a]:text-center"
+            before={<Icon name="pin" size={16} className="hidden sm:block text-gold-soft ms-2 me-1" />}
             items={[['', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k || 'all',
               href: `?${new URLSearchParams({ ...(preset === 'custom' ? { p: 'custom', from, to } : { p: preset }), ...(k ? { at: k } : {}) })}`, label, on: at === k }))} />
-          <div className="flex flex-wrap items-center gap-2">
-            {can(v, 'measurements.manage') && <Link href={`/${locale}/admin/customers/new`} className="btn btn-gold btn-sm"><Icon name="plus" size={15} strokeWidth={1.8} />{t('shop.newClient')}</Link>}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            {can(v, 'measurements.manage') && <Link href={`/${locale}/admin/customers/new`} className="btn btn-gold btn-sm col-span-2 sm:col-auto"><Icon name="plus" size={15} strokeWidth={1.8} />{t('shop.newClient')}</Link>}
             {can(v, 'orders.view_all') && <Link href={`/${locale}/admin/orders`} className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold">{t('admin.orders')}<Icon name="arrow" size={14} /></Link>}
             {can(v, 'workshop.access') && <Link href={`/${locale}/workshop`} className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold">{t('nav.workshop')}</Link>}
-            <span className="text-ivory/60 text-xs ms-1">{t('dash.period')} : {short(from)} – {short(to)}</span>
+            <span className="col-span-2 text-ivory/60 text-xs ms-1 mt-1 sm:mt-0">{t('dash.period')} : {short(from)} – {short(to)}</span>
           </div>
         </div>
       </section>
@@ -137,7 +137,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
               const n = watch[k], alarm = n > 0 && (k === 'late' || k === 'ready');
               return (
                 <Link key={k} href={`/${locale}/admin/orders?d=${k}${atQ}`} className={`card p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-gold transition ${alarm && k === 'late' ? '!border-danger/50' : ''}`}>
-                  <span className="text-sm min-w-0">{t(`due.${k}`)}</span>
+                  <span className="text-[13px] sm:text-sm leading-snug min-w-0">{t(`due.${k}`)}</span>
                   <span className={`num font-light text-3xl ${alarm ? (k === 'late' ? 'text-danger' : 'text-gold-dark') : n ? 'text-ink' : 'text-stone'}`}>{n}</span>
                 </Link>
               );

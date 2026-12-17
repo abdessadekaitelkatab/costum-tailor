@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChipRow } from '@/components/chip-row';
 import { ATELIERS, DONE_STATUSES, DUE_VIEWS, SERVICES, daysBetween, formatDate, formatMoney, isAtelier, isDueView, isService, lt, shopDay, type DueView } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
@@ -69,18 +70,18 @@ export default async function AdminOrders({ params, searchParams }: { params: Pr
       <AdminHeader eyebrow={t('admin.title')} title={t('admin.orders')} image="/models/atelier-tailor.webp" lead={t('pages.ordersLead', { n: count ?? 0 })}>
         <a className="btn btn-sm border border-ivory/30 text-ivory hover:border-gold" href={`/api/admin/export?${new URLSearchParams({ kind: 'orders', locale, ...(sp.status ? { status: sp.status } : {}), ...(at ? { at } : {}), ...(svc ? { svc } : {}), ...(dv ? { d: dv } : {}), ...(grp ? { g: grp } : {}) })}`}>{t('admin.exportCsv')}</a>
       </AdminHeader>
-      <nav className="flex flex-wrap gap-2 mb-4" aria-label={t('due.watch')}>
+      <ChipRow className="mb-4" label={t('due.watch')}>
         {(['', ...DUE_VIEWS] as const).map((k) => {
           const on = dv === k, n = k ? counts[k] : null, alarm = (k === 'late' || k === 'ready') && !!n;
           return (
             <Link key={k || 'all'} href={viewHref(k)} aria-current={on ? 'page' : undefined}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${on ? 'bg-ink text-ivory border-ink' : 'bg-white border-line hover:border-gold'}`}>
+              className={`inline-flex items-center gap-2 rounded-full border px-3 sm:px-3.5 py-1.5 text-[13px] sm:text-sm transition ${on ? 'bg-ink text-ivory border-ink' : 'bg-white border-line hover:border-gold'}`}>
               {k ? t(`due.${k}`) : t('due.all')}
               {n != null && <span className={`num text-xs rounded-full px-2 py-0.5 ${alarm ? (k === 'late' ? 'bg-danger text-ivory' : 'bg-gold text-ink') : on ? 'bg-ivory/15' : 'bg-[#F3EEE6]'}`}>{n}</span>}
             </Link>
           );
         })}
-      </nav>
+      </ChipRow>
       {grp && (
         <div className="card !shadow-none p-4 sm:p-5 mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm border-gold/50">
           <p><span className="label !mb-0 me-2">{t('piece.group')}</span><span className="font-serif text-xl">{grp}</span></p>

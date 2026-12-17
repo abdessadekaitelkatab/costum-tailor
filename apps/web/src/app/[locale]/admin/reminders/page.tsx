@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChipRow } from '@/components/chip-row';
 import { ATELIERS, LOCALES, SERVICES, LOYALTY_TIERS, addDays, daysToBirthday, formatDate, formatMoney, isAtelier, makeT, shopDay, shopDayStartIso, type Locale } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
@@ -120,9 +121,9 @@ export default async function Reminders({ params, searchParams }: { params: Prom
     <div>
       <AdminHeader eyebrow={t('admin.title')} title={t('remind.title')} image="/models/atelier-boutique.webp" lead={t('remind.lead')} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <nav className="flex flex-wrap gap-1 rounded-full border border-line bg-white p-1" aria-label={t('remind.title')}>
+        <ChipRow className="!gap-1 rounded-full border border-line bg-white p-1" label={t('remind.title')}>
           {TABS.map((k) => <Link key={k} href={link({ tab: k })} aria-current={tab === k ? 'page' : undefined} className={`rounded-full px-4 py-1.5 text-sm transition ${tab === k ? 'bg-ink text-ivory' : 'hover:text-gold-dark'}`}>{t(`remind.${k}`)}</Link>)}
-        </nav>
+        </ChipRow>
         <ChipNav label={t('work.atelier')} items={[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k, href: link({ at: k }), label, on: k === 'all' ? !at : at === k }))} />
       </div>
 

@@ -126,6 +126,17 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .kpi-icon { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex: none; border-radius: 999px; background: var(--color-ink); color: var(--color-gold-soft); box-shadow: 0 0 0 4px #F1EADF; }
   .chip { display: inline-flex; align-items: center; gap: .35rem; height: 32px; padding: 0 .9rem; border-radius: 999px; font-size: .78rem; border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); transition: background .2s, border-color .2s, color .2s; white-space: nowrap; }
   .chip:hover { border-color: var(--color-gold); }
+  /* filter chips on one line: they slide sideways when they don't fit, never wrap at random */
+  .chip-row { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scroll-padding-inline: .25rem; }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip-row > * { flex: none; white-space: nowrap; scroll-snap-align: start; }
+  .chip-row.fade-e { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+  .chip-row.fade-s { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem); mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
+  .chip-row.fade-s.fade-e { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+  html[dir="rtl"] .chip-row.fade-e { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+  html[dir="rtl"] .chip-row.fade-s { -webkit-mask-image: linear-gradient(to left, transparent, #000 2.5rem); mask-image: linear-gradient(to left, transparent, #000 2.5rem); }
+  html[dir="rtl"] .chip-row.fade-s.fade-e { -webkit-mask-image: linear-gradient(to left, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
   .chip.is-on { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-ivory); }
   .skeleton { position: relative; overflow: hidden; background: #EFE8DC; border-radius: 8px; }
   .skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / .55), transparent); animation: shimmer 1.4s infinite; }

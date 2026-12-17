@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChipRow } from '@/components/chip-row';
 import { ATELIERS, formatDate, isAtelier, lt, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requireViewer } from '@/lib/auth';
@@ -47,12 +48,12 @@ export default async function Workshop({ params, searchParams }: { params: Promi
       <div>
         <AdminHeader eyebrow={t('workshop.title')} title={t('workshop.allOrders')} image="/models/atelier-tailor.webp" lead={t('pages.workshopLead')} />
         <MyEarnings locale={locale} userId={v.id} />
-        <nav className="flex flex-wrap gap-2 mb-6">
+        <ChipRow className="mb-6">
           <Link href="?all=0" className="chip">{t('workshop.myOrders')}</Link>
           <Link href="?" className="chip is-on">{t('workshop.allOrders')} ({orders.length})</Link>
-          <span className="w-px bg-line mx-1" aria-hidden />
+          <span className="w-px self-stretch bg-line mx-1" aria-hidden />
           <ChipNav variant="chip" className="contents" items={[['all', t('work.allAteliers')] as const, ...ATELIERS.map((a) => [a, t(`work.${a}`)] as const)].map(([k, label]) => ({ key: k, href: `?at=${k}`, label, on: k === 'all' ? !at : at === k }))} />
-        </nav>
+        </ChipRow>
         {orders.length === 0 ? <Empty>{t('workshop.emptyAll')}</Empty> : (
           <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{orders.map((o) => { const due = o.due_at ?? o.estimated_completion; const late = due && due.slice(0, 10) < today; return (
             <li key={o.id}>

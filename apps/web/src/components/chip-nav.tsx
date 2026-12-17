@@ -2,18 +2,19 @@
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChipRow } from './chip-row';
 
 export interface ChipItem { key: string; href: string; label: React.ReactNode; on: boolean }
 const STYLES = {
-  light: { base: 'rounded-full border px-3.5 py-1.5 text-sm transition', on: 'bg-ink text-ivory border-ink', off: 'bg-white border-line hover:border-gold' },
+  light: { base: 'rounded-full border px-3 sm:px-3.5 py-1.5 text-[13px] sm:text-sm transition', on: 'bg-ink text-ivory border-ink', off: 'bg-white border-line hover:border-gold' },
   chip: { base: 'chip', on: 'is-on', off: '' },
   seg: { base: 'px-4 py-1.5 rounded-full transition', on: 'bg-ink text-ivory', off: 'hover:text-gold-dark' },
-  dark: { base: 'px-3 py-1.5 rounded-full whitespace-nowrap transition', on: 'bg-gold text-ink', off: 'text-ivory/75 hover:text-ivory' },
+  dark: { base: 'px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap transition', on: 'bg-gold text-ink', off: 'text-ivory/75 hover:text-ivory' },
 } as const;
 
 /** Filter chips (workshop, period...): the chosen chip lights up on the click itself, the page follows without
  *  jumping to the top. Plain links underneath, so open-in-new-tab keeps working. */
-export function ChipNav({ items, variant = 'light', className = 'flex flex-wrap items-center gap-2', label, before }: { items: ChipItem[]; variant?: keyof typeof STYLES; className?: string; label?: string; before?: React.ReactNode }) {
+export function ChipNav({ items, variant = 'light', className, label, before, row = false }: { items: ChipItem[]; variant?: keyof typeof STYLES; className?: string; label?: string; before?: React.ReactNode; row?: boolean }) {
   const router = useRouter();
   const [, start] = useTransition();
   const serverKey = items.find((i) => i.on)?.key ?? null;
@@ -21,8 +22,8 @@ export function ChipNav({ items, variant = 'light', className = 'flex flex-wrap 
   useEffect(() => { setPicked(null); }, [serverKey]);
   const active = picked ?? serverKey;
   const st = STYLES[variant];
-  return (
-    <nav className={className} aria-label={label}>
+  const chips = (
+    <>
       {before}
       {items.map((i) => (
         <Link key={i.key} href={i.href} scroll={false} data-nav-chip aria-current={active === i.key ? 'true' : undefined}
@@ -37,6 +38,8 @@ export function ChipNav({ items, variant = 'light', className = 'flex flex-wrap 
           {i.label}
         </Link>
       ))}
-    </nav>
+    </>
   );
+  // no layout given: one tidy line that slides sideways when it doesn't fit
+  return className === undefined || row ? <ChipRow className={className ?? ''} label={label}>{chips}</ChipRow> : <nav className={className} aria-label={label}>{chips}</nav>;
 }
