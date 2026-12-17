@@ -19,7 +19,7 @@ export default async function AdminOptions({ params }: { params: Promise<{ local
   return (
     <div>
       <AdminHeader eyebrow={t('admin.title')} title={t('admin.options')} image="/models/atelier-tape.webp" lead={t('pages.optionsLead')} />
-      <nav className="sticky top-[76px] z-10 flex gap-2 overflow-x-auto pb-3 mb-4 -mx-1 px-1">{PARTS.filter((p) => opts.some((o) => o.part === p)).map((p) => <a key={p} href={`#part-${p}`} className="chip bg-white/90 backdrop-blur">{t(`parts.${p}`)} <span className="text-stone">{opts.filter((o) => o.part === p).length}</span></a>)}</nav>
+      <nav className="sticky top-[68px] z-10 flex gap-2 overflow-x-auto py-2 mb-4 -mx-1 px-1 bg-[#F7F4EE]">{PARTS.filter((p) => opts.some((o) => o.part === p)).map((p) => <a key={p} href={`#part-${p}`} className="chip bg-white/90 backdrop-blur">{t(`parts.${p}`)} <span className="text-stone">{opts.filter((o) => o.part === p).length}</span></a>)}</nav>
       {PARTS.map((part) => {
         const list = opts.filter((o) => o.part === part);
         if (!list.length) return null;

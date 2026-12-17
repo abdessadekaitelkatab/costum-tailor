@@ -107,7 +107,8 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .staff-side::after { content: ''; position: absolute; inset: auto 0 0 0; height: 42%; pointer-events: none; background: url('/models/fabric-herringbone.webp') center / 240px; filter: brightness(.32) sepia(.35); opacity: .7;
     mask-image: linear-gradient(180deg, transparent, #000 75%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 75%); }
   .kpi-value { font-family: var(--font-sans); font-weight: 300; letter-spacing: -.025em; font-variant-numeric: tabular-nums lining-nums; }
-  .staff-top { background: rgb(247 244 238 / .82); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); }
+  /* solid: the page never shows through the top bar (person, 2026-12-17; the Android WebView ignored the blur) */
+  .staff-top { background: var(--color-paper); box-shadow: 0 6px 18px -16px rgb(17 17 17 / .45); }
   .search-pill { display: flex; align-items: center; gap: .6rem; height: 42px; padding: 0 1rem; border-radius: 999px; background: #EFE8DC; border: 1px solid transparent; transition: background .2s, border-color .2s; }
   .search-pill:focus-within { background: #fff; border-color: var(--color-gold); }
   .icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; transition: background .2s; }
@@ -146,8 +147,20 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .grid > * { min-width: 0; }
 }
 
+/* Card and section heads: the action link next to a title ("Voir tout") never wraps; the title shrinks instead */
+.justify-between > :is(h2, h3) { min-width: 0; }
+.justify-between > :is(h2, h3) + a:not(.btn), .justify-between > a.uppercase:not(.btn) { white-space: nowrap; flex-shrink: 0; margin-inline-start: .75rem; }
+
 /* Phones and small tablets (unlayered so it wins over utilities) */
 @media (max-width: 639px) {
+  /* Titles (person, 2026-12-17: "ybano f str wa7ed, mayba 7ta f 2 stora"): a little smaller on phones so they hold
+     on one line, two at most. Only big serif headings; numbers and small titles keep their size. */
+  :is(h2, h3, h4, summary):is(.font-serif, .h-display):is([class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"], [class*="text-5xl"], [class*="text-[1.5"], [class*="text-[1.6"], [class*="text-[1.7"], [class*="text-[1.8"], [class*="text-[1.9"], [class*="text-[2"]) {
+    font-size: clamp(1.2rem, .9rem + 1.6vw, 1.45rem); line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere;
+  }
+  h1.font-serif:not(.h-display):is([class*="text-3xl"], [class*="text-4xl"], [class*="text-5xl"]) {
+    font-size: clamp(1.6rem, 1.1rem + 2.4vw, 2rem); line-height: 1.1; text-wrap: balance; overflow-wrap: anywhere;
+  }
   .card.p-5, .card.p-6, .card.p-7, .card.p-8 { padding: 1rem; }
   .page-head { padding-bottom: 1rem; margin-bottom: 1.25rem; }
   .page-hero h1, .page-hero h2 { overflow-wrap: anywhere; }

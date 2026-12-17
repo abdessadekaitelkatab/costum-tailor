@@ -232,7 +232,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
       <div className="grid xl:grid-cols-3 gap-5 mt-5">
         {(recent?.length ?? 0) > 0 && (
           <section className={`${panel} xl:col-span-2 !p-0 overflow-hidden`}>
-            <div className="flex items-center justify-between px-6 sm:px-7 pt-6 pb-4"><h2 className={h2}><Icon name="clock" size={22} className="text-gold-dark" />{t('admin.recent')}</h2>
+            <div className="flex items-center justify-between px-4 sm:px-7 pt-5 sm:pt-6 pb-4"><h2 className={h2}><Icon name="clock" size={22} className="text-gold-dark" />{t('admin.recent')}</h2>
               <Link href={`/${locale}/admin/orders`} className="text-xs uppercase tracking-[0.14em] text-gold-dark link-u">{t('shell.seeAll')}</Link></div>
             <table className="table">
               <thead><tr><th>N°</th><th>{t('admin.customer')}</th><th>{t('common.status')}</th><th className="hidden sm:table-cell">{t('admin.placed')}</th><th className="!text-end">{t('common.total')}</th></tr></thead>
