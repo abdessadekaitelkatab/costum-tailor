@@ -1,0 +1,65 @@
+{
+  "node": {
+    "4080c84b5b24328cbddc646ced976a6b3fc0c3afd4": {
+      "workers": {
+        "app/[locale]/admin/customers/page": {
+          "moduleId": 71130,
+          "async": false
+        }
+      },
+      "exportedName": "signOutAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "602c31ffeb13bd3aa885b92067efc8b4cdf765409f": {
+      "workers": {
+        "app/[locale]/admin/customers/page": {
+          "moduleId": 71130,
+          "async": false
+        }
+      },
+      "exportedName": "signUpAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60c28608625548087ca0b7fc50649ef7e38a0b6146": {
+      "workers": {
+        "app/[locale]/admin/customers/page": {
+          "moduleId": 71130,
+          "async": false
+        }
+      },
+      "exportedName": "signInAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60d20d6ca6c43dbcbec4d5e0544dd08aa86818a1dd": {
+      "workers": {
+        "app/[locale]/admin/customers/page": {
+          "moduleId": 71130,
+          "async": false
+        }
+      },
+      "exportedName": "forgotAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60dd4992424a134249f613947fa4b0e790d5bbdc31": {
+      "workers": {
+        "app/[locale]/admin/customers/page": {
+          "moduleId": 71130,
+          "async": false
+        }
+      },
+      "exportedName": "resetAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "603dfff1f29a0ce98348cd98664db572afafdf99ca": {
+      "workers": {
+        "app/[locale]/admin/customers/page": {
+          "moduleId": 71130,
+          "async": false
+        }
+      },
+      "exportedName": "deleteCustomers",
+      "filename": "src/lib/actions/admin.ts"
+    }
+  },
+  "edge": {}
+}

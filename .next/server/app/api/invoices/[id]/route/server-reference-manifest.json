@@ -1,0 +1,15 @@
+{
+  "node": {
+    "6014ddc4b4b2725074c07fd8aafef3af40bbb5aeb4": {
+      "workers": {
+        "app/api/invoices/[id]/route": {
+          "moduleId": 89105,
+          "async": false
+        }
+      },
+      "exportedName": "advanceOrderTo",
+      "filename": "src/lib/actions/admin.ts"
+    }
+  },
+  "edge": {}
+}

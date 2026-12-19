@@ -1,0 +1,15 @@
+{
+  "node": {
+    "60c28608625548087ca0b7fc50649ef7e38a0b6146": {
+      "workers": {
+        "app/[locale]/suivi/[token]/page": {
+          "moduleId": 94616,
+          "async": false
+        }
+      },
+      "exportedName": "signInAction",
+      "filename": "src/lib/actions/auth.ts"
+    }
+  },
+  "edge": {}
+}

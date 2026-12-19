@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../src/app/%5Blocale%5D/workshop/loading.tsx"],"sourcesContent":["/** Skeleton while a staff page loads. */\nexport default function Loading() {\n  return (\n    <div aria-busy=\"true\" aria-live=\"polite\">\n      <div className=\"skeleton h-3 w-28\" /><div className=\"skeleton h-12 w-72 mt-3\" />\n      <div className=\"grid grid-cols-2 xl:grid-cols-4 gap-4 mt-8\">{Array.from({ length: 4 }, (_, i) => <div key={i} className=\"skeleton h-28\" />)}</div>\n      <div className=\"skeleton h-12 mt-8\" />\n      <div className=\"space-y-2 mt-3\">{Array.from({ length: 6 }, (_, i) => <div key={i} className=\"skeleton h-14\" />)}</div>\n    </div>\n  );\n}\n"],"names":["Loading","className","Array","from","length","_","i"],"mappings":"AAAuC,IAAA,EAAA,EAAA,CAAA,CAAA,uBACxB,SAASA,EACtB,MACE,CAAA,EAAA,EAAA,IAAA,EAAC,MAAA,CAAI,YAAU,OAAO,YAAU,mBAC9B,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIC,UAAU,sBAAsB,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIA,UAAU,4BACpD,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIA,UAAU,sDAA8CC,MAAMC,IAAI,CAAC,CAAEC,OAAQ,CAAE,EAAG,CAACC,EAAGC,IAAM,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAYL,UAAU,iBAAbK,MAC3G,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIL,UAAU,uBACf,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAIA,UAAU,0BAAkBC,MAAMC,IAAI,CAAC,CAAEC,OAAQ,CAAE,EAAG,CAACC,EAAGC,IAAM,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,CAAYL,UAAU,iBAAbK,QAGrF"}},
+    {"offset": {"line": 0, "column": 609}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}},
+    {"offset": {"line": 0, "column": 616}, "map": {"version":3,"sources":[],"names":[],"mappings":""}},
+    {"offset": {"line": 0, "column": 644}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

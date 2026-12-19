@@ -1,0 +1,3 @@
+module.exports=[31965,a=>{"use strict";var b=a.i(64874),c=a.i(95916);a.S([b,"4080c84b5b24328cbddc646ced976a6b3fc0c3afd4,g,602c31ffeb13bd3aa885b92067efc8b4cdf765409f,L",0,c,"60368e0ae14326da87d02dcb4796376bfc49101461,s,609ca513545d2b527b791b691ed4014fa5958d7011,I",0,b,"60c28608625548087ca0b7fc50649ef7e38a0b6146,x,60d20d6ca6c43dbcbec4d5e0544dd08aa86818a1dd,E",0,c,"60d7937d7f82479a76a02197bcaf7bab71bce2a2a5,K",0,b,"60dd4992424a134249f613947fa4b0e790d5bbdc31,X",0,c,"60e581596ceeea54dee1b0f5f9b19266715a98cf94,P"],31965)}];
+
+//# sourceMappingURL=_next-internal_server_app_%5Blocale%5D_admin_tailors_page_actions_mjs_0heux4rbaaapi._.js.map

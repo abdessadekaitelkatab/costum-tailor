@@ -1,0 +1,25 @@
+{
+  "node": {
+    "609e2e9861f3e41b8826cb37854f7dd16d10725cd2": {
+      "workers": {
+        "app/[locale]/first-password/page": {
+          "moduleId": 25670,
+          "async": false
+        }
+      },
+      "exportedName": "firstPassword",
+      "filename": "src/lib/actions/access.ts"
+    },
+    "60c36f07e8bd4c2cccc7cd32fbfcd5405e977d0585": {
+      "workers": {
+        "app/[locale]/first-password/page": {
+          "moduleId": 25670,
+          "async": false
+        }
+      },
+      "exportedName": "setRolePermissions",
+      "filename": "src/lib/actions/access.ts"
+    }
+  },
+  "edge": {}
+}

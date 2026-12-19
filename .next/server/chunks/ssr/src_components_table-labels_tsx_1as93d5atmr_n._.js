@@ -1,0 +1,3 @@
+module.exports=[85559,a=>{"use strict";var b=a.i(72131);a.s(["TableLabels",0,function(){return(0,b.useEffect)(()=>{let a=()=>document.querySelectorAll("table.table").forEach(a=>{let b=[...a.querySelectorAll("thead th")].map(a=>a.textContent?.trim()??"");a.querySelectorAll("tbody tr, tfoot tr").forEach(a=>{let c=0;a.querySelectorAll("td").forEach(a=>{!a.dataset.label&&b[c]&&(a.dataset.label=b[c]),c+=a.colSpan||1})})});a();let b=new MutationObserver(a);return b.observe(document.body,{childList:!0,subtree:!0}),()=>b.disconnect()},[]),null}])}];
+
+//# sourceMappingURL=src_components_table-labels_tsx_1as93d5atmr_n._.js.map
