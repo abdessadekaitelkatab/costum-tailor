@@ -21,7 +21,7 @@ export function generateStaticParams() { return LOCALES.map((locale) => ({ local
 export const viewport: Viewport = { themeColor: '#111111', width: 'device-width', initialScale: 1 };
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { t } = await i18n(params);
-  return { title: { default: 'COSTUM TAILOR', template: '%s · COSTUM TAILOR' }, description: t('home.heroLead'), icons: { icon: [{ url: '/brand/icon-64.png', sizes: '64x64' }, { url: '/icon.svg' }], apple: '/brand/apple-icon.png' },
+  return { title: { default: 'COSTUM TAILOR', template: '%s · COSTUM TAILOR' }, description: t('home.heroLead'), icons: { icon: [{ url: '/brand/icon-64.png?v=2', sizes: '64x64', type: 'image/png' }, { url: '/brand/app-192.png?v=2', sizes: '192x192', type: 'image/png' }], shortcut: '/favicon.ico', apple: { url: '/brand/apple-icon.png?v=2', sizes: '180x180' } },
     // opens full screen, like an app, once added to the iPad / iPhone home screen
     appleWebApp: { capable: true, title: 'Costum Tailor', statusBarStyle: 'black' } };
 }

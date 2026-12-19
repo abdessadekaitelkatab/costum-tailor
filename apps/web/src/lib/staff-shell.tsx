@@ -7,6 +7,7 @@ import { supabaseServer } from './supabase/server';
 import { signOutAction } from './actions/auth';
 import { StaffShell, type ShellNavItem } from '@/components/staff-shell';
 import { TableLabels } from '@/components/table-labels';
+import { OfflineAgent } from '@/components/offline-agent';
 
 /** Server wrapper: loads the profile chip and the alerts (new orders + fittings in the next 48 h), then renders the shell. */
 export async function StaffFrame({ locale, v, nav, section, area, children }: { locale: Locale; v: Viewer; nav: ShellNavItem[]; section: string; area: 'admin' | 'workshop'; children: React.ReactNode }) {
@@ -46,6 +47,7 @@ export async function StaffFrame({ locale, v, nav, section, area, children }: { 
       user={{ name, role: lt(role?.name as LText, locale) || v.role, initials }} signOut={signOutAction} searchAction={`/${locale}/admin/search`}
       labels={{ search: t('common.search'), searchPh: t('shell.searchPh'), alerts: t('shell.alerts'), noAlerts: t('shell.noAlerts'), seeAll: t('shell.seeAll'), signOut: t('nav.signOut'), menu: t('nav.menu'), close: t('nav.close'), site: 'Site', account: t('nav.account'), tagline1: t('shell.tagline1'), tagline2: t('shell.tagline2'), section }}>
       <TableLabels />
+      <OfflineAgent locale={locale} />
       {children}
     </StaffShell>
   );
