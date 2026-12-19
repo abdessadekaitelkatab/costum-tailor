@@ -48,4 +48,4 @@ export async function proxy(req: NextRequest) {
   }
   return res;
 }
-export const config = { matcher: ['/((?!_next|api|auth/callback|favicon.ico|icon.svg|robots.txt|manifest.webmanifest|.*\\.(?:png|jpg|svg|webp|ico|webmanifest)$).*)'] };
+export const config = { matcher: ['/((?!_next|api|auth/callback|favicon.ico|icon.svg|robots.txt|sw.js|manifest.webmanifest|.*\\.(?:png|jpg|svg|webp|ico|webmanifest)$).*)'] };

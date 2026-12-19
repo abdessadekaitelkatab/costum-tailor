@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { i18n } from '@/lib/i18n';
 import { can, getViewer } from '@/lib/auth';
+import { OfflineWipe } from '@/components/offline-wipe';
 
 /** Platform entry: signed-in people go straight to their space; everyone else sees the sign-in landing. */
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
@@ -16,6 +17,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   }
   return (
     <section className="bg-ink text-ivory min-h-[calc(100svh-4rem)] flex items-center -mb-24">
+      <OfflineWipe />
       <div className="container-x grid lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-14 py-12 lg:py-20 items-center">
         <div className="fade-in">
           <p className="eyebrow text-gold">{t('platform.eyebrow')}</p>
