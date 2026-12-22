@@ -38,7 +38,7 @@ export function useBagLines(locale: Locale, signedIn: boolean) {
         if (signedIn && item.measurement_profile_id) {
           const [{ data: req }, { data: vals }] = await Promise.all([sb.rpc('required_measurements', { p_product: item.product_id }), sb.from('measurement_values').select('definition_code').eq('profile_id', item.measurement_profile_id)]);
           const have = new Set((vals ?? []).map((v: { definition_code: string }) => v.definition_code));
-          missing = ((req ?? []) as { code: string; name: LText }[]).filter((d) => !have.has(d.code)).map((d) => lt(d.name, locale));
+          missing = ((req ?? []) as { code: string; name: LText; required?: boolean }[]).filter((d) => d.required !== false && !have.has(d.code)).map((d) => lt(d.name, locale));
         }
         const k = error ? errorKey(error.message) : null;
         return { item, product, fabric, quote: data as Quote | undefined, error: k ? t(`err.${k.key}` as TKey, { detail: k.detail ?? '' }) : undefined, missing };

@@ -32,6 +32,8 @@ export interface CustomizationValue { id: string; option_id: string; code: strin
 export interface MeasurementDefinition {
   code: string; genders: Gender[]; parts: Part[]; name: LText; instructions: LText; illustration: string | null; video_url: string | null;
   min_cm: number; max_cm: number; typical_min_cm: number | null; typical_max_cm: number | null; sort: number; active: boolean;
+  /** false = asked on the sheet, but an order can be placed without it */
+  required?: boolean;
 }
 export interface MeasurementProfile {
   id: string; user_id: string; name: string; gender: Gender; height_cm: number | null; weight_kg: number | null;

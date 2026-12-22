@@ -1161,3 +1161,28 @@ begin
   assert exists (select 1 from public.order_customizations where order_item_id = it and value_code = 'navy'), 'lining colour kept';
 end $$;
 reset role;
+
+\echo '-- tour de bras: last of the jacket measurements, optional, on the workshop sheet once filled'
+set role authenticated;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; r jsonb; piece jsonb; it uuid;
+begin
+  assert (select code from public.measurement_definitions where active and code like 'v\_%' order by sort desc limit 1) = 'v_tour_bras', 'last of LA VESTE';
+  assert (select max(sort) from public.measurement_definitions where active and code like 'v\_%') < (select min(sort) from public.measurement_definitions where active and code like 'p\_%'), 'before LE PANTALON';
+  w := public.create_walk_in_client('Client Bras', '+212644444444', null, 'men', null, true);
+  select id into p from public.products where slug = 'double-breasted-suit';
+  select id into f from public.fabrics where active and available limit 1;
+  select coalesce((select fabric_id from public.product_fabrics where product_id = p limit 1), f) into f;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Bras', 'men') returning id into mp;
+  insert into public.measurement_values(profile_id, definition_code, value_cm) select mp, d.code, 50 from public.required_measurements(p) d where d.required;
+  piece := jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp);
+  r := public.staff_place_order(w, jsonb_build_array(piece));
+  select id into it from public.order_items where order_id = (r->>'order_id')::uuid;
+  assert not (select values_cm ? 'v_tour_bras' from public.order_measurement_snapshots where order_item_id = it), 'order accepted without it';
+  insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, 'v_tour_bras', 34);
+  perform public.staff_update_order_item(it, piece);
+  assert (select (values_cm->>'v_tour_bras')::numeric from public.order_measurement_snapshots where order_item_id = it) = 34, 'on the order once filled';
+  delete from public.measurement_values where profile_id = mp and definition_code = 'v_taille';
+  perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L)', w, jsonb_build_array(piece)), 'missing_measurements');
+end $$;
+reset role;
