@@ -274,4 +274,7 @@ insert into public.product_customization_options(product_id, option_id, sort)
 select pr.id, o.id, o.sort from public.products pr
 join public.customization_options o on (o.part = any(pr.parts) or (o.code = 'monogram' and 'jacket' = any(pr.parts)))
 where pr.sort > 100 and not pr.is_demo
+  -- six-button models have no 1-to-4 count, mandarin models have their own collar (migration 20261222000300)
+  and not (o.code = 'jacket_buttons' and pr.slug in ('double-breasted-6-suit', 'womens-double-breasted'))
+  and not (o.code = 'jacket_collar' and pr.slug ~ 'mandarin')
 on conflict do nothing;

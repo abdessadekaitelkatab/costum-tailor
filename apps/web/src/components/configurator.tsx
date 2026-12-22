@@ -9,7 +9,7 @@ import { bag } from '@/lib/bag';
 import { ensureFabricRefAction, staffPlaceOrderAction } from '@/lib/actions/admin';
 import { agreedPrice } from '@/lib/agreed-price';
 import { addOrderPieceAction, updateOrderPieceAction } from '@/lib/actions/order-pieces';
-import { GarmentArt, type GarmentStyle } from './garment-art';
+import { GarmentArt, modelClosure, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
 import { startNavProgress } from './nav-progress';
@@ -47,11 +47,11 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
       const fromInitial = o.values.filter((v) => initial?.selections?.values?.includes(v.id)).map((v) => v.id);
       m[o.id] = fromInitial.length ? fromInitial : o.values.filter((v) => v.is_default).slice(0, 1).map((v) => v.id);
     }
-    // start from the model's own cut: a double-breasted model opens as double-breasted, a 1- or 3-button model with that count
+    // start from the model's own cut: a 1-, 3- or 4-button (double-breasted) model opens with that count
     if (!initial?.selections?.values?.length) {
       const set = (code: string, value: string) => { const o = options.find((x) => x.code === code); const v = o?.values.find((x) => x.code === value); if (o && v) m[o.id] = [v.id]; };
       const sl = product.slug;
-      if (/double-breasted|tuxedo-db|womens-double/.test(sl)) { set('jacket_closure', 'double_breasted'); set('jacket_buttons', /-6-/.test(sl) ? 'db_six_two' : 'db_four_two'); }
+      if (/double-breasted|tuxedo-db|womens-double/.test(sl)) { set('jacket_buttons', 'four'); set('jacket_collar', 'croise'); }
       else if (/one-button|tuxedo|dinner|womens-tuxedo/.test(sl)) set('jacket_buttons', 'one');
       else if (/three-button/.test(sl)) set('jacket_buttons', 'three');
       if (/mandarin/.test(sl)) set('lapel', 'mandarin');
@@ -136,25 +136,12 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
 
   const fabric = clientFab && clientFab.id === fabricId ? clientFab : fabrics.find((f) => f.id === fabricId);
   const code = (optCode: string) => { const o = options.find((x) => x.code === optCode); const id = o && chosen[o.id]?.[0]; return o?.values.find((v) => v.id === id)?.code; };
-  const style: GarmentStyle = { lapel: code('lapel'), closure: code('jacket_closure'), buttons: code('jacket_buttons') ?? (/one-button|tuxedo|dinner/.test(product.slug) ? 'one' : /three-button/.test(product.slug) ? 'three' : undefined), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
+  const style: GarmentStyle = { lapel: code('lapel'), closure: modelClosure(product.slug), buttons: code('jacket_buttons'), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
 
-  // the button choices depend on the closure: single-breasted counts vs double-breasted ("db_") layouts
-  const closureOpt = options.find((x) => x.code === 'jacket_closure');
-  const buttonsOpt = options.find((x) => x.code === 'jacket_buttons');
-  const isDb = (c: Record<string, string[]>) => closureOpt?.values.find((v) => v.id === c[closureOpt.id]?.[0])?.code === 'double_breasted';
-  const visibleValues = (o: OptionWithValues) => (buttonsOpt && o.id === buttonsOpt.id && closureOpt ? o.values.filter((v) => v.code.startsWith('db_') === isDb(chosen)) : o.values);
   function pick(o: OptionWithValues, valueId: string) {
     setChosen((c) => {
       if (o.input_type === 'multi') { const cur = c[o.id] ?? []; return { ...c, [o.id]: cur.includes(valueId) ? cur.filter((x) => x !== valueId) : [...cur, valueId] }; }
-      const next = { ...c, [o.id]: [valueId] };
-      if (closureOpt && buttonsOpt && o.id === closureOpt.id) {
-        const db = isDb(next), cur = buttonsOpt.values.find((v) => v.id === next[buttonsOpt.id]?.[0]);
-        if (!cur || cur.code.startsWith('db_') !== db) {
-          const fit = buttonsOpt.values.find((v) => v.code === (db ? 'db_four_two' : 'two')) ?? buttonsOpt.values.find((v) => v.code.startsWith('db_') === db);
-          if (fit) next[buttonsOpt.id] = [fit.id];
-        }
-      }
-      return next;
+      return { ...c, [o.id]: [valueId] };
     });
   }
   function addToBag() {
@@ -279,7 +266,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                 </div>
               ) : hasOptionArt(o.code) ? (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" role={o.input_type === 'single' ? 'radiogroup' : 'group'}>
-                  {visibleValues(o).map((v) => {
+                  {o.values.map((v) => {
                     const on = chosen[o.id]?.includes(v.id);
                     return (
                       <button key={v.id} type="button" role={o.input_type === 'single' ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(o, v.id)}
@@ -293,7 +280,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2" role={o.input_type === 'single' ? 'radiogroup' : 'group'}>
-                  {visibleValues(o).map((v) => {
+                  {o.values.map((v) => {
                     const on = chosen[o.id]?.includes(v.id);
                     return (
                       <button key={v.id} type="button" role={o.input_type === 'single' ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(o, v.id)}
