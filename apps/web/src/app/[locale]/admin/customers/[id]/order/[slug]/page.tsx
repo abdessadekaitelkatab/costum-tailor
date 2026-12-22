@@ -43,7 +43,7 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
   let editMode: { orderId: string; orderNumber: string; itemId: string; quantity: number; price: number | null; fabric?: Fabric | null; clientFabric?: { id: string; description: string; meters: number | null } | null } | undefined;
   let editProfile: string | undefined;
   if (er) {
-    // a choice withdrawn since the order was taken ("Sans fente", "3 boutons roulé 2") stays selectable on this piece
+    // a choice withdrawn since the order was taken ("3 boutons roulé 2") stays selectable on this piece
     if (er.product_id === d.product.id) {
       const gone = (er.customizations ?? []).flatMap((c) => { const o = d.options.find((x) => x.code === c.option_code); return o && c.value_code && !o.values.some((v) => v.code === c.value_code) ? [{ o, code: c.value_code }] : []; });
       if (gone.length) {

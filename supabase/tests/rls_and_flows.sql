@@ -1164,10 +1164,10 @@ begin
 end $$;
 reset role;
 
-\echo '-- jacket: buttons 1 to 4, then vents 1 or 2, then the collar'
+\echo '-- jacket: buttons 1 to 4, then vents, then the collar'
 do $$ declare m record; begin
   assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'jacket_buttons' and v.active) = '{one,two,three,four}', 'buttons';
-  assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'vent' and v.active) = '{single,double}', 'vents';
+  assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'vent' and v.active) = '{none,single,double}', 'vents';
   assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'jacket_collar' and v.active) = '{simple,croise,w,royal}', 'collar';
   for m in select p.slug, array_agg(o.code order by pco.sort) as codes from public.products p join public.product_customization_options pco on pco.product_id = p.id
              join public.customization_options o on o.id = pco.option_id and o.active and o.part = 'jacket' where p.active and 'jacket' = any(p.parts) group by p.slug loop

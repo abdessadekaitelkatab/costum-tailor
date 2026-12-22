@@ -1,4 +1,4 @@
--- Shop's request: "Boutonnage" (droit / croisé) becomes "Boutons", 1 to 4, and "Fentes" (1 or 2) comes right under it,
+-- Shop's request: "Boutonnage" (droit / croisé) becomes "Boutons", 1 to 4, and "Fentes" (unchanged) comes right under it,
 -- followed by a new "Col": simple, croisé, W or royal.
 -- Switched off, not deleted: saved orders keep what was chosen, and /admin/options can switch things back on.
 -- Straight or double-breasted is now told by the model ("Costume croisé...").
@@ -6,8 +6,6 @@ update public.customization_options set active = false where code = 'jacket_clos
 update public.customization_options set active = true where code = 'jacket_buttons';
 update public.customization_values v set active = v.code in ('one', 'two', 'three', 'four')
   from public.customization_options o where o.id = v.option_id and o.code = 'jacket_buttons';
-update public.customization_values v set active = v.code in ('single', 'double')
-  from public.customization_options o where o.id = v.option_id and o.code = 'vent';
 
 update public.customization_options set sort = 22 where code = 'vent';
 insert into public.customization_options(code, part, name, input_type, required, sort) values
@@ -79,7 +77,7 @@ begin
     select 1 from public.customization_values cv join public.customization_options co on co.id = cv.option_id
      where cv.id = vid and not co.active));
 
-  -- every chosen value must belong to an active option linked to this product. A value withdrawn since ("Sans fente", "3 boutons roulé 2")
+  -- every chosen value must belong to an active option linked to this product. A value withdrawn since ("3 boutons roulé 2")
   -- is still accepted when it is sent: an order being corrected or queued offline keeps what the client asked for
   if exists (
     select 1 from unnest(v_ids) vid
