@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CLIENT_FABRIC_SKU, lt, type Fabric, type Selections } from '@ct/shared';
+import { CLIENT_FABRIC_SKU, lt, type CustomizationValue, type Fabric, type Selections } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -26,11 +26,11 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
     // groups already in use (wedding parties...), suggested when a new order is opened
     addId || editId ? Promise.resolve({ data: [] }) : sb.from('orders').select('group_label').not('group_label', 'is', null).order('created_at', { ascending: false }).limit(300),
     // the piece being changed: its fabric, options, quantity, price and measurement profile are the starting point
-    editId ? sb.from('order_items').select('id,fabric_id,quantity,unit_price,fabric_snapshot, customizations:order_customizations(option_code,value_code,text_value), snapshot:order_measurement_snapshots(source_profile_id), order:orders!inner(id,order_number,status,service,customer_id)')
+    editId ? sb.from('order_items').select('id,product_id,fabric_id,quantity,unit_price,fabric_snapshot, customizations:order_customizations(option_code,value_code,text_value), snapshot:order_measurement_snapshots(source_profile_id), order:orders!inner(id,order_number,status,service,customer_id)')
       .eq('id', editId).eq('order.customer_id', id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   if (editId && !editRow) notFound();
-  type EditRow = { id: string; fabric_id: string; quantity: number; unit_price: number; fabric_snapshot: { sku?: string; client_note?: string | null; meters?: number | null; composition?: string | null };
+  type EditRow = { id: string; product_id: string; fabric_id: string; quantity: number; unit_price: number; fabric_snapshot: { sku?: string; client_note?: string | null; meters?: number | null; composition?: string | null };
     customizations: { option_code: string; value_code: string | null; text_value: string | null }[]; snapshot: { source_profile_id: string | null } | { source_profile_id: string | null }[] | null;
     order: { id: string; order_number: string; status: string; service: string } };
   const er = editRow as unknown as EditRow | null;
@@ -43,6 +43,14 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
   let editMode: { orderId: string; orderNumber: string; itemId: string; quantity: number; price: number | null; fabric?: Fabric | null; clientFabric?: { id: string; description: string; meters: number | null } | null } | undefined;
   let editProfile: string | undefined;
   if (er) {
+    // a choice withdrawn since the order was taken ("Sans fente", "3 boutons roulé 2") stays selectable on this piece
+    if (er.product_id === d.product.id) {
+      const gone = (er.customizations ?? []).flatMap((c) => { const o = d.options.find((x) => x.code === c.option_code); return o && c.value_code && !o.values.some((v) => v.code === c.value_code) ? [{ o, code: c.value_code }] : []; });
+      if (gone.length) {
+        const { data: old } = await sb.from('customization_values').select('*').in('option_id', gone.map((g) => g.o.id));
+        for (const { o, code } of gone) { const v = ((old ?? []) as CustomizationValue[]).find((x) => x.option_id === o.id && x.code === code); if (v) o.values = [...o.values, v]; }
+      }
+    }
     const values: string[] = []; const texts: Record<string, string> = {};
     for (const c of er.customizations ?? []) {
       const o = d.options.find((x) => x.code === c.option_code);

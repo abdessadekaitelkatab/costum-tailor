@@ -3,6 +3,8 @@ import type { Gender, Part } from '@ct/shared';
 /** Editorial line illustration of a garment, drawn in the chosen cloth colour.
  *  Used as product imagery until real photography is uploaded, and as the live configurator preview. */
 export interface GarmentStyle { lapel?: string; closure?: string; buttons?: string; pockets?: string; trouser_fit?: string; trouser_hem?: string; collar?: string; lining?: string }
+/** Straight or double-breasted is told by the model, not asked in the configurator. */
+export const modelClosure = (slug: string) => (/double-breasted|tuxedo-db/.test(slug) ? 'double_breasted' : 'single_breasted');
 interface Props { parts: Part[]; gender: Gender; color?: string | null; texture?: string | null; check?: boolean; style?: GarmentStyle; className?: string; title?: string; background?: boolean }
 
 function shade(hex: string, amt: number) {
@@ -22,7 +24,7 @@ export function GarmentArt({ parts, gender, color, texture, check, style = {}, c
   const hasJ = parts.includes('jacket'), hasT = parts.includes('trousers'), hasW = parts.includes('waistcoat'), hasS = parts.includes('shirt');
   const cinch = gender === 'women' ? 8 : 0;
   const db = style.closure === 'double_breasted';
-  const nBtn = style.buttons === 'one' ? 1 : style.buttons === 'three' ? 3 : 2;
+  const nBtn = style.buttons === 'one' ? 1 : style.buttons === 'three' ? 3 : style.buttons === 'four' ? 4 : 2;
   const lapel = style.lapel ?? 'notch';
   const lining = style.lining === 'contrast_gold' ? '#B69A70' : style.lining === 'paisley' ? '#6B2737' : dark;
   const legW = style.trouser_fit === 'wide' ? 10 : style.trouser_fit === 'slim' ? -5 : style.trouser_fit === 'relaxed' ? 5 : 0;
@@ -91,8 +93,8 @@ export function GarmentArt({ parts, gender, color, texture, check, style = {}, c
             <g transform={db ? `${M} translate(-6,0)` : M}><path d={lapelPath} fill={light} fillOpacity=".25" /><path d={lapelPath} fill="none" /></g>
             <path d={`M${breakX} 124 L${db ? 108 : 120} 208`} fill="none" />
             {db
-              ? [0, 1, 2].slice(0, Math.max(2, nBtn)).flatMap((i) => [<circle key={`a${i}`} cx="106" cy={136 + i * 20} r="2.8" fill={dark} />, <circle key={`b${i}`} cx="134" cy={136 + i * 20} r="2.8" fill={dark} />])
-              : Array.from({ length: nBtn }, (_, i) => <circle key={i} cx="118" cy={nBtn === 1 ? 140 : 132 + i * 18} r="2.8" fill={dark} />)}
+              ? [0, 1].flatMap((i) => [<circle key={`a${i}`} cx="106" cy={136 + i * 20} r="2.8" fill={dark} />, <circle key={`b${i}`} cx="134" cy={136 + i * 20} r="2.8" fill={dark} />])
+              : Array.from({ length: nBtn }, (_, i) => <circle key={i} cx="118" cy={nBtn === 1 ? 140 : (nBtn === 4 ? 128 : 132) + i * (nBtn === 4 ? 15 : 18)} r="2.8" fill={dark} />)}
             <path d="M146 100 L170 98" stroke={light} strokeWidth="1.5" />
             {style.pockets === 'patch'
               ? <><rect x="62" y="152" width="34" height="30" rx="3" fill="none" /><rect x="144" y="152" width="34" height="30" rx="3" fill="none" /></>

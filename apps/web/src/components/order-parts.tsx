@@ -1,6 +1,6 @@
 import type { LText, Locale, MeasurementDefinition, OrderStatus } from '@ct/shared';
 import { snapshotDual, formatDate, formatMoney, groupByMeasure, lt, makeT, MAIN_PATH, progressIndex, CLIENT_FABRIC_SKU } from '@ct/shared';
-import { GarmentArt } from './garment-art';
+import { GarmentArt, modelClosure } from './garment-art';
 import { imageSrc } from './ui';
 import { StepButton } from './step-button';
 import type { Sb } from '@/lib/supabase/server';
@@ -43,7 +43,7 @@ export function Timeline({ status, statuses, history, locale, advance }: { statu
 export function ItemDetails({ item, locale, defs, showMeasurements = true, unit = 'cm', priceSlot, editSlot }: { item: ItemRow; locale: Locale; defs: MeasurementDefinition[]; showMeasurements?: boolean; unit?: 'cm' | 'in'; priceSlot?: React.ReactNode; editSlot?: React.ReactNode }) {
   const t = makeT(locale);
   const p = item.product_snapshot, f = item.fabric_snapshot;
-  const style = Object.fromEntries(item.customizations.map((c) => [c.option_code === 'jacket_closure' ? 'closure' : c.option_code === 'jacket_buttons' ? 'buttons' : c.option_code, c.value_code ?? undefined]));
+  const style = { closure: modelClosure(p.slug), ...Object.fromEntries(item.customizations.map((c) => [c.option_code === 'jacket_closure' ? 'closure' : c.option_code === 'jacket_buttons' ? 'buttons' : c.option_code, c.value_code ?? undefined])) };
   const name = (code: string) => lt(defs.find((d) => d.code === code)?.name, locale) || code;
   const prod = Array.isArray(item.product) ? item.product[0] : item.product;
   const photo = [...(prod?.images ?? [])].sort((a, b) => a.sort - b.sort)[0];
