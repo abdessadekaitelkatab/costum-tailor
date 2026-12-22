@@ -1,5 +1,5 @@
 -- Shop's request: "Boutonnage" (droit / croisé) becomes "Boutons", 1 to 4, and "Fentes" (1 or 2) comes right under it,
--- followed by a new "Col": simple, croisé or royal.
+-- followed by a new "Col": simple, croisé, W or royal.
 -- Switched off, not deleted: saved orders keep what was chosen, and /admin/options can switch things back on.
 -- Straight or double-breasted is now told by the model ("Costume croisé...").
 update public.customization_options set active = false where code = 'jacket_closure';
@@ -18,7 +18,8 @@ select o.id, v.code, v.name::jsonb, v.code = 'simple', v.sort
   from public.customization_options o, (values
    ('simple', '{"fr":"Simple","ar":"بسيطة","en":"Simple"}', 1),
    ('croise', '{"fr":"Croisé","ar":"متقاطعة","en":"Crossed"}', 2),
-   ('royal', '{"fr":"Royal","ar":"ملكية","en":"Royal"}', 3)) v(code, name, sort)
+   ('w', '{"fr":"W","ar":"W","en":"W"}', 3),
+   ('royal', '{"fr":"Royal","ar":"ملكية","en":"Royal"}', 4)) v(code, name, sort)
  where o.code = 'jacket_collar'
 on conflict (option_id, code) do nothing;
 -- every jacket model, except the mandarin ones: their collar is the model itself

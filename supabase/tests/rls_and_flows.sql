@@ -1168,7 +1168,7 @@ reset role;
 do $$ declare m record; begin
   assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'jacket_buttons' and v.active) = '{one,two,three,four}', 'buttons';
   assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'vent' and v.active) = '{single,double}', 'vents';
-  assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'jacket_collar' and v.active) = '{simple,croise,royal}', 'collar';
+  assert (select array_agg(v.code order by v.sort) from public.customization_values v join public.customization_options o on o.id = v.option_id where o.code = 'jacket_collar' and v.active) = '{simple,croise,w,royal}', 'collar';
   for m in select p.slug, array_agg(o.code order by pco.sort) as codes from public.products p join public.product_customization_options pco on pco.product_id = p.id
              join public.customization_options o on o.id = pco.option_id and o.active and o.part = 'jacket' where p.active and 'jacket' = any(p.parts) group by p.slug loop
     if m.slug in ('double-breasted-6-suit', 'womens-double-breasted') then assert not 'jacket_buttons' = any(m.codes), m.slug || ' keeps its six buttons';
