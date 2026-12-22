@@ -399,7 +399,7 @@ do $$ declare j jsonb; begin
   assert j->'customer'->>'full_name' = 'Client Essai', 'receipt by link';
   assert (j->'order'->>'paid')::numeric = 1000, 'receipt paid';
   assert exists (select 1 from jsonb_array_elements(j->'items'->0->'details') x where x->>'part' = 'trousers'), 'receipt groups trouser details';
-  assert exists (select 1 from jsonb_array_elements(j->'items'->0->'details') x where x->'value'->>'fr' = 'Croisé 4 boutons, 2 fermés'), 'receipt shows buttons';
+  assert exists (select 1 from jsonb_array_elements(j->'items'->0->'details') x where x->'value'->>'fr' = 'Croisé'), 'receipt shows the closure';
   assert public.order_receipt('nope') is null, 'bad token gives nothing';
   perform pg_temp.expect_error($q$select public.set_order_schedule(gen_random_uuid(), null, null)$q$, 'permission denied');
 end $$;
@@ -1111,4 +1111,53 @@ reset role;
 select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
 set role authenticated;
 select pg_temp.expect_error($$select public.remove_fabrics(array[(select id from public.fabrics limit 1)])$$, 'not_allowed') \g /dev/null
+reset role;
+
+\echo '-- jacket options removed from the configurator'
+reset role;
+do $$ begin
+  assert (select count(*) from public.customization_options where not active
+    and code in ('jacket_buttons','chest_pocket','button_style','lining_type','lining')) = 5, 'five jacket options are off, seed re-run included';
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; d record; r jsonb; it uuid; dbl uuid; sgl uuid; db42 uuid; piece jsonb;
+begin
+  w := public.create_walk_in_client('Client Options', '+212633333333', null, 'men', null, true);
+  select id into p from public.products where slug = 'double-breasted-suit';
+  select fabric_id into f from public.product_fabrics where product_id = p limit 1;
+  if f is null then select id into f from public.fabrics where active limit 1; end if;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Options', 'men') returning id into mp;
+  for d in select * from public.required_measurements(p) loop
+    insert into public.measurement_values(profile_id, definition_code, value_cm) values (mp, d.code, coalesce(d.typical_min_cm, d.min_cm) + 1);
+  end loop;
+  select cv.id into dbl from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_closure' and cv.code = 'double_breasted';
+  select cv.id into sgl from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_closure' and cv.code = 'single_breasted';
+  select cv.id into db42 from public.customization_values cv join public.customization_options co on co.id = cv.option_id where co.code = 'jacket_buttons' and cv.code = 'db_four_two';
+  piece := jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp);
+  -- a choice made before the removal is accepted and ignored
+  r := public.staff_place_order(w, jsonb_build_array(piece || jsonb_build_object('selections', jsonb_build_object('values', jsonb_build_array(dbl, db42)))));
+  select id into it from public.order_items where order_id = (r->>'order_id')::uuid;
+  assert not exists (select 1 from public.order_customizations where order_item_id = it
+    and option_code in ('jacket_buttons','chest_pocket','button_style','lining_type','lining')), 'removed options are not on new orders';
+  assert exists (select 1 from public.order_customizations where order_item_id = it and option_code = 'jacket_closure' and value_code = 'double_breasted'), 'other options still are';
+  perform set_config('ct.opt', jsonb_build_object('it', it, 'piece', piece, 'dbl', dbl, 'sgl', sgl)::text, false);
+end $$;
+reset role;
+-- as on an order taken before the removal
+insert into public.order_customizations(order_item_id, option_code, option_name, value_code, value_name, price_supplement)
+select (current_setting('ct.opt')::jsonb->>'it')::uuid, o.code, o.name, v.code, v.name, 0
+  from public.customization_options o join public.customization_values v on v.option_id = o.id
+ where (o.code, v.code) in (('jacket_buttons','db_four_two'), ('lining','navy'));
+set role authenticated;
+do $$
+declare c jsonb := current_setting('ct.opt')::jsonb; it uuid := (c->>'it')::uuid;
+begin
+  perform public.staff_update_order_item(it, (c->'piece') || jsonb_build_object('quantity', 2, 'selections', jsonb_build_object('values', jsonb_build_array(c->>'dbl'))));
+  assert (select count(*) from public.order_customizations where order_item_id = it and value_code in ('db_four_two','navy')) = 2, 'old choices survive an edit';
+  perform public.staff_update_order_item(it, (c->'piece') || jsonb_build_object('selections', jsonb_build_object('values', jsonb_build_array(c->>'sgl'))));
+  assert not exists (select 1 from public.order_customizations where order_item_id = it and option_code = 'jacket_buttons'), 'button count dropped when the closure changes';
+  assert exists (select 1 from public.order_customizations where order_item_id = it and value_code = 'navy'), 'lining colour kept';
+end $$;
 reset role;
