@@ -1,7 +1,7 @@
 name: Windows app
 # Builds the Windows app (desktop/, Electron, 64-bit) as an installer (.exe), installs and opens it on the runner,
 # and attaches it to the GitHub release "windows-latest". Not signed with a code-signing certificate yet.
-# Pull requests only build and test; the release is updated from main.
+# Pull requests from this repository update the release too, so a build can be tried before merging.
 on:
   push:
     branches: [main]
@@ -44,9 +44,9 @@ jobs:
         if: always()
         with: { name: costum-tailor-windows, path: "desktop/dist/*-windows.exe\ndesktop/dist/screenshot.png" }
       - name: Publish to the windows-latest release
-        if: github.event_name != 'pull_request'
-        env: { GH_TOKEN: '${{ github.token }}' }
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env: { GH_TOKEN: '${{ github.token }}', SHA: '${{ github.event.pull_request.head.sha || github.sha }}' }
         run: |
           gh release delete windows-latest --yes --cleanup-tag || true
-          gh release create windows-latest desktop/dist/*-windows.exe --target "$GITHUB_SHA" --title "Windows app (latest build)" \
-            --notes "Built from ${GITHUB_SHA::7}. Not yet signed: if Windows SmartScreen appears, choose More info, then Run anyway." --prerelease
+          gh release create windows-latest desktop/dist/*-windows.exe desktop/dist/screenshot.png --target "$SHA" --title "Windows app (latest build)" \
+            --notes "Built from ${SHA::7}. Not yet signed: if Windows SmartScreen appears, choose More info, then Run anyway." --prerelease
