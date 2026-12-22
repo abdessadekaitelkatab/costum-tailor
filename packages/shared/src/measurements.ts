@@ -23,7 +23,7 @@ export function definitionsFor(defs: MeasurementDefinition[], gender: Gender, pa
     .sort((a, b) => a.sort - b.sort);
 }
 export function missingFor(defs: MeasurementDefinition[], gender: Gender, parts: Part[], values: Record<string, number | undefined>): string[] {
-  return definitionsFor(defs, gender, parts).filter((d) => values[d.code] == null).map((d) => d.code);
+  return definitionsFor(defs, gender, parts).filter((d) => d.required !== false && values[d.code] == null).map((d) => d.code);
 }
 /** Parse "102,5" or "102.5" typed in either unit, returns centimetres or null. */
 export function parseInput(raw: string, unit: Unit): number | null {

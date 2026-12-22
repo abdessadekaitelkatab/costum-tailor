@@ -42,6 +42,7 @@ describe('measurements', () => {
     const defs = [def('chest', ['men'], ['jacket']), def('inseam', ['men','women'], ['trousers']), def('bust', ['women'], ['jacket'])];
     expect(definitionsFor(defs, 'men', ['jacket']).map((d) => d.code)).toEqual(['chest']);
     expect(missingFor(defs, 'women', ['jacket', 'trousers'], { bust: 90 })).toEqual(['inseam']);
+    expect(missingFor([...defs, { ...def('v_tour_bras', ['women'], ['jacket']), required: false }], 'women', ['jacket'], { bust: 90 })).toEqual([]);
   });
 });
 describe('i18n', () => {
