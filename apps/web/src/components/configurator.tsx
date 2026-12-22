@@ -136,7 +136,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
 
   const fabric = clientFab && clientFab.id === fabricId ? clientFab : fabrics.find((f) => f.id === fabricId);
   const code = (optCode: string) => { const o = options.find((x) => x.code === optCode); const id = o && chosen[o.id]?.[0]; return o?.values.find((v) => v.id === id)?.code; };
-  const style: GarmentStyle = { lapel: code('lapel'), closure: code('jacket_closure'), buttons: code('jacket_buttons'), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
+  const style: GarmentStyle = { lapel: code('lapel'), closure: code('jacket_closure'), buttons: code('jacket_buttons') ?? (/one-button|tuxedo|dinner/.test(product.slug) ? 'one' : /three-button/.test(product.slug) ? 'three' : undefined), pockets: code('pockets'), trouser_fit: code('trouser_fit'), trouser_hem: code('trouser_hem'), collar: code('collar'), lining: code('lining') };
 
   // the button choices depend on the closure: single-breasted counts vs double-breasted ("db_") layouts
   const closureOpt = options.find((x) => x.code === 'jacket_closure');
