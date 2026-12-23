@@ -21,7 +21,7 @@ export default async function ShopOrderPick({ params, searchParams }: { params: 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   await requirePermission(locale, 'orders.manage');
   const sb = (await supabaseServer())!;
-  const [{ data: c }, products, { data: mp }, { data: target }] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts(), sb.from('measurement_profiles').select('gender').eq('user_id', id),
+  const [{ data: c }, products, { data: mp }, { data: cp }, { data: target }] = await Promise.all([sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getProducts(), sb.from('measurement_profiles').select('gender').eq('user_id', id), sb.from('customer_profiles').select('gender').eq('user_id', id).maybeSingle(),
     addId ? sb.from('orders').select('id,order_number').eq('id', addId).eq('customer_id', id).maybeSingle()
       : editId ? sb.from('order_items').select('id, order:orders!inner(id,order_number,customer_id)').eq('id', editId).eq('order.customer_id', id).maybeSingle() : Promise.resolve({ data: null })]);
   if (!c || ((addId || editId) && !target)) notFound();
@@ -29,7 +29,8 @@ export default async function ShopOrderPick({ params, searchParams }: { params: 
   const addTarget = addId ? (target as unknown as { id: string; order_number: string }) : null;
   // Models matching the client's measurement profiles come first (an order needs measurements of the same silhouette).
   const has = new Set((mp ?? []).map((m) => m.gender as string));
-  const genders = (['men', 'women'] as const).slice().sort((a, b) => Number(has.has(b)) - Number(has.has(a)));
+  const first = has.size ? has : new Set([cp?.gender as string]); // not measured yet: what was ticked on the client's form
+  const genders = (['men', 'women'] as const).slice().sort((a, b) => Number(first.has(b)) - Number(first.has(a)));
   return (
     <div>
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link></p>
@@ -37,7 +38,7 @@ export default async function ShopOrderPick({ params, searchParams }: { params: 
       {editing ? <p className="mt-2 text-sm"><Link className="link-u text-gold-dark" href={`/${locale}/admin/orders/${editing.id}`}>← {t('edit.editing', { order: editing.order_number })}</Link></p>
         : addTarget && <p className="mt-2 text-sm"><Link className="link-u text-gold-dark" href={`/${locale}/admin/orders/${addTarget.id}`}>← {t('piece.addingTo', { order: addTarget.order_number })}</Link></p>}
       <p className="text-stone mt-2 text-sm">{editing ? t('edit.pickLead') : target ? t('piece.pickLead') : t('shop.newOrderLead')}</p>
-      <CataloguePicker locale={locale} base={`/${locale}/admin/customers/${id}/order`} query={qp} slugs={products.map((p) => p.slug)} />
+      <CataloguePicker locale={locale} base={`/${locale}/admin/customers/${id}/order`} query={qp} slugs={products.map((p) => p.slug)} open={genders[0] === 'men'} />
       <h2 className="font-serif text-2xl mt-10">{t('cat.orOther')}</h2>
       {genders.map((g) => {
         const list = products.filter((p) => p.gender === g);

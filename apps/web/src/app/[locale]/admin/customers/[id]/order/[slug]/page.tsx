@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { CLIENT_FABRIC_SKU, catalogueModel, catalogueNo, cataloguePreset, catalogueSetsButtons, catalogueTitle, lt, type CustomizationValue, type Fabric, type Selections } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
-import { requirePermission } from '@/lib/auth';
+import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getPaymentMethods, getProduct } from '@/lib/catalog';
 import { Configurator } from '@/components/configurator';
@@ -16,7 +16,7 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
   const { locale, t } = await i18n(params);
   const { id, slug } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  await requirePermission(locale, 'orders.manage');
+  const v = await requirePermission(locale, 'orders.manage');
   const sb = (await supabaseServer())!;
   const [d, { data: c }, pms] = await Promise.all([getProduct(slug), sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getPaymentMethods()]);
   if (!d || !c) notFound();
@@ -31,6 +31,10 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
       .eq('id', editId).eq('order.customer_id', id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   if (editId && !editRow) notFound();
+  // Model first, then the measurements: a client without a profile of this silhouette is measured now, and comes back to this model.
+  const then = `${slug}?${new URLSearchParams(Object.entries({ add: addId, model: modelKey, waistcoat, pleats, leg }).filter((x): x is [string, string] => !!x[1]))}`;
+  const measureHref = `/${locale}/admin/customers/${id}/measurements/new?${new URLSearchParams({ gender: d.product.gender, then })}`;
+  if (!editId && !(profiles ?? []).length && can(v, 'measurements.manage')) redirect(measureHref);
   type EditRow = { id: string; product_id: string; fabric_id: string; quantity: number; unit_price: number; fabric_snapshot: { sku?: string; client_note?: string | null; meters?: number | null; composition?: string | null };
     customizations: { option_code: string; value_code: string | null; text_value: string | null }[]; snapshot: { source_profile_id: string | null } | { source_profile_id: string | null }[] | null;
     order: { id: string; order_number: string; status: string; service: string } };
@@ -101,7 +105,7 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
       : <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link> · {addTo ? <Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${addTo.orderId}`}>{addTo.orderNumber}</Link> : null}{addTo && ' · '}<Link className="link-u" href={`/${locale}/admin/customers/${id}/order${sub}`}>{addTo ? t('piece.add') : t('shop.newOrder')}</Link></p>}
       <h1 className="h-display text-4xl mt-1 mb-8">{editMode && <span className="block text-base font-sans text-gold-dark tracking-normal mb-1">{t('edit.piece')}</span>}{model ? <><span dir="ltr" className="text-gold-dark">{catalogueNo(model)}</span> {lt(catalogueTitle(model), locale)}</> : lt(d.product.name, locale)}</h1>
       <Configurator locale={locale} product={d.product} fabrics={d.fabrics} options={options} catalogue={model?.key} signedIn initial={initial}
-        shop={{ priceReady: await agreedPriceReady(sb), customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : (profiles ?? []).some((x) => x.id === editProfile) ? editProfile : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: `/${locale}/admin/customers/${id}/measurements/new`, atelier: ik?.atelier, make: ik?.make_request, addTo, groups, edit: editMode }} />
+        shop={{ priceReady: await agreedPriceReady(sb), customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : (profiles ?? []).some((x) => x.id === editProfile) ? editProfile : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: editId ? `/${locale}/admin/customers/${id}/measurements/new` : measureHref, atelier: ik?.atelier, make: ik?.make_request, addTo, groups, edit: editMode }} />
     </div>
   );
 }

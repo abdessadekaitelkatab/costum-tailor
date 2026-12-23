@@ -9,17 +9,18 @@ const ASK: Record<CatalogueChoice, { title: TKey; yes: TKey; no: TKey }> = {
 };
 
 /** New order: type the number the client read in the printed catalogue, check the photo, answer what the page leaves open, continue. */
-export function CataloguePicker({ locale, base, query, slugs }: { locale: Locale; /** …/order */ base: string; query: string; /** active house models */ slugs: string[] }) {
+export function CataloguePicker({ locale, base, query, slugs, open: startOpen }: { locale: Locale; /** …/order */ base: string; query: string; /** active house models */ slugs: string[]; /** all models shown from the start */ open: boolean }) {
   const t = makeT(locale);
   const router = useRouter();
   const [typed, setTyped] = useState('');
   const [answers, setAnswers] = useState<CatalogueAnswers>({});
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(startOpen);
+  const [section, setSection] = useState<number | null>(null);
   const m = findCatalogueModel(typed);
   const slug = m ? catalogueSlugs(m, answers).find((s) => slugs.includes(s)) : undefined;
   const open = m ? m.choices.filter((c) => answers[c] == null) : [];
   function choose(v: string) { setTyped(v); setAnswers({}); }
-  function pick(x: CatalogueModel) { choose(String(x.no)); setAll(false); document.getElementById('cat-no')?.scrollIntoView({ block: 'center' }); }
+  function pick(x: CatalogueModel) { choose(String(x.no)); document.getElementById('cat-h')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   function go() {
     if (!m || !slug || open.length) return;
     const q = new URLSearchParams(query);
@@ -29,7 +30,7 @@ export function CataloguePicker({ locale, base, query, slugs }: { locale: Locale
   }
   return (
     <section className="card p-5 md:p-6 mt-8" aria-labelledby="cat-h">
-      <h2 id="cat-h" className="font-serif text-2xl">{t('cat.title')}</h2>
+      <h2 id="cat-h" className="font-serif text-2xl scroll-mt-24">{t('cat.title')}</h2>
       <p className="text-sm text-stone mt-1">{t('cat.lead')}</p>
       <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <div><label className="label" htmlFor="cat-no">{t('cat.number')}</label>
@@ -60,15 +61,21 @@ export function CataloguePicker({ locale, base, query, slugs }: { locale: Locale
         </div>
       )}
       {all && (
-        <ul className="mt-5 grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-3 border-t hairline pt-5">
-          {CATALOGUE.map((x) => (
-            <li key={x.key}><button type="button" onClick={() => pick(x)} className="block w-full text-start group">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cataloguePhoto(x, 'thumb')} alt="" loading="lazy" width={271} height={380} className="w-full h-auto rounded-lg bg-white border hairline group-hover:border-gold" />
-              <span className="block mt-1 text-xs"><span className="font-semibold text-gold-dark" dir="ltr">{catalogueNo(x)}</span> <span className="text-stone">{lt(catalogueSection(x), locale)}</span><span className="block leading-tight">{lt(catalogueTitle(x), locale)}</span></span>
-            </button></li>
-          ))}
-        </ul>
+        <div className="mt-5 border-t hairline pt-5">
+          <div className="flex flex-wrap gap-2">{[null, ...new Set(CATALOGUE.map((x) => x.section))].map((n) => (
+            <button key={String(n)} type="button" aria-pressed={section === n} onClick={() => setSection(n)} className={`px-4 py-2 border rounded-full text-sm min-h-11 ${section === n ? 'bg-ink text-ivory border-ink' : 'hairline bg-white hover:border-gold'}`}>
+              {n == null ? t('cat.all') : lt(catalogueSection(CATALOGUE.find((x) => x.section === n)!), locale)} <span className="num opacity-60">{CATALOGUE.filter((x) => n == null || x.section === n).length}</span></button>
+          ))}</div>
+          <ul className="mt-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+            {CATALOGUE.filter((x) => section == null || x.section === section).map((x) => (
+              <li key={x.key}><button type="button" onClick={() => pick(x)} aria-pressed={m?.key === x.key} className="block w-full text-start group">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={cataloguePhoto(x, 'thumb')} alt="" loading="lazy" width={480} height={672} className={`w-full h-auto rounded-lg bg-white border group-hover:border-gold ${m?.key === x.key ? 'border-ink' : 'hairline'}`} />
+                <span className="block mt-2 text-sm"><span className="font-semibold text-gold-dark" dir="ltr">{catalogueNo(x)}</span> <span className="font-medium">{lt(catalogueTitle(x), locale)}</span></span>
+              </button></li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

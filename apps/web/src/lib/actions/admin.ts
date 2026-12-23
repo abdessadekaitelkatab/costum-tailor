@@ -7,6 +7,8 @@ import { notifyOrder } from '../notify';
 import { orderErrorMessage } from '../order-errors';
 import { agreedPrice } from '../agreed-price';
 import { agreedPriceReady } from '../price-ready';
+import { orderResume } from '../after-measures';
+import { can, getViewer } from '../auth';
 import { catalogueReady, setCatalogueModel } from '../catalogue-order';
 
 export type AdminState = { error?: string; ok?: string } | undefined;
@@ -333,7 +335,9 @@ export async function createWalkInClient(_: AdminState, fd: FormData): Promise<A
   const service = isService(s(fd, 'service')) ? s(fd, 'service') : 'costume';
   await sb.rpc('set_client_intake', { p_id: data as string, p_atelier: isAtelier(s(fd, 'atelier')) ? s(fd, 'atelier') : null, p_service: service, p_make: isMake(s(fd, 'make')) ? s(fd, 'make') : null });
   revalidatePath(`/${locale}/admin/customers`);
-  redirect(`/${locale}/admin/customers/${data as string}/${service === 'retouche' ? 'retouche' : 'measurements/new'}`);
+  // the client chooses the model first; the measurements follow (staff who only measure go straight to them)
+  const v = await getViewer();
+  redirect(`/${locale}/admin/customers/${data as string}/${service === 'retouche' ? 'retouche' : v && can(v, 'orders.manage') ? 'order' : 'measurements/new'}`);
 }
 export async function setClientIntake(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
@@ -382,7 +386,8 @@ export async function createClientMeasurementProfile(_: AdminState, fd: FormData
   const fit = ['slim', 'regular', 'relaxed'].includes(s(fd, 'fit')) ? s(fd, 'fit') : null;
   const { data, error } = await sb.from('measurement_profiles').insert({ user_id: id, name, gender: s(fd, 'gender') === 'women' ? 'women' : 'men', height_cm: num('height'), weight_kg: num('weight'), fit_preference: fit, notes: s(fd, 'notes').slice(0, 2000) || null }).select('id').single();
   if (error) return err(t, error.message);
-  redirect(`/${locale}/admin/customers/${id}/measurements/${data.id}`);
+  const then = orderResume(s(fd, 'then'));
+  redirect(`/${locale}/admin/customers/${id}/measurements/${data.id}${then ? `?${new URLSearchParams({ then })}` : ''}`);
 }
 /** "YYYY-MM-DDTHH:mm" typed in the shop (Casablanca wall-clock time) -> ISO instant. */
 function casablancaIso(local: string): string | null {
