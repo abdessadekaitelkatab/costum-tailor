@@ -15,6 +15,9 @@
   --color-line: #E8E0D4;
   --color-danger: #9B3B32;
   --color-ok: #4A6B52;
+  /* fittings are green, deadlines are red everywhere in the staff platform */
+  --color-fit: #2A7A4B;
+  --color-due: #B4302A;
   --font-serif: var(--font-cormorant), "Cormorant Garamond", "Playfair Display", Georgia, serif;
   --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
   --font-ar: var(--font-plex-ar), "IBM Plex Sans Arabic", system-ui, sans-serif;

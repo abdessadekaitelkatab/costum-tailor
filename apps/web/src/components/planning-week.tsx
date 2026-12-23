@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { formatDate, makeT, type Locale } from '@ct/shared';
 
 export type PlanEntry = { key: string; day: string; time: string | null; kind: 'fitting' | 'due' | 'appt'; title: string; meta: string; href: string; tone: '' | 'late' | 'done' };
-const TAG = { fitting: ['due.fittingTag', 'bg-gold/15 text-gold-dark'], due: ['due.dueTag', 'bg-ink text-ivory'], appt: ['due.apptTag', 'bg-[#E8E0D4] text-ink'] } as const;
+const TAG = { fitting: ['due.fittingTag', 'bg-fit/12 text-fit'], due: ['due.dueTag', 'bg-due/10 text-due'], appt: ['due.apptTag', 'bg-[#E8E0D4] text-ink'] } as const;
 
 /** Seven day cards (Monday to Sunday) listing fittings, deadlines and appointments. */
 export function PlanningWeek({ locale, days, today, byDay }: { locale: Locale; days: string[]; today: string; byDay: Map<string, PlanEntry[]> }) {
@@ -21,9 +21,9 @@ export function PlanningWeek({ locale, days, today, byDay }: { locale: Locale; d
             {list.length === 0 ? <p className="text-xs text-stone/80 sm:m-auto sm:py-3">{t('due.nothing')}</p> : (
               <ul className="space-y-1.5">{list.map((e) => (
                 <li key={e.key}>
-                  <Link href={e.href} className={`block rounded-md border px-2.5 py-2 text-sm transition hover:border-gold ${e.tone === 'late' ? 'border-danger/50 bg-danger/5' : 'border-line bg-white'} ${e.tone === 'done' ? 'opacity-55' : ''}`}>
+                  <Link href={e.href} className={`block rounded-md border px-2.5 py-2 text-sm transition hover:border-gold ${e.tone === 'late' ? 'border-due/50 bg-due/5' : 'border-line bg-white'} ${e.tone === 'done' ? 'opacity-55' : ''}`}>
                     <span className="flex items-center justify-between gap-2">
-                      <span className={`text-[10px] uppercase tracking-[0.12em] rounded px-1.5 py-0.5 whitespace-nowrap truncate min-w-0 ${e.tone === 'late' ? 'bg-danger text-ivory' : tag[e.kind][1]}`}>{e.tone === 'late' ? t('due.late') : e.tone === 'done' ? t('due.doneTag') : t(tag[e.kind][0])}</span>
+                      <span className={`text-[10px] uppercase tracking-[0.12em] rounded px-1.5 py-0.5 whitespace-nowrap truncate min-w-0 ${e.tone === 'late' ? 'bg-due text-ivory' : tag[e.kind][1]}`}>{e.tone === 'late' ? t('due.late') : e.tone === 'done' ? t('due.doneTag') : t(tag[e.kind][0])}</span>
                       {e.time && <span className="num text-xs text-stone">{e.time}</span>}
                     </span>
                     <span className="block font-medium truncate mt-1">{e.title}</span>

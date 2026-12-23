@@ -1,6 +1,7 @@
 import { daysToBirthday, loyaltyTier } from './loyalty';
 import { qcChecks } from './stock';
 import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
+import { agendaReminders, agendaStage, type AgendaEvent } from './agenda';
 import { describe, it, expect } from 'vitest';
 import { CATALOGUE, catalogueModel, cataloguePreset, catalogueSlugs, catalogueTitle, findCatalogueModel, receiptFileName, checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
 import type { MeasurementDefinition } from './types';
@@ -127,5 +128,36 @@ describe('client catalogue', () => {
     expect(catalogueSlugs(m, { waistcoat: false })[0]).toBe('tuxedo');
     expect(cataloguePreset(m, { pleats: true })).toMatchObject({ jacket_buttons: 'one', lapel: 'shawl', trouser_front: 'single_pleat' });
     expect(cataloguePreset(catalogueModel('v2-33')!)).not.toHaveProperty('jacket_buttons');
+  });
+});
+
+describe('fitting and deadline reminders', () => {
+  // Casablanca is on UTC in December 2026 (Morocco left UTC+1 that autumn)
+  const ev = (e: Partial<AgendaEvent>): AgendaEvent => ({ kind: 'fitting', id: 'o1', order: 'CT-1', client: 'A', atelier: null, at: '2026-12-24T14:00:00Z', time: '14:00', day: '2026-12-24', href: '/', ...e });
+  const at = (iso: string) => new Date(iso);
+  it('reminds of a fitting the day before, the same day, then one hour before', () => {
+    expect(agendaStage(ev({}), at('2026-12-22T12:00:00Z'))).toBeNull();
+    expect(agendaStage(ev({}), at('2026-12-23T08:59:00Z'))).toBeNull();   // 08:59, shop closed
+    expect(agendaStage(ev({}), at('2026-12-23T09:00:00Z'))?.stage).toBe('tomorrow');
+    expect(agendaStage(ev({}), at('2026-12-24T00:30:00Z'))).toBeNull();   // 00:30, no night ringing
+    expect(agendaStage(ev({}), at('2026-12-24T09:00:00Z'))?.stage).toBe('today');
+    expect(agendaStage(ev({}), at('2026-12-24T13:15:00Z'))).toEqual({ stage: 'soon', minutes: 45 });
+    expect(agendaStage(ev({}), at('2026-12-24T14:10:00Z'))?.stage).toBe('now');
+    expect(agendaStage(ev({}), at('2026-12-24T14:30:00Z'))).toBeNull();
+  });
+  it('reminds of a deadline until two days after it, with or without a time', () => {
+    const d = ev({ kind: 'due', at: null });
+    expect(agendaStage(d, at('2026-12-23T10:00:00Z'))?.stage).toBe('tomorrow');
+    expect(agendaStage(d, at('2026-12-24T20:00:00Z'))?.stage).toBe('today');
+    expect(agendaStage(d, at('2026-12-25T10:00:00Z'))?.stage).toBe('late');
+    expect(agendaStage(d, at('2026-12-27T10:00:00Z'))).toBeNull();
+    expect(agendaStage(ev({ kind: 'due' }), at('2026-12-24T14:01:00Z'))?.stage).toBe('late');
+  });
+  it('rings again when the date moves, once for soon + now, most urgent first', () => {
+    const now = at('2026-12-24T13:30:00Z');
+    const key = (e: AgendaEvent, n = now) => agendaReminders([e], n)[0]!.key;
+    expect(key(ev({}))).not.toBe(key(ev({ at: '2026-12-24T14:15:00Z' })));
+    expect(key(ev({}))).toBe(key(ev({}), at('2026-12-24T14:05:00Z')));
+    expect(agendaReminders([ev({ id: 'x', at: null, day: '2026-12-25', kind: 'due' }), ev({})], now).map((r) => r.stage)).toEqual(['soon', 'tomorrow']);
   });
 });
