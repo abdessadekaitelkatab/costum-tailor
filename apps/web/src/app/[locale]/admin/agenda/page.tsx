@@ -60,7 +60,7 @@ export default async function Agenda({ params, searchParams }: { params: Promise
         {rows.length === 0 ? <p className="px-5 py-8 text-sm text-stone">{none}</p> : (
           <ul className="divide-y divide-line">{rows.map((r) => (
             <li key={r.key}><Link href={r.href} className={`flex items-center gap-3 border-s-4 ${c.row} ps-4 pe-5 py-3 hover:bg-[#FBF7F0]`}>
-              <span className="min-w-0 flex-1"><span className="block font-medium truncate">{r.client}</span><span className="block text-xs text-stone truncate" dir="auto">{r.meta}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-medium truncate">{r.client}</span><span className="block text-xs text-stone truncate"><bdi>{r.meta}</bdi></span></span>
               <span className="shrink-0 text-end"><span className={`inline-block rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap ${r.day <= today ? c.near : c.day}`}>{dayLabel(r.day)}</span>{r.time && <span className="num block text-sm mt-0.5" dir="ltr">{r.time}</span>}</span>
             </Link></li>
           ))}</ul>
