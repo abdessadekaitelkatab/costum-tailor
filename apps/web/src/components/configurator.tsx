@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Fabric, Locale, Quote, Selections } from '@ct/shared';
-import { ATELIERS, MAKES, errorKey, formatMoney, lt, makeT, type TKey, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { ATELIERS, MAKES, catalogueModel, cataloguePhoto, catalogueSetsButtons, catalogueTitle, errorKey, formatMoney, lt, makeT, type TKey, CLIENT_FABRIC_SKU } from '@ct/shared';
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { bag } from '@/lib/bag';
@@ -19,13 +19,15 @@ export interface ShopMode { customerId: string; profiles: { id: string; name: st
   /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[];
   /** false while the database cannot take an agreed price yet */ priceReady?: boolean;
   /** rewrite this piece of a saved order instead of adding one */ edit?: { orderId: string; orderNumber: string; itemId: string; quantity: number; price: number | null; fabric?: Fabric | null; clientFabric?: { id: string; description: string; meters: number | null } | null } }
-interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode }
+interface Props { locale: Locale; product: ProductCard; fabrics: Fabric[]; options: OptionWithValues[]; signedIn: boolean; initial?: { fabric_id?: string | null; selections?: Selections }; shop?: ShopMode;
+  /** model of the printed catalogue being ordered ("v2-33"): its photos are shown, its number is saved on the piece */ catalogue?: string | null }
 const STEP_KEYS: Record<string, TKey> = { fabric: 'config.stepFabric', jacket: 'config.stepJacket', trousers: 'config.stepTrousers', waistcoat: 'config.stepWaistcoat', shirt: 'config.stepShirt', extras: 'config.stepExtras', summary: 'config.stepSummary' };
 
 /** The client's own fabric (reserved reference, no supplement): described on the order, printed on the receipt. */
 const clientFabric = (id: string) => ({ id, sku: CLIENT_FABRIC_SKU, name: { fr: 'Tissu du client', en: 'Client’s fabric', ar: 'ثوب الزبون', de: 'Stoff des Kunden' }, composition: '', weight_gsm: null, color_name: {}, color_hex: null, texture: null, pattern: null, season: null, supplier_id: null, price_supplement: 0, image_path: null, image_url: null, available: true, active: true, is_demo: false, sort: -1 } as Fabric);
 
-export function Configurator({ locale, product, fabrics: allFabrics, options, signedIn, initial, shop }: Props) {
+export function Configurator({ locale, product, fabrics: allFabrics, options, signedIn, initial, shop, catalogue }: Props) {
+  const model = catalogueModel(catalogue);
   const fabricList = useMemo(() => allFabrics.filter((f) => f.sku !== CLIENT_FABRIC_SKU), [allFabrics]);
   const t = makeT(locale);
   const router = useRouter();
@@ -154,27 +156,27 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     if (!shop || !quote || !profileId || (!payment && !shop.addTo && !shop.edit) || needPrice) return;
     setPlacing(true); setMsg(null);
     if (cfInvalid) { setPlacing(false); setStep('fabric'); setMsg(t('cfab.needDesc')); return; }
-    const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId, agreed_price: agreedNum };
+    const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId, agreed_price: agreedNum, catalogue: model?.key ?? null };
     const cf = clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null;
     if (shop.edit) {
       const e = await updateOrderPieceAction({ locale, orderId: shop.edit.orderId, itemId: shop.edit.itemId, item: piece, clientFabric: cf });
       setPlacing(false);
       if (e.error) { setMsg(e.error); return; }
-      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.edit.orderId}?edited=${e.measures === 'updated' ? 'updated' : 'kept'}`);
+      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.edit.orderId}?edited=${e.measures === 'updated' ? 'updated' : 'kept'}${e.noNumber ? '&nonum=1' : ''}`);
       return;
     }
     if (shop.addTo) {
       const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf });
       setPlacing(false);
       if (a.error) { setMsg(a.error); return; }
-      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1`);
+      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1${a.noNumber ? '&nonum=1' : ''}`);
       return;
     }
     const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: piece, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
       clientFabric: cf, group });
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
-    startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
+    startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}${r.noNumber ? '&nonum=1' : ''}`);
   }
   async function saveDesign() {
     const sb = supabaseBrowser();
@@ -190,11 +192,11 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   return (
     <div className="grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14">
       <div className="lg:sticky lg:top-24 self-start relative bg-[#EFEBE3] rounded-[10px] overflow-hidden">
-        {photo && view === 'photo'
+        {(photo || model) && view === 'photo'
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={imageSrc(photo)} alt={lt(photo.alt, locale) || lt(product.name, locale)} className="w-full max-h-[78vh] object-cover object-top fade-in" />
+          ? <img src={model ? cataloguePhoto(model, 'half') : imageSrc(photo)} alt={model ? lt(catalogueTitle(model), locale) : lt(photo.alt, locale) || lt(product.name, locale)} className={`w-full max-h-[78vh] fade-in ${model ? 'object-contain bg-white' : 'object-cover object-top'}`} />
           : <GarmentArt parts={product.parts} gender={product.gender} color={fabric?.color_hex} texture={fabricTexture(fabric)} check={isCheck(fabric)} style={style} className="w-full max-h-[78vh]" title={t('config.preview')} />}
-        {photo && (
+        {(photo || model) && (
           <div className="absolute top-3 start-3 flex rounded-full bg-white/90 backdrop-blur p-0.5 text-[11px] shadow-sm" role="tablist">
             {(['photo', 'drawing'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-full transition ${view === k ? 'bg-ink text-ivory' : 'text-stone hover:text-ink'}`}>{t(k === 'photo' ? 'config.viewPhoto' : 'config.viewDrawing')}</button>)}
           </div>
@@ -215,6 +217,13 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
         </nav>
 
         <div className="py-8 min-h-[340px]">
+          {step === 'fabric' && model && (
+            <div className="mb-4 flex items-center gap-4 rounded-lg border hairline bg-white p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cataloguePhoto(model, 'fabric')} alt="" className="w-20 h-20 object-cover rounded-lg shrink-0" />
+              <span className="min-w-0"><span className="block text-sm font-medium">{t('cat.fabric')}</span><span className="block text-xs text-stone mt-0.5">{t('cat.fabricRef')}</span></span>
+            </div>
+          )}
           {step === 'fabric' && shop && (
             <div className={`mb-4 rounded-lg border p-4 ${clientFab ? 'border-gold bg-gold/10' : 'border-line bg-white'}`}>
               <label className="flex items-start gap-3 cursor-pointer">
@@ -297,7 +306,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
             <div>
               <ul className="divide-y hairline border-y hairline text-sm">
                 <li className="py-3 flex justify-between gap-4"><span>{t('config.fabric')}: {fabric && lt(fabric.name, locale)}</span>{!shopPrice && <span className="num">{Number(quote.fabric_supplement) ? formatMoney(quote.fabric_supplement, locale) : t('config.included')}</span>}</li>
-                {quote.options.map((l) => <li key={l.option_code} className="py-3 flex justify-between gap-4"><span><span className="text-stone">{lt(l.option_name, locale)}:</span> {l.text_value ?? lt(l.value_name, locale)}</span>{!shopPrice && <span className="num">{Number(l.price_supplement) ? formatMoney(l.price_supplement, locale) : '—'}</span>}</li>)}
+                {quote.options.filter((l) => !(model && catalogueSetsButtons(model) && l.option_code === 'jacket_buttons')).map((l) => <li key={l.option_code} className="py-3 flex justify-between gap-4"><span><span className="text-stone">{lt(l.option_name, locale)}:</span> {l.text_value ?? lt(l.value_name, locale)}</span>{!shopPrice && <span className="num">{Number(l.price_supplement) ? formatMoney(l.price_supplement, locale) : '—'}</span>}</li>)}
               </ul>
               <label className="label mt-6" htmlFor="qty">{t('common.quantity')}</label>
               <input id="qty" type="number" min={1} max={20} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} className="field w-28" />

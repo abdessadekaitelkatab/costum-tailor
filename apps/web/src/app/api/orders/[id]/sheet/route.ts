@@ -1,8 +1,9 @@
-import { snapshotDual, groupByMeasure, formatDate, lt, makeT, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { catalogueDetails, catalogueModel, catalogueNo, catalogueTitle, snapshotDual, groupByMeasure, formatDate, lt, makeT, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getViewer, can } from '@/lib/auth';
 import { loadOrderItems } from '@/components/order-parts';
 import { newDoc, pdfResponse } from '@/lib/pdf';
+import { cataloguePhotoBytes } from '@/lib/catalogue-order';
 
 /** Workshop technical sheet. Access: staff who can see the order (RLS decides which orders are visible). */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -38,17 +39,31 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     [t('admin.placed'), dt(o.created_at)], [t('shop.fittingAt'), dt(o.fitting_at)],
     [t('shop.dueAt'), dt(o.due_at ?? o.estimated_completion)], ...(assigned ? [[t('admin.assigned'), assigned] as [string, string]] : []),
   ]);
-  for (const it of items) {
+  for (const [n, it] of items.entries()) {
     const p = it.product_snapshot, f = it.fabric_snapshot;
-    w.title(`${lt(p.name, locale)} x${it.quantity}`);
+    const model = catalogueModel(it.catalog_model);
+    if (model) {
+      const shots = await Promise.all((['half', 'full', 'back', 'fabric'] as const).map(async (k) => {
+        const b = await cataloguePhotoBytes(model, k, new URL(req.url).origin);
+        return b && { img: await w.doc.embedJpg(b), label: t(k === 'half' ? 'cat.front' : `cat.${k}`) };
+      }));
+      if (n) w.addPage(); // one page per suit: its photos stay with its own details
+      w.title(`${t('cat.model')} · ${catalogueNo(model)}`);
+      w.text(`${catalogueNo(model)}  ${lt(catalogueTitle(model), locale)}  x${it.quantity}`, { size: 15, bold: true });
+      w.photos(shots.filter((x) => x !== null), 218);
+      w.pairs(catalogueDetails(model).map((x) => [lt(x.label, locale), lt(x.value, locale)] as [string, string]));
+      w.title(t('cat.chosen'));
+    } else w.title(`${lt(p.name, locale)} x${it.quantity}`);
     w.pairs([[t('workshop.fabric'), lt(f.name, locale) || f.sku], ...(f.sku === CLIENT_FABRIC_SKU ? [] : [[t('admin.sku'), f.sku] as [string, string]]), [t('admin.composition'), `${f.composition}${f.weight_gsm ? ` · ${f.weight_gsm} g/m2` : ''}`], [t('admin.color'), lt(f.color_name, locale) || f.color_hex || '-'], [t('admin.parts'), p.parts.map((x) => t(`parts.${x}`)).join(' + ')]]);
     w.title(t('workshop.design'));
     w.pairs(it.customizations.map((c) => [lt(c.option_name, locale), c.text_value ?? lt(c.value_name, locale)] as [string, string]));
     if (it.snapshot) {
       const s = it.snapshot;
+      const groups = groupByMeasure(Object.entries(s.values_cm).sort(([a], [b]) => rank(a) - rank(b)), ([k]) => k);
+      if (model) w.ensure(50 + groups.reduce((h, g) => h + 13 + Math.ceil(g.items.length / 2) * 15, 0)); // measurements in one block
       w.title(`${t('workshop.measurements')} · ${s.profile_name ?? ''} · ${s.status === 'approved' ? t('measure.verified') : t('measure.notVerified')}`);
       if (s.height_cm || s.fit_preference) w.text(`${s.height_cm ? `${t('measure.height')}: ${s.height_cm}  ` : ''}${s.fit_preference ? `${t('measure.fit')}: ${s.fit_preference}` : ''}`, { color: 'stone', size: 9 });
-      for (const { group, items } of groupByMeasure(Object.entries(s.values_cm).sort(([a], [b]) => rank(a) - rank(b)), ([k]) => k)) {
+      for (const { group, items } of groups) {
         w.text(t(`measure.group_${group}`).toUpperCase(), { size: 9 });
         w.pairs(items.map(([k]) => {
           const { orig, fixed } = snapshotDual(s, k, 'cm');

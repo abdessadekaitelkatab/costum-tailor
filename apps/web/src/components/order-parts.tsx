@@ -1,11 +1,13 @@
 import type { LText, Locale, MeasurementDefinition, OrderStatus } from '@ct/shared';
-import { snapshotDual, formatDate, formatMoney, groupByMeasure, lt, makeT, MAIN_PATH, progressIndex, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { catalogueDetails, catalogueModel, catalogueNo, cataloguePhoto, catalogueTitle, snapshotDual, formatDate, formatMoney, groupByMeasure, lt, makeT, MAIN_PATH, progressIndex, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { GarmentArt, modelClosure } from './garment-art';
 import { imageSrc } from './ui';
 import { StepButton } from './step-button';
 import type { Sb } from '@/lib/supabase/server';
+import { catalogueKeys } from '@/lib/catalogue-order';
 
 export interface ItemRow {
+  /** number of the printed catalogue ("v2-33") */ catalog_model?: string | null;
   id: string; quantity: number; unit_price: number; line_total: number;
   price_breakdown?: { manual?: boolean; computed_unit_price?: number } | null;
   product_snapshot: { name: LText; slug: string; gender: 'men' | 'women'; parts: ('jacket' | 'trousers' | 'waistcoat' | 'shirt')[]; production_days: number };
@@ -15,8 +17,8 @@ export interface ItemRow {
   snapshot: { id: string; profile_name: string | null; gender: string; values_cm: Record<string, number>; values2_cm?: Record<string, number> | null; corrected_values_cm: Record<string, number> | null; corrected_values2_cm?: Record<string, number | null> | null; status: string; review_note: string | null; height_cm: number | null; fit_preference: string | null; source?: { notes: string | null } | null } | null;
 }
 export async function loadOrderItems(sb: Sb, orderId: string): Promise<ItemRow[]> {
-  const { data } = await sb.from('order_items').select('id,quantity,unit_price,line_total,price_breakdown,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,values2_cm,corrected_values_cm,corrected_values2_cm,status,review_note,height_cm,fit_preference,source:measurement_profiles(notes))').eq('order_id', orderId).order('created_at');
-  return ((data ?? []) as unknown as (Omit<ItemRow, 'snapshot'> & { snapshot: ItemRow['snapshot'] | ItemRow['snapshot'][] })[]).map((r) => ({ ...r, snapshot: Array.isArray(r.snapshot) ? r.snapshot[0] ?? null : r.snapshot }));
+  const [{ data }, keys] = await Promise.all([sb.from('order_items').select('id,quantity,unit_price,line_total,price_breakdown,product_snapshot,fabric_snapshot, product:products(images:product_images(storage_path,external_url,alt,sort)), customizations:order_customizations(option_code,option_name,value_code,value_name,text_value,price_supplement), snapshot:order_measurement_snapshots(id,profile_name,gender,values_cm,values2_cm,corrected_values_cm,corrected_values2_cm,status,review_note,height_cm,fit_preference,source:measurement_profiles(notes))').eq('order_id', orderId).order('created_at'), catalogueKeys(sb, orderId)]);
+  return ((data ?? []) as unknown as (Omit<ItemRow, 'snapshot'> & { snapshot: ItemRow['snapshot'] | ItemRow['snapshot'][] })[]).map((r) => ({ ...r, catalog_model: keys.get(r.id) ?? null, snapshot: Array.isArray(r.snapshot) ? r.snapshot[0] ?? null : r.snapshot }));
 }
 
 export function Timeline({ status, statuses, history, locale, advance }: { status: string; statuses: OrderStatus[]; history: { to_status: string; created_at: string }[]; locale: Locale; advance?: { orderId: string; area: string } }) {
@@ -46,20 +48,34 @@ export function ItemDetails({ item, locale, defs, showMeasurements = true, unit 
   const style = { closure: modelClosure(p.slug), ...Object.fromEntries(item.customizations.map((c) => [c.option_code === 'jacket_closure' ? 'closure' : c.option_code === 'jacket_buttons' ? 'buttons' : c.option_code, c.value_code ?? undefined])) };
   const name = (code: string) => lt(defs.find((d) => d.code === code)?.name, locale) || code;
   const prod = Array.isArray(item.product) ? item.product[0] : item.product;
+  const model = catalogueModel(item.catalog_model);
+  const title = model ? lt(catalogueTitle(model), locale) : lt(p.name, locale);
   const photo = [...(prod?.images ?? [])].sort((a, b) => a.sort - b.sort)[0];
   return (
     <article className="card p-5 md:p-6 @container"><div className="grid @lg:grid-cols-[170px_minmax(0,1fr)] gap-6">
       <div className="relative bg-[#EFEBE3] max-w-[220px] w-full mx-auto @lg:max-w-none rounded-lg overflow-hidden self-start">
-        {photo
+        {photo || model
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={imageSrc(photo as never)} alt={lt(p.name, locale)} loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
+          ? <img src={model ? cataloguePhoto(model, 'half') : imageSrc(photo as never)} alt={title} loading="lazy" className="w-full aspect-[4/5] object-cover object-top" />
           : <GarmentArt parts={p.parts} gender={p.gender} color={f.color_hex} style={style} className="w-full" title={lt(p.name, locale)} />}
         {photo && f.sku && <span className="absolute bottom-2 start-2 inline-flex items-center rounded-full bg-ink/75 text-ivory text-[10px] px-2.5 py-1 backdrop-blur max-w-[90%]"><span className="truncate">{f.sku !== CLIENT_FABRIC_SKU && <><span className="font-semibold tracking-[0.06em]" dir="ltr">{f.sku}</span> · </>}{lt(f.name, locale)}</span></span>}
       </div>
       <div className="min-w-0">
-        <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{lt(p.name, locale)} <span className="text-stone text-base">×{item.quantity}</span></h3><div className="ms-auto"><p className="num text-end">{formatMoney(item.line_total, locale)}</p>{priceSlot}</div></div>
+        <div className="flex flex-wrap justify-between gap-3"><h3 className="font-serif text-2xl">{model && <span className="text-gold-dark" dir="ltr">{catalogueNo(model)} </span>}{title} <span className="text-stone text-base">×{item.quantity}</span></h3><div className="ms-auto"><p className="num text-end">{formatMoney(item.line_total, locale)}</p>{priceSlot}</div></div>
         <p className="text-sm mt-1"><span className="text-stone">{t('account.fabricRef')}:</span> {lt(f.name, locale)}{f.sku !== CLIENT_FABRIC_SKU && <> · <span dir="ltr">{f.sku}</span> · {f.composition}</>}{f.weight_gsm ? ` · ${f.weight_gsm} g/m²` : ''}</p>
         {editSlot}
+        {model && (
+          <>
+            <h4 className="label mt-5">{t('cat.model')}</h4>
+            <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-0.5 text-sm">{catalogueDetails(model).map((x) => <div key={x.label.fr} className="flex justify-between items-baseline gap-3 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0">{lt(x.label, locale)}</dt><dd className="text-end min-w-0">{lt(x.value, locale)}</dd></div>)}</dl>
+            <div className="flex gap-3 mt-4">
+              {(['full', 'back', 'fabric'] as const).map((k) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={k} src={cataloguePhoto(model, k)} alt={t(`cat.${k}`)} loading="lazy" className={`h-40 flex-1 min-w-0 max-w-32 rounded-lg ${k === 'fabric' ? 'object-cover' : 'object-contain bg-white'}`} />
+              ))}
+            </div>
+          </>
+        )}
         <h4 className="label mt-5">{t('account.customizations')}</h4>
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-0.5 text-sm">{item.customizations.map((c) => <div key={c.option_code} className="flex justify-between items-baseline gap-3 border-b hairline py-1.5 min-w-0"><dt className="text-stone min-w-0">{lt(c.option_name, locale)}</dt><dd className="text-end min-w-0 break-words">{c.text_value ?? lt(c.value_name, locale)}</dd></div>)}</dl>
         {showMeasurements && item.snapshot && (

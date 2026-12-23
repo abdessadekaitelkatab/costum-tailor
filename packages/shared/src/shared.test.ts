@@ -2,7 +2,7 @@ import { daysToBirthday, loyaltyTier } from './loyalty';
 import { qcChecks } from './stock';
 import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
 import { describe, it, expect } from 'vitest';
-import { receiptFileName, checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
+import { CATALOGUE, catalogueModel, cataloguePreset, catalogueSlugs, catalogueTitle, findCatalogueModel, receiptFileName, checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
 import type { MeasurementDefinition } from './types';
 
 const def = (code: string, genders: ('men'|'women')[], parts: ('jacket'|'trousers'|'waistcoat'|'shirt')[], sort = 0): MeasurementDefinition => ({
@@ -106,5 +106,26 @@ describe('receipt file name', () => {
     expect(receiptFileName('  Hélène  d’Arcy ', 'CT26-000001')).toBe('Recu-Helene-d-Arcy-CT26-000001.pdf');
     expect(receiptFileName('محمد أمين', 'CT26-000002')).toBe('Recu-محمد-أمين-CT26-000002.pdf');
     expect(receiptFileName(null, 'CT26-000003')).toBe('Recu-CT26-000003.pdf');
+  });
+});
+
+describe('client catalogue', () => {
+  it('finds a model by the number the client says', () => {
+    for (const x of ['33', '033', ' N° 33 ', 'n33', 'No 33', '٣٣']) expect(findCatalogueModel(x)?.key).toBe('v2-33');
+    for (const x of ['', '0', '65', '3.3', 'abc', '-3']) expect(findCatalogueModel(x)).toBeNull();
+    expect(lt(catalogueTitle(findCatalogueModel('33')!), 'fr')).toBe('Costume croisé · Bleu marine, rayures');
+  });
+  it('keeps the numbers of the printed v2 catalogue, 1 to 64', () => {
+    expect(CATALOGUE.map((m) => m.no)).toEqual(Array.from({ length: 64 }, (_, i) => i + 1));
+    // spot checks against the printed pages
+    expect([1, 16, 33, 51, 55, 64].map((n) => lt(catalogueTitle(CATALOGUE[n - 1]), 'fr'))).toEqual(['Costume droit · Noir', 'Costume droit · Beige clair', 'Costume croisé · Bleu marine, rayures', 'Costume droit · Vert olive', 'Smoking croisé · Bordeaux', 'Smoking croisé · Bleu marine']);
+  });
+  it('turns the open choices into the garment to order', () => {
+    const m = catalogueModel('v2-56')!;
+    expect(m.choices).toEqual(['waistcoat', 'pleats']);
+    expect(catalogueSlugs(m, { waistcoat: true })[0]).toBe('three-piece-suit');
+    expect(catalogueSlugs(m, { waistcoat: false })[0]).toBe('tuxedo');
+    expect(cataloguePreset(m, { pleats: true })).toMatchObject({ jacket_buttons: 'one', lapel: 'shawl', trouser_front: 'single_pleat' });
+    expect(cataloguePreset(catalogueModel('v2-33')!)).not.toHaveProperty('jacket_buttons');
   });
 });

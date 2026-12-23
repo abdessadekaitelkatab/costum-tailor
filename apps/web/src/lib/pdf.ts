@@ -1,5 +1,5 @@
 import 'server-only';
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 
 /** Standard PDF fonts only cover Latin (WinAnsi). Arabic text is not drawable with them, so sheets are produced in FR/EN. */
 export const safe = (s: unknown) => String(s ?? '').normalize('NFC').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '?');
@@ -32,6 +32,21 @@ export class Writer {
   text(s: string, opts: { size?: number; bold?: boolean; color?: 'ink' | 'stone'; x?: number; maxWidth?: number } = {}) {
     const size = opts.size ?? 10, f = opts.bold ? this.bold : this.font, x = opts.x ?? this.m, maxW = opts.maxWidth ?? this.w - this.m - x;
     for (const line of this.wrap(safe(s), f, size, maxW)) { this.ensure(size + 4); this.page.drawText(line, { x, y: this.y, size, font: f, color: opts.color === 'stone' ? STONE : INK }); this.y -= size + 4; }
+  }
+  /** Captioned photos in one row, all the same height, shrunk together if they are wider than the page. */
+  photos(shots: { img: PDFImage; label: string }[], height: number, gap = 10) {
+    if (!shots.length) return;
+    const room = this.w - 2 * this.m - gap * (shots.length - 1);
+    const h = Math.min(height, room / shots.reduce((a, s) => a + s.img.width / s.img.height, 0));
+    this.ensure(h + 20);
+    let x = this.m;
+    for (const { img, label } of shots) {
+      const pw = h * img.width / img.height;
+      this.page.drawImage(img, { x, y: this.y - h, width: pw, height: h });
+      this.page.drawText(safe(label), { x: x + (pw - this.font.widthOfTextAtSize(safe(label), 7)) / 2, y: this.y - h - 10, size: 7, font: this.font, color: STONE });
+      x += pw + gap;
+    }
+    this.y -= h + 26;
   }
   /** Two-column key/value rows, flowing in `cols` columns. Long values wrap (nothing is cut off). */
   pairs(rows: [string, string][], cols = 2) {

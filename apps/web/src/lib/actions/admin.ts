@@ -7,6 +7,9 @@ import { notifyOrder } from '../notify';
 import { orderErrorMessage } from '../order-errors';
 import { agreedPrice } from '../agreed-price';
 import { agreedPriceReady } from '../price-ready';
+import { orderResume } from '../after-measures';
+import { can, getViewer } from '../auth';
+import { catalogueReady, setCatalogueModel } from '../catalogue-order';
 
 export type AdminState = { error?: string; ok?: string } | undefined;
 const L = (fd: FormData): Locale => (['fr', 'ar', 'en', 'de'].includes(String(fd.get('locale'))) ? String(fd.get('locale')) : 'fr') as Locale;
@@ -332,7 +335,9 @@ export async function createWalkInClient(_: AdminState, fd: FormData): Promise<A
   const service = isService(s(fd, 'service')) ? s(fd, 'service') : 'costume';
   await sb.rpc('set_client_intake', { p_id: data as string, p_atelier: isAtelier(s(fd, 'atelier')) ? s(fd, 'atelier') : null, p_service: service, p_make: isMake(s(fd, 'make')) ? s(fd, 'make') : null });
   revalidatePath(`/${locale}/admin/customers`);
-  redirect(`/${locale}/admin/customers/${data as string}/${service === 'retouche' ? 'retouche' : 'measurements/new'}`);
+  // the client chooses the model first; the measurements follow (staff who only measure go straight to them)
+  const v = await getViewer();
+  redirect(`/${locale}/admin/customers/${data as string}/${service === 'retouche' ? 'retouche' : v && can(v, 'orders.manage') ? 'order' : 'measurements/new'}`);
 }
 export async function setClientIntake(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
@@ -381,7 +386,8 @@ export async function createClientMeasurementProfile(_: AdminState, fd: FormData
   const fit = ['slim', 'regular', 'relaxed'].includes(s(fd, 'fit')) ? s(fd, 'fit') : null;
   const { data, error } = await sb.from('measurement_profiles').insert({ user_id: id, name, gender: s(fd, 'gender') === 'women' ? 'women' : 'men', height_cm: num('height'), weight_kg: num('weight'), fit_preference: fit, notes: s(fd, 'notes').slice(0, 2000) || null }).select('id').single();
   if (error) return err(t, error.message);
-  redirect(`/${locale}/admin/customers/${id}/measurements/${data.id}`);
+  const then = orderResume(s(fd, 'then'));
+  redirect(`/${locale}/admin/customers/${id}/measurements/${data.id}${then ? `?${new URLSearchParams({ then })}` : ''}`);
 }
 /** "YYYY-MM-DDTHH:mm" typed in the shop (Casablanca wall-clock time) -> ISO instant. */
 function casablancaIso(local: string): string | null {
@@ -426,7 +432,7 @@ export async function staffPlaceRetoucheAction(input: { locale: Locale; customer
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   return { orderId, waSent: wa.sent };
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string; agreed_price?: number | null }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null; group?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string; agreed_price?: number | null; catalogue?: string | null }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null; group?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean; noNumber?: boolean }> {
   const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
@@ -434,7 +440,9 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
   const ready = await agreedPriceReady(sb);
   if (agreedPrice(input.item.agreed_price) !== null && !ready) return { error: t('common.error') };
   if (ready && agreedPrice(input.item.agreed_price) === null) return { error: t('err.price_required') };
-  const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [{ ...input.item, agreed_price: agreedPrice(input.item.agreed_price) }], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
+  const { catalogue, ...item } = input.item;
+  if (catalogue && !(await catalogueReady(sb))) return { error: t('cat.notReady') };
+  const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [{ ...item, agreed_price: agreedPrice(input.item.agreed_price) }], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
     p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
     p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0 });
   if (error) return { error: await orderErrorMessage(sb, locale, error.message) };
@@ -448,7 +456,13 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
     const m = typeof cf.meters === 'number' && cf.meters > 0 && cf.meters <= 99 ? Math.round(cf.meters * 100) / 100 : null;
     await sb.rpc('set_client_fabric', { p_order: orderId, p_description: cf.description.trim().slice(0, 200), p_meters: m });
   }
+  // before the receipt is sent: the model's photo is on it
+  let noNumber = false;
+  if (catalogue) {
+    const { data: line } = await sb.from('order_items').select('id').eq('order_id', orderId).limit(1).maybeSingle();
+    noNumber = !line || Boolean((await setCatalogueModel(sb, line.id as string, catalogue)).error);
+  }
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
-  return { orderId, waSent: wa.sent };
+  return { orderId, waSent: wa.sent, noNumber };
 }
