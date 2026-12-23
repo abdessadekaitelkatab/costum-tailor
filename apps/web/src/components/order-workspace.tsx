@@ -1,4 +1,4 @@
-import { snapshotDual, groupByMeasure, formatDate, formatMoney, lt, receiptFileName, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
+import { snapshotDual, groupByMeasure, formatDate, formatMoney, lt, receiptFileName, shopDay, type Locale, type LText, type MeasurementDefinition, type OrderStatus } from '@ct/shared';
 import { Icon } from './lux-icons';
 import { makeT } from '@ct/shared';
 import type { Sb } from '@/lib/supabase/server';
@@ -13,6 +13,7 @@ import { ActionForm } from './forms';
 import { H, StatusBadge } from './admin-bits';
 import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateOrderDetails, updateTask } from '@/lib/actions/admin';
 import { HandoverFields, RetoucheEdit } from './order-edit';
+import { AdvanceEdit } from './advance-edit';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
 import { ClientEditForm } from './client-edit';
@@ -367,13 +368,15 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
             <section className="card p-5 text-sm space-y-2">
               <h2 className="label">{t('account.payments')}</h2>
               <div className="flex justify-between"><span>{t('common.total')}</span><span className="num">{formatMoney(o.total, locale)}</span></div>
-              <div className="flex justify-between"><span>{t('admin.deposit')}</span><span className="num">{formatMoney(o.deposit_required, locale)}</span></div>
+              <div className="flex justify-between"><span>{t('export.deposit')}</span><span className="num">{formatMoney(o.deposit_required, locale)}</span></div>
               <div className="flex justify-between"><span>{t('account.paid')}</span><span className="num">{formatMoney(net, locale)}</span></div>
               <div className="flex justify-between font-medium border-t hairline pt-2"><span>{t('account.remaining')}</span><span className="num">{formatMoney(Math.max(0, o.total - net), locale)}</span></div>
               <p className="text-xs text-stone">{t('checkout.payment')}: {t(`payment.${o.payment_method}` as 'payment.in_store')}</p>
               {(pay.data ?? []).map((p) => <p key={p.id} className="flex justify-between text-xs border-t hairline pt-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')} · {t(`payment.${p.method}` as 'payment.cash')}{p.provider_reference ? ` · ${p.provider_reference}` : ''}</span><span className="num">{p.kind === 'refund' ? '−' : ''}{formatMoney(p.amount, locale)}</span></p>)}
               {can(viewer, 'payments.manage') && area === 'admin' && (
                 <>
+                  <AdvanceEdit locale={locale} orderId={o.id} today={shopDay()} defaultMethod={o.payment_method}
+                    rows={(pay.data ?? []).filter(isAdvance).map((p) => ({ id: p.id, amount: Number(p.amount), method: p.method, day: shopDay(new Date(p.created_at)) }))} />
                   <ActionForm action={recordPayment} submit={t('admin.recordPayment')} pendingLabel={t('common.saving')} className="border-t hairline pt-3" resetOnOk>
                     {ctx}
                     <div className="grid grid-cols-2 gap-2">
@@ -406,6 +409,10 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
     </div>
   );
 }
+
+/** Payments staff may correct: taken by hand, not a refund, not the automatic "rest paid on delivery" line (same rule in staff_save_advance). */
+const isAdvance = (p: { kind: string; status: string; provider: string | null; note: string | null }) =>
+  p.kind !== 'refund' && p.status === 'succeeded' && p.provider === 'manual' && p.note !== 'Reste payé à la livraison';
 
 /** Moroccan numbers: 06/07 12 34 56 78 or +212 6... -> 2126...; other international numbers kept as typed. */
 /** ISO instant -> "YYYY-MM-DDTHH:mm" in Casablanca time, for datetime-local inputs. */

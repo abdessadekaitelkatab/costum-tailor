@@ -104,6 +104,18 @@ export async function recordPayment(_: AdminState, fd: FormData): Promise<AdminS
   const { error } = await sb.rpc('record_payment', { p_order: s(fd, 'order_id'), p_kind: s(fd, 'kind'), p_method: s(fd, 'method'), p_amount: Number(s(fd, 'amount').replace(',', '.')), p_reference: s(fd, 'reference') || null, p_note: s(fd, 'note') || null });
   return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
 }
+/** Adds the advance of an order, or corrects one already recorded (amount, method, day; 0 removes it). Any status, checked in the database. */
+export async function saveAdvance(input: { locale: Locale; orderId: string; paymentId: string | null; amount: string; method: string; day: string }): Promise<{ error?: string; ok?: string }> {
+  const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale, t = makeT(locale);
+  const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
+  const raw = String(input.amount).trim().replace(',', '.'), amount = Number(raw);
+  if (!raw || !Number.isFinite(amount) || amount < 0) return err(t, 'invalid_amount');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day)) return err(t, 'invalid_date');
+  const { error } = await sb.rpc('staff_save_advance', { p_order: input.orderId, p_amount: amount, p_method: input.method, p_day: input.day, p_payment: input.paymentId });
+  if (error) return err(t, error.message);
+  revalidatePath(`/${locale}/admin/orders/${input.orderId}`);
+  return { ok: t(amount === 0 ? 'advance.removed' : 'advance.saved') };
+}
 export async function issueInvoice(fd: FormData) {
   const { locale, sb } = await ctx(fd);
   await sb?.rpc('issue_invoice', { p_order: s(fd, 'order_id') });

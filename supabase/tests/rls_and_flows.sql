@@ -1238,3 +1238,68 @@ select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, fal
 set role authenticated;
 select pg_temp.expect_error(format('select public.set_item_catalog_model(%L, %L)', current_setting('ct.catitem'), 'v2-2'), 'not_allowed');
 reset role;
+
+\echo '-- advance: added or corrected on any order (open, invoiced, delivered), never above the total'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; o uuid; pid uuid; r jsonb; yesterday date := (now() at time zone 'Africa/Casablanca')::date - 1;
+begin
+  w := public.create_walk_in_client('Client Avance', '+212666666666', null, 'men', null, true);
+  o := (public.staff_place_retouche(w, '[{"label":"Ourlet","price":1000}]'::jsonb)->>'order_id')::uuid;
+  -- an order taken without an advance
+  r := public.staff_save_advance(o, 300, 'cash', yesterday);
+  assert (r->>'paid')::numeric = 300 and (r->>'rest')::numeric = 700, 'advance added';
+  select id into pid from public.payments where order_id = o;
+  assert (select (created_at at time zone 'Africa/Casablanca')::date from public.payments where id = pid) = yesterday, 'on the chosen day';
+  -- corrected in place
+  r := public.staff_save_advance(o, 450.5, 'cheque', yesterday, pid);
+  assert (r->>'rest')::numeric = 549.5 and (select count(*) from public.payments where order_id = o) = 1, 'corrected, not added';
+  assert (select method || '|' || kind from public.payments where id = pid) = 'cheque|deposit', 'method corrected';
+  assert exists (select 1 from public.audit_logs where table_name = 'payments' and record_id = pid::text and action = 'UPDATE'), 'in the journal';
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 1000.01, %L, null, %L)', o, 'cash', pid), 'amount_exceeds_balance');
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, -1, %L, null, %L)', o, 'cash', pid), 'invalid_amount');
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 0, %L)', o, 'cash'), 'invalid_amount');
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 10, %L)', o, 'bitcoin'), 'payment_method_unavailable');
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 10, %L, %L)', o, 'cash', yesterday + 3), 'invalid_date');
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 10, %L, null, %L)', gen_random_uuid(), 'cash', pid), 'not_found');
+  r := public.staff_save_advance(o, 1000, 'cash', null, pid);
+  assert (select kind from public.payments where id = pid) = 'full', 'covers everything';
+  r := public.staff_save_advance(o, 0, 'cash', null, pid);
+  assert (r->>'rest')::numeric = 1000 and not exists (select 1 from public.payments where order_id = o), '0 removes it';
+  r := public.staff_save_advance(o, 400, 'cash');
+  perform public.issue_invoice(o);
+  select id into pid from public.payments where order_id = o;
+  r := public.staff_save_advance(o, 500, 'cash', null, pid);
+  assert (r->>'rest')::numeric = 500, 'invoiced order';
+  -- a refund is never below zero, and is not an advance
+  perform public.record_payment(o, 'refund', 'cash', 200);
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 100, %L, null, %L)', o, 'cash', pid), 'refund_exceeds_paid');
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 100, %L, null, %L)', o, 'cash', (select id from public.payments where order_id = o and kind = 'refund')), 'not_allowed');
+  -- old delivered order: stays settled, the line of the delivery moves
+  o := (public.staff_place_retouche(w, '[{"label":"Veste","price":1000}]'::jsonb)->>'order_id')::uuid;
+  perform set_config('ct.advorder', o::text, false);
+end $$;
+reset role;
+update public.orders set status = 'delivered' where id = current_setting('ct.advorder')::uuid;
+set role authenticated;
+do $$
+declare o uuid := current_setting('ct.advorder')::uuid; pid uuid; r jsonb;
+begin
+  assert (select kind || '|' || amount from public.payments where order_id = o) = 'full|1000.00', 'settled on delivery';
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 100, %L, null, %L)', o, 'cash', (select id from public.payments where order_id = o)), 'not_allowed');
+  r := public.staff_save_advance(o, 300, 'cash');
+  assert (r->>'paid')::numeric = 1000, 'still settled';
+  assert (select amount || '|' || kind from public.payments where order_id = o and note = 'Reste payé à la livraison') = '700.00|balance', 'rest follows';
+  select id into pid from public.payments where order_id = o and note = 'Avance';
+  r := public.staff_save_advance(o, 1000, 'cash', null, pid);
+  assert (r->>'paid')::numeric = 1000 and (select count(*) from public.payments where order_id = o) = 1, 'advance covers all';
+  perform pg_temp.expect_error(format('select public.staff_save_advance(%L, 1001, %L, null, %L)', o, 'cash', pid), 'amount_exceeds_balance');
+  r := public.staff_save_advance(o, 250, 'cash', null, pid);
+  assert (r->>'paid')::numeric = 1000 and (select amount from public.payments where order_id = o and note = 'Reste payé à la livraison') = 750, 'rest comes back';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.staff_save_advance(%L, 10, %L)', current_setting('ct.advorder'), 'cash'), 'not_allowed');
+reset role;
