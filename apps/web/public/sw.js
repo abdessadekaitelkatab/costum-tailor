@@ -93,3 +93,16 @@ self.addEventListener('fetch', (e) => {
   // page data requests of the app (RSC) are not answered here: when they fail, the app reloads the page,
   // which lands on the offline screen above
 });
+
+// a reminder (fitting, deadline) tapped in the device's notifications: open the order in the app
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
+    if (!open) return self.clients.openWindow(url.href);
+    await open.focus();
+    return open.navigate(url.href).catch(() => self.clients.openWindow(url.href));
+  })());
+});

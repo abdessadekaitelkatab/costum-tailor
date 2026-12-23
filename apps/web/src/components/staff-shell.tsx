@@ -6,9 +6,10 @@ import type { Locale } from '@ct/shared';
 import { Icon } from './lux-icons';
 import { Toaster } from './lux-ui';
 import { startNavProgress } from './nav-progress';
+import { ReminderSettings } from './reminder-agent';
 
 export interface ShellNavItem { href: string; label: string; icon: string; exact?: boolean; badge?: number; accent?: boolean }
-export interface ShellAlert { href: string; title: string; meta: string; tone?: 'danger' }
+export interface ShellAlert { href: string; title: string; meta: string; tone?: 'danger' | 'fitting' | 'due' }
 interface Labels { search: string; searchPh: string; alerts: string; noAlerts: string; seeAll: string; signOut: string; menu: string; close: string; site: string; account: string; tagline1: string; tagline2: string; section: string }
 
 /** Staff platform frame: dark sidebar with the house crest, glass top bar (search, alerts, language, profile). */
@@ -90,7 +91,7 @@ export function StaffShell({ locale, nav, user, alerts, alertsHref, labels, sign
           <Link href={nav[0]?.href ?? '#'} className="lg:hidden font-serif text-lg tracking-[0.18em] whitespace-nowrap" dir="ltr">COSTUM <span className="text-gold-dark">TAILOR</span></Link>
           <SearchBox action={searchAction} label={labels.search} placeholder={labels.searchPh} />
           <div className="ms-auto flex items-center gap-1 sm:gap-2">
-            <Alerts alerts={alerts} href={alertsHref} labels={labels} />
+            <Alerts alerts={alerts} href={alertsHref} labels={labels} locale={locale} />
             <LangSwitch locale={locale} />
             <Profile user={user} locale={locale} labels={labels} signOut={signOut} />
           </div>
@@ -128,7 +129,8 @@ function useOutside(close: () => void) {
   return ref;
 }
 
-function Alerts({ alerts, href, labels }: { alerts: ShellAlert[]; href: string; labels: Labels }) {
+const DOT = { danger: 'bg-danger', fitting: 'bg-fit', due: 'bg-due' } as const;
+function Alerts({ alerts, href, labels, locale }: { alerts: ShellAlert[]; href: string; labels: Labels; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const ref = useOutside(() => setOpen(false));
   return (
@@ -138,15 +140,16 @@ function Alerts({ alerts, href, labels }: { alerts: ShellAlert[]; href: string; 
         {alerts.length > 0 && <span className="absolute top-2 end-2.5 w-2 h-2 rounded-full bg-[#C0533F] ring-2 ring-ivory" />}
       </button>
       {open && (
-        <div className="absolute end-0 mt-2 w-[min(340px,calc(100vw-2rem))] card !shadow-[0_30px_60px_-30px_rgb(0_0_0/.45)] overflow-hidden" style={{ animation: 'toast-in .2s ease both' }}>
+        <div className="fixed inset-x-4 top-[70px] sm:absolute sm:inset-x-auto sm:top-auto sm:end-0 sm:mt-2 sm:w-[340px] card !shadow-[0_30px_60px_-30px_rgb(0_0_0/.45)] overflow-hidden" style={{ animation: 'toast-in .2s ease both' }}>
           <p className="px-5 pt-4 pb-3 eyebrow border-b border-line">{labels.alerts}</p>
           {alerts.length === 0 ? <p className="px-5 py-6 text-sm text-stone">{labels.noAlerts}</p> : (
             <ul className="max-h-[320px] overflow-y-auto">{alerts.map((a, i) => (
               <li key={`${a.href}-${i}`}><Link href={a.href} onClick={() => setOpen(false)} className="flex gap-3 px-5 py-3 hover:bg-[#FBF7F0] border-b border-line/60">
-                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${a.tone === 'danger' ? 'bg-danger' : 'bg-gold'}`} /><span className="min-w-0"><span className="block text-sm font-medium truncate">{a.title}</span><span className="block text-xs text-stone truncate">{a.meta}</span></span></Link></li>
+                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${a.tone ? DOT[a.tone] : 'bg-gold'}`} /><span className="min-w-0"><span className="block text-sm font-medium truncate">{a.title}</span><span className="block text-xs text-stone truncate">{a.meta}</span></span></Link></li>
             ))}</ul>
           )}
           <Link href={href} onClick={() => setOpen(false)} className="flex items-center justify-center gap-2 px-5 py-3 text-xs uppercase tracking-[0.14em] text-gold-dark hover:bg-[#FBF7F0]">{labels.seeAll}<Icon name="arrow" size={14} /></Link>
+          <ReminderSettings locale={locale} />
         </div>
       )}
     </div>

@@ -13,3 +13,4 @@ export * from './stock';
 export * from './loyalty';
 export * from './files';
 export * from './catalogue';
+export * from './agenda';
