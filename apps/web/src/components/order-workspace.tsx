@@ -32,7 +32,7 @@ const ALT = ['requested', 'accepted', 'in_progress', 'done', 'rejected'] as cons
 const TASK = ['todo', 'in_progress', 'blocked', 'done'] as const;
 
 /** Everything staff can see and do on one order. Every action is re-checked in the database (RLS + RPC permission checks). */
-export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false, added = false, edited = null }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean; added?: boolean; edited?: string | null }) {
+export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh = false, waSent = false, added = false, edited = null, noNumber = false }: { sb: Sb; orderId: string; viewer: Viewer; locale: Locale; area: Area; fresh?: boolean; waSent?: boolean; added?: boolean; edited?: string | null; noNumber?: boolean }) {
   const t = makeT(locale);
   const { data: o } = await sb.from('orders').select('*, customer:profiles!orders_customer_id_fkey(id,full_name,email,phone,is_walk_in)').eq('id', orderId).maybeSingle();
   if (!o) return null;
@@ -102,6 +102,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
             receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} loginUrl={`${SITE_URL}/${locale}/login`} hasEmail={Boolean(customer.email)} /></div>}
         </div>
       )}
+      {noNumber && area === 'admin' && <p className="card !border-danger text-danger px-5 py-4 mb-6 text-sm" role="alert">{t('cat.savedNoNumber')}</p>}
       {added && area === 'admin' && <p className="bg-ink text-ivory rounded-[10px] px-5 py-4 mb-6 text-sm" role="status">{t('piece.added')}</p>}
       {edited && area === 'admin' && <p className="bg-ink text-ivory rounded-[10px] px-5 py-4 mb-6 text-sm" role="status">{t('edit.saved')}{edited === 'updated' && <span className="block text-gold-soft mt-1">{t('edit.measuresUpdated')}</span>}</p>}
       <div className="flex flex-wrap items-end justify-between gap-4">

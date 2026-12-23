@@ -1,17 +1,18 @@
 import 'server-only';
-import { formatDate, lt, receiptFileName, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { catalogueModel, catalogueNo, catalogueTitle, formatDate, lt, receiptFileName, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { CREST_JPG_BASE64, CREST_JPG_HEIGHT, CREST_JPG_WIDTH } from '@/lib/receipt-logo';
 import { newDoc, pdfResponse, safe } from '@/lib/pdf';
 import { SITE_URL } from '@/lib/supabase/env';
+import { cataloguePhotoBytes } from '@/lib/catalogue-order';
 
 type L = LText | null;
 export interface ReceiptData {
   order: { order_number: string; created_at: string; fitting_at: string | null; due_at: string | null; estimated_completion: string | null; subtotal: number; discount: number; delivery_fee: number; total: number; paid: number; payment_method: string; delivery_method: string; delivery_address: { line1?: string; city?: string } | null; customer_notes: string | null; token?: string;
     atelier?: string | null; service?: string | null; make?: string | null; retouche_lines?: { label: string; price: number }[] | null; group_label?: string | null };
   customer: { full_name: string | null; phone: string | null; email: string | null; claim_code: string | null };
-  items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
+  items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; /** number of the printed catalogue ("v2-33") */ catalog_model?: string | null; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
   company: Record<string, string>; contact: Record<string, string>;
   /** staff member who took the order */ taken_by?: string | null;
   /** payments received (advance, balance), oldest first */ payments?: { amount: number; method: string; kind: string; at: string }[];
@@ -45,7 +46,9 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   const w = await newDoc(`${title} ${o.order_number}`);
   const P = w.page, M = 36, W = w.w, CW = W - 2 * M;
   // several pieces (or a long alteration list) make the page taller; it is trimmed to its content at the end
-  const H = w.h + Math.max(0, d.items.length - 2) * 170 + Math.max(0, (o.retouche_lines?.length ?? 0) - 12) * 16;
+  const PH = 150;   // photo of a catalogue model, under its title
+  const withPhoto = d.items.filter((it) => catalogueModel(it.catalog_model)).length;
+  const H = w.h + Math.max(0, d.items.length - 2) * 170 + withPhoto * (PH + 12) + Math.max(0, (o.retouche_lines?.length ?? 0) - 12) * 16;
   if (H > w.h) P.setSize(W, H);
   const txt = (s: string, x: number, y: number, size: number, f = w.font, color = INK) => P.drawText(safe(s), { x, y, size, font: f, color });
   const right = (s: string, xr: number, y: number, size: number, f = w.font, color = INK) => txt(s, xr - f.widthOfTextAtSize(safe(s), size), y, size, f, color);
@@ -109,17 +112,28 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
     y -= 6;
   }
   for (const it of d.items) {
-    txt(`${lt(it.product, loc)}${it.quantity > 1 ? `  x${it.quantity}` : ''}`, M, y, 12, w.serif);
+    const model = catalogueModel(it.catalog_model);
+    const name = model ? `${catalogueNo(model)}  ·  ${lt(catalogueTitle(model), loc)}` : lt(it.product, loc);
+    txt(`${name}${it.quantity > 1 ? `  x${it.quantity}` : ''}`, M, y, 12, w.serif);
     right(money(it.line_total), W - M, y, 10.5, w.bold);
     y -= 16;
+    const bytes = model ? await cataloguePhotoBytes(model, 'half', SITE_URL) : null;
+    const photo = bytes ? await w.doc.embedJpg(bytes) : null;
+    const top0 = y, IW = photo ? PH * photo.width / photo.height + 18 : 0;
+    if (photo) P.drawImage(photo, { x: M, y: y - PH + 8, width: IW - 18, height: PH });
     const rows: [string, string][] = [[tr('Tissu', 'Fabric', 'Stoff'), `${lt(it.fabric, loc)}${it.sku && it.sku !== CLIENT_FABRIC_SKU ? ` (${it.sku})` : ''}`]];
     if (makeName) rows.push([tr('Fabrication', 'Make', 'Fertigung'), makeName]);
     // style details (Veste / Pantalon options) stay on the workshop sheet only, not on the client's receipt
     for (const [k, v] of rows) {
-      label(k, M, y + 1, GOLD);
-      const lines = wrap(v, 8.5, CW - LW);
-      lines.forEach((l, j) => txt(l, M + LW, y - j * 11, 8.5));
+      label(k, M + IW, y + 1, GOLD);
+      const lines = wrap(v, 8.5, CW - LW - IW);
+      lines.forEach((l, j) => txt(l, M + IW + LW, y - j * 11, 8.5));
       y -= lines.length * 11 + 4;
+    }
+    if (photo) {
+      wrap(tr('Photo : référence de style. Votre costume est confectionné à vos mesures, dans le tissu indiqué.', 'Photo: style reference. Your suit is made to your measurements, in the fabric stated.', 'Foto: Stilreferenz. Ihr Anzug wird nach Ihren Maßen im angegebenen Stoff gefertigt.'), 7, CW - IW)
+        .forEach((l) => { txt(l, M + IW, y, 7, w.font, STONE); y -= 9; });
+      y = Math.min(y, top0 - PH - 12);
     }
     y -= 6;
   }

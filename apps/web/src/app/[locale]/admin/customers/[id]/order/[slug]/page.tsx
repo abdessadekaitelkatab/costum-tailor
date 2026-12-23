@@ -1,15 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CLIENT_FABRIC_SKU, lt, type CustomizationValue, type Fabric, type Selections } from '@ct/shared';
+import { CLIENT_FABRIC_SKU, catalogueModel, catalogueNo, cataloguePreset, catalogueSetsButtons, catalogueTitle, lt, type CustomizationValue, type Fabric, type Selections } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { getPaymentMethods, getProduct } from '@/lib/catalog';
 import { Configurator } from '@/components/configurator';
 import { agreedPriceReady } from '@/lib/price-ready';
+import { catalogueKeys } from '@/lib/catalogue-order';
 
-export default async function ShopOrderConfigure({ params, searchParams }: { params: Promise<{ locale: string; id: string; slug: string }>; searchParams: Promise<{ profile?: string; add?: string; edit?: string }> }) {
-  const { profile: wanted, add, edit } = await searchParams;
+export default async function ShopOrderConfigure({ params, searchParams }: { params: Promise<{ locale: string; id: string; slug: string }>; searchParams: Promise<{ profile?: string; add?: string; edit?: string; model?: string; waistcoat?: string; pleats?: string; leg?: string }> }) {
+  const { profile: wanted, add, edit, model: modelKey, waistcoat, pleats, leg } = await searchParams;
   const addId = add && /^[0-9a-f-]{36}$/i.test(add) ? add : '';
   const editId = !addId && edit && /^[0-9a-f-]{36}$/i.test(edit) ? edit : '';
   const { locale, t } = await i18n(params);
@@ -71,6 +72,20 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
     editProfile = snap?.source_profile_id ?? undefined;
   }
   if (addId && !target) notFound();
+  // catalogue number: just picked, or already on the piece being edited (unless its model is changed)
+  const picked = catalogueModel(modelKey);
+  const model = picked ?? (er && !modelKey && er.product_id === d.product.id ? catalogueModel((await catalogueKeys(sb, er.order.id)).get(er.id)) : null);
+  if (picked) {
+    const yes = (v?: string) => (v === '1' ? true : v === '0' ? false : undefined);
+    const preset = cataloguePreset(picked, { waistcoat: yes(waistcoat), pleats: yes(pleats), leg: yes(leg) });
+    const values = new Set(initial?.selections?.values ?? []);
+    for (const o of d.options) {
+      const v = o.values.find((x) => x.code === preset[o.code]);
+      if (v) { for (const x of o.values) values.delete(x.id); values.add(v.id); }
+    }
+    initial = { ...initial, selections: { values: [...values], texts: initial?.selections?.texts ?? {} } };
+  }
+  const options = model && catalogueSetsButtons(model) ? d.options.filter((o) => o.code !== 'jacket_buttons') : d.options;
   const ik = intake as { atelier: string | null; make_request: string | null } | null;
   const groups = [...new Set(((recent ?? []) as { group_label: string | null }[]).map((r) => r.group_label).filter((g): g is string => !!g))].slice(0, 60);
   const addTo = target ? { orderId: target.id as string, orderNumber: target.order_number as string } : undefined;
@@ -84,8 +99,8 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
     <div>
       {editMode ? <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link> · <Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${editMode.orderId}`}>{editMode.orderNumber}</Link> · <Link className="link-u" href={`/${locale}/admin/customers/${id}/order?edit=${editMode.itemId}`}>{t('edit.changeModel')}</Link></p>
       : <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link> · {addTo ? <Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${addTo.orderId}`}>{addTo.orderNumber}</Link> : null}{addTo && ' · '}<Link className="link-u" href={`/${locale}/admin/customers/${id}/order${sub}`}>{addTo ? t('piece.add') : t('shop.newOrder')}</Link></p>}
-      <h1 className="h-display text-4xl mt-1 mb-8">{editMode && <span className="block text-base font-sans text-gold-dark tracking-normal mb-1">{t('edit.piece')}</span>}{lt(d.product.name, locale)}</h1>
-      <Configurator locale={locale} product={d.product} fabrics={d.fabrics} options={d.options} signedIn initial={initial}
+      <h1 className="h-display text-4xl mt-1 mb-8">{editMode && <span className="block text-base font-sans text-gold-dark tracking-normal mb-1">{t('edit.piece')}</span>}{model ? <><span dir="ltr" className="text-gold-dark">{catalogueNo(model)}</span> {lt(catalogueTitle(model), locale)}</> : lt(d.product.name, locale)}</h1>
+      <Configurator locale={locale} product={d.product} fabrics={d.fabrics} options={options} catalogue={model?.key} signedIn initial={initial}
         shop={{ priceReady: await agreedPriceReady(sb), customerId: id, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : (profiles ?? []).some((x) => x.id === editProfile) ? editProfile : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: `/${locale}/admin/customers/${id}/measurements/new`, atelier: ik?.atelier, make: ik?.make_request, addTo, groups, edit: editMode }} />
     </div>
   );

@@ -1202,3 +1202,39 @@ begin
   perform pg_temp.expect_error(format('select public.staff_place_order(%L, %L)', w, jsonb_build_array(piece)), 'missing_measurements');
 end $$;
 reset role;
+
+\echo '-- catalogue number: kept on the line, on the receipt, dropped with the model, staff only'
+set role authenticated;
+do $$
+declare w uuid; p uuid; p3 uuid; f uuid; mp uuid; r jsonb; piece jsonb; it uuid; o uuid; j jsonb;
+begin
+  w := public.create_walk_in_client('Client Catalogue', '+212655555555', null, 'men', null, true);
+  select id into p from public.products where slug = 'two-button-suit';
+  select id into f from public.fabrics where active and available limit 1;
+  select coalesce((select fabric_id from public.product_fabrics where product_id = p limit 1), f) into f;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Cat', 'men') returning id into mp;
+  insert into public.measurement_values(profile_id, definition_code, value_cm) select mp, d.code, 50 from public.required_measurements(p) d;
+  piece := jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp);
+  r := public.staff_place_order(w, jsonb_build_array(piece));
+  o := (r->>'order_id')::uuid;
+  select id into it from public.order_items where order_id = o;
+  perform public.set_item_catalog_model(it, 'v2-1');
+  assert (select catalog_model from public.order_items where id = it) = 'v2-1', 'number saved';
+  assert exists (select 1 from public.order_customizations where order_item_id = it and option_code = 'jacket_buttons'), 'buttons kept';
+  j := public.order_receipt((select receipt_token from public.orders where id = o));
+  assert j->'items'->0->>'catalog_model' = 'v2-1', 'number on the receipt';
+  assert jsonb_array_length(j->'payments') = 0 and j ? 'atelier_contact' and j ? 'taken_by', 'rest of the receipt unchanged';
+  perform public.staff_update_order_item(it, piece || '{"quantity":2}');
+  assert (select catalog_model from public.order_items where id = it) = 'v2-1', 'an edit keeps the number';
+  perform public.set_item_catalog_model(it, 'v2-38', true);
+  assert not exists (select 1 from public.order_customizations where order_item_id = it and option_code = 'jacket_buttons'), 'six-button model: no 1-4 count';
+  perform public.set_item_catalog_model(it, null);
+  assert (select catalog_model from public.order_items where id = it) is null, 'number removed';
+  perform pg_temp.expect_error(format('select public.set_item_catalog_model(%L, %L)', it, '33; drop'), 'order_items_catalog_model_fmt');
+  perform set_config('ct.catitem', it::text, false);
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.set_item_catalog_model(%L, %L)', current_setting('ct.catitem'), 'v2-2'), 'not_allowed');
+reset role;
