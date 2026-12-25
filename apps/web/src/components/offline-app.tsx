@@ -44,6 +44,25 @@ export function OfflineApp({ locale }: { locale: Locale }) {
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); window.removeEventListener(CHANGED, load); };
   }, [load, syncNow]);
 
+  // Shown in place of another page because the connection dropped: go back to that page by itself once the server
+  // answers. Never after the person touched this screen (they may be reading or typing an order), nor when they
+  // opened the offline screen themselves.
+  useEffect(() => {
+    if (/^\/[a-z]{2}\/offline\/?$/.test(location.pathname)) return;
+    let stop = false;
+    const touched = () => { stop = true; };
+    const events = ['pointerdown', 'keydown'] as const;
+    events.forEach((e) => window.addEventListener(e, touched));
+    const timer = setInterval(async () => {
+      if (stop || !isOnline() || document.visibilityState !== 'visible') return;
+      try {
+        const r = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout?.(4000) });
+        if (r.ok && !stop) { stop = true; location.reload(); }
+      } catch { /* still no connection: try again */ }
+    }, 5000);
+    return () => { stop = true; clearInterval(timer); events.forEach((e) => window.removeEventListener(e, touched)); };
+  }, []);
+
   const clients = useMemo(() => new Map((snap?.clients ?? []).map((c) => [c.id, c])), [snap]);
   const waiting = queue.filter((q) => q.state !== 'done').length;
   const go = (x: Tab) => { setTab(x); setOpen(null); if (x !== 'new') setNewFor(undefined); window.scrollTo({ top: 0 }); };

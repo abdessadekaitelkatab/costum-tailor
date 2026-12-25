@@ -75,17 +75,21 @@ async function offlinePage(path) {
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
-/** The host sometimes answers 5xx for a moment (its Node process could not start): ask again before showing an error.
- *  GET only, so asking twice changes nothing. A network failure is not retried: it goes straight to the offline screen. */
+/** The host sometimes answers 5xx for a moment (its Node process could not start), and a phone on the move loses one
+ *  request while it still has internet: ask again before showing an error or the offline screen.
+ *  GET only, so asking twice changes nothing. A device that knows it has no internet does not wait. */
 const RETRY_AFTER = [500, 1500, 3000];
 async function fetchWithRetry(req) {
-  let r = await fetch(req);
-  for (const wait of RETRY_AFTER) {
-    if (r.status < 500) return r;
-    await new Promise((ok) => setTimeout(ok, wait));
-    r = await fetch(req);
+  for (let i = 0; ; i++) {
+    const last = i === RETRY_AFTER.length;
+    try {
+      const r = await fetch(req);
+      if (r.status < 500 || last) return r;
+    } catch (err) {
+      if (last || self.navigator.onLine === false) throw err;
+    }
+    await new Promise((ok) => setTimeout(ok, RETRY_AFTER[i]));
   }
-  return r;
 }
 
 const BUSY = {
