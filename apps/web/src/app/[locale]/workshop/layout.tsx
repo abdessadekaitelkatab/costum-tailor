@@ -10,6 +10,7 @@ export default async function WorkshopLayout({ children, params }: { children: R
   const v = await requirePermission(locale, 'workshop.access', `/${locale}/workshop`);
   const items = [
     { href: `/${locale}/workshop`, label: t('workshop.allOrders'), icon: 'workshop', exact: true },
+    { href: `/${locale}/workshop/drafts`, label: t('draft.page'), icon: 'edit' },
     ...(can(v, 'orders.view_all') ? [{ href: `/${locale}/admin/agenda`, label: t('rappel.page'), icon: 'clock' }] : []),
     ...(can(v, 'orders.view_all') ? [{ href: `/${locale}/admin/planning`, label: t('due.planning'), icon: 'calendar' }] : []),
     ...(can(v, 'orders.manage') || can(v, 'analytics.view') ? [{ href: `/${locale}/admin`, label: t('nav.admin'), icon: 'dashboard', accent: true }] : []),

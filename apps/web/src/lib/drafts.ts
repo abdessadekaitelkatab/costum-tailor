@@ -47,6 +47,19 @@ export function listDrafts(scope: string): Draft[] {
   return out.sort((a, b) => b.at - a.at);
 }
 
+/** The drafts of these scopes, kept up to date while the page is open. null until the device has been read. */
+export function useDrafts(...scopes: string[]): (Draft & { scope: string })[] | null {
+  const [items, setItems] = useState<(Draft & { scope: string })[] | null>(null);
+  const key = scopes.join('|');
+  useEffect(() => {
+    const load = () => setItems(key.split('|').flatMap((scope) => listDrafts(scope).map((d) => ({ ...d, scope }))).sort((a, b) => b.at - a.at));
+    load();
+    window.addEventListener(DRAFTS_CHANGED, load); window.addEventListener('storage', load);
+    return () => { window.removeEventListener(DRAFTS_CHANGED, load); window.removeEventListener('storage', load); };
+  }, [key]);
+  return items;
+}
+
 /** Keeps the state of a form as a draft and puts it back when the form is opened again.
  *  `value` is everything typed; nothing is kept while it is still what the form opened with.
  *  `view` (the step on screen) is kept along, but does not make a draft by itself.
