@@ -24,7 +24,7 @@ export default async function NewClientProfile({ params, searchParams }: { param
     <div className="max-w-xl">
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link></p>
       <h1 className="h-display text-4xl mt-1">{t('shop.newProfile')}</h1>
-      <ActionForm action={createClientMeasurementProfile} submit={t('common.continue')} pendingLabel={t('common.saving')} className="mt-8 space-y-5">
+      <ActionForm action={createClientMeasurementProfile} submit={t('common.continue')} pendingLabel={t('common.saving')} className="mt-8 space-y-5" draft={{ id: `profile-new:${id}`, label: t('shop.newProfile'), detail: c.full_name ?? c.email ?? undefined }}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="customer_id" value={id} />
         <input type="hidden" name="then" value={orderResume(then)} />

@@ -5,12 +5,14 @@ import type { Locale, MeasurementDefinition, MeasurementProfile, Part, Unit } fr
 import { groupByMeasure } from '@ct/shared';
 import { checkMeasurement, displayDual, lt, makeT, parseDual, toUnit } from '@ct/shared';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { useDraft } from '@/lib/drafts';
+import { DraftNotice } from './drafts';
 import { MeasureFigure } from './measure-figure';
 import { startNavProgress } from './nav-progress';
 
-interface Props { locale: Locale; profile: MeasurementProfile; definitions: MeasurementDefinition[]; values: Record<string, number>; values2?: Record<string, number>; unit: Unit; focusParts?: Part[] | null; next?: string | null; defaultMode?: 'manual' | 'guided' }
+interface Props { locale: Locale; profile: MeasurementProfile; definitions: MeasurementDefinition[]; values: Record<string, number>; values2?: Record<string, number>; unit: Unit; focusParts?: Part[] | null; next?: string | null; defaultMode?: 'manual' | 'guided'; /** client's name, for the list of drafts */ draftDetail?: string }
 
-export function MeasurementEditor({ locale, profile, definitions, values: initialValues, values2: initialValues2 = {}, unit: initialUnit, focusParts, next, defaultMode = 'guided' }: Props) {
+export function MeasurementEditor({ locale, profile, definitions, values: initialValues, values2: initialValues2 = {}, unit: initialUnit, focusParts, next, defaultMode = 'guided', draftDetail }: Props) {
   const t = makeT(locale);
   const router = useRouter();
   const defs = useMemo(() => definitions.filter((d) => d.genders.includes(profile.gender) && (!focusParts || d.parts.some((p) => focusParts.includes(p)))).sort((a, b) => a.sort - b.sort), [definitions, profile.gender, focusParts]);
@@ -23,6 +25,15 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
   const [checked, setChecked] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [notes, setNotes] = useState(profile.notes ?? '');
+
+  // kept on the device until saved: only what differs from the saved sheet, so it never hides a newer measurement
+  const shown = (u: Unit) => Object.fromEntries(defs.map((d) => [d.code, displayDual(initialValues[d.code], initialValues2[d.code], u)]));
+  const saved = shown(unit);
+  const typed = Object.fromEntries(Object.entries(raw).filter(([k, v]) => v.trim() !== saved[k]));
+  const typedNotes = notes !== (profile.notes ?? '') ? notes : null;
+  const draft = useDraft({ id: `measures:${profile.id}`, label: `${t('offline.measures')} · ${profile.name}`, detail: draftDetail,
+    value: Object.keys(typed).length || typedNotes !== null ? { unit, raw: typed, notes: typedNotes } : null,
+    restore: (d) => { const u = d?.unit ?? initialUnit; setUnit(u); setRaw({ ...shown(u), ...d?.raw }); setNotes(d?.notes ?? profile.notes ?? ''); } });
 
   // one number, or two as on the paper sheet ("80-77"): the first is value_cm, the second value2_cm
   const parsed = (code: string) => parseDual(raw[code] ?? '', unit);
@@ -62,6 +73,7 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
     const n = notes.trim().slice(0, 2000);
     const r3 = n !== (profile.notes ?? '').trim() ? await sb.from('measurement_profiles').update({ notes: n || null }).eq('id', profile.id) : { error: null };
     if (r1.error || r2.error || r3.error) return setState('error');
+    draft.clear();
     setState('saved'); setConfirming(false);
     router.refresh();
     if (next) { startNavProgress(); router.push(next); }
@@ -95,6 +107,7 @@ export function MeasurementEditor({ locale, profile, definitions, values: initia
 
   return (
     <div>
+      <DraftNotice locale={locale} at={draft.restoredAt} onDiscard={draft.discard} />
       <div className="flex flex-wrap items-center gap-3 justify-between border-b hairline pb-4">
         <div className="flex gap-1" role="tablist" aria-label={t('measure.switchMode')}>
           {(['guided', 'manual'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`btn btn-sm ${mode === m ? 'btn-primary' : 'btn-ghost border-line'}`}>{m === 'guided' ? t('measure.modeGuided') : t('measure.modeManual')}</button>)}

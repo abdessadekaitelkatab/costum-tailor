@@ -18,7 +18,7 @@ export default async function NewWalkInClient({ params }: { params: Promise<{ lo
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers`}>{t('admin.customers')}</Link></p>
       <h1 className="h-display text-4xl mt-1">{t('shop.newClient')}</h1>
       <p className="text-stone mt-3 text-sm">{t('shop.newClientLead')}</p>
-      <ActionForm action={createWalkInClient} submit={t('shop.create')} pendingLabel={t('common.saving')} className="mt-8 space-y-5">
+      <ActionForm action={createWalkInClient} submit={t('shop.create')} pendingLabel={t('common.saving')} className="mt-8 space-y-5" draft={{ id: 'client-new', label: t('shop.newClient'), detailFrom: ['first_name', 'last_name'] }}>
         <input type="hidden" name="locale" value={locale} />
         <section className="card !shadow-none p-5 sm:p-6 bg-ivory/60"><IntakePicker locale={locale} atelier={(me as { atelier?: string | null } | null)?.atelier} /></section>
         <div className="max-w-[12rem]"><label className="label" htmlFor="sheet_date">{t('shop.sheetDate')}</label><input id="sheet_date" name="sheet_date" type="date" required defaultValue={today} max={today} className="field" /></div>

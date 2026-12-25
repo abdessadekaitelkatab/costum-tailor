@@ -1,15 +1,17 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import { ATELIERS, formatMoney, makeT, type Locale, type TKey } from '@ct/shared';
 import { staffPlaceRetoucheAction } from '@/lib/actions/admin';
+import { useDraft } from '@/lib/drafts';
+import { DraftNotice } from './drafts';
 import { Icon } from '@/components/lux-icons';
 import { startNavProgress } from './nav-progress';
 
 const num = (x: string) => { const v = Number(x.replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
 
 /** Alteration taken at the counter: one line per job with its price, dates, advance and handover. */
-export function RetoucheForm({ locale, customerId, atelier: initialAtelier, payments }: { locale: Locale; customerId: string; atelier: string; payments: string[] }) {
+export function RetoucheForm({ locale, customerId, customerName, atelier: initialAtelier, payments }: { locale: Locale; customerId: string; customerName?: string; atelier: string; payments: string[] }) {
   const t = makeT(locale);
   const router = useRouter();
   const [lines, setLines] = useState([{ label: '', price: '' }]);
@@ -24,6 +26,10 @@ export function RetoucheForm({ locale, customerId, atelier: initialAtelier, paym
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const draft = useDraft({ id: `retouche-new:${customerId}`, label: t('work.newRetouche'), detail: customerName,
+    value: { lines, atelier, payment, delivery, address, city, fittingAt, dueAt, advance, notes },
+    restore: (d) => { setLines(d.lines); setAtelier(d.atelier); setPayment(payments.includes(d.payment) ? d.payment : payments[0] ?? ''); setDelivery(d.delivery); setAddress(d.address); setCity(d.city);
+      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdvance(d.advance); setNotes(d.notes); } });
   const filled = lines.filter((l) => l.label.trim());
   const total = filled.reduce((a, l) => a + num(l.price), 0);
   const set = (i: number, k: 'label' | 'price', v: string) => setLines((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: k === 'price' ? v.replace(/[^\d.,]/g, '') : v } : x)));
@@ -33,14 +39,17 @@ export function RetoucheForm({ locale, customerId, atelier: initialAtelier, paym
     e.preventDefault();
     if (!ok) return;
     setBusy(true); setMsg(null);
-    const r = await staffPlaceRetoucheAction({ locale, customerId, lines: filled.map((l) => ({ label: l.label.trim(), price: num(l.price) })), atelier, payment, notes, delivery, address, city, fittingAt, dueAt, advance: num(advance) });
+    const r = await staffPlaceRetoucheAction({ locale, customerId, lines: filled.map((l) => ({ label: l.label.trim(), price: num(l.price) })), atelier, payment, notes, delivery, address, city, fittingAt, dueAt, advance: num(advance) })
+      .catch((x: unknown) => { setBusy(false); unstable_rethrow(x); return { error: t('draft.orderNotSent'), orderId: undefined, waSent: undefined }; });
     setBusy(false);
     if (r.error) { setMsg(r.error); return; }
+    draft.clear();
     startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}`);
   }
 
   return (
     <form onSubmit={submit} className="mt-8 space-y-6">
+      <DraftNotice locale={locale} at={draft.restoredAt} onDiscard={draft.discard} />
       <fieldset>
         <legend className="label">{t('work.atelier')}</legend>
         <div className="flex gap-2 max-w-md">{ATELIERS.map((c) => <button key={c} type="button" aria-pressed={atelier === c} onClick={() => setAtelier(c)} className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 border rounded-lg text-sm ${atelier === c ? 'bg-ink text-ivory border-ink' : 'hairline bg-white hover:border-gold'}`}><Icon name="pin" size={15} />{t(`work.${c}`)}</button>)}</div>
