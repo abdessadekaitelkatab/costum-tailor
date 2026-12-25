@@ -16,8 +16,8 @@ type ShareNav = Navigator & { canShare?: (d: ShareData) => boolean };
  * The PDF is prepared as soon as the panel shows, so the share sheet opens straight from the tap (Safari refuses it
  * when the tap is too long ago).
  */
-export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAuto = false, version = '', dark = false }: {
-  locale: Locale; orderId: string; order: string; name: string; fileName?: string; wa: string | null; waAuto?: boolean; version?: string; dark?: boolean;
+export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAuto = false, version = '', dark = false, onSent }: {
+  locale: Locale; orderId: string; order: string; name: string; fileName?: string; wa: string | null; waAuto?: boolean; version?: string; dark?: boolean; onSent?: () => void;
 }) {
   const t = makeT(locale);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,7 @@ export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAut
 
   function share(f: File) {
     navigator.share({ files: [f], title: `COSTUM TAILOR ${order}`, text })
-      .then(() => setNote(sharedNote))
+      .then(() => { setNote(sharedNote); onSent?.(); })
       .catch((e: DOMException) => {
         if (e?.name === 'AbortError') return;
         if (e?.name === 'NotAllowedError') { setNote(t('files.tapAgain')); return; }
@@ -70,6 +70,7 @@ export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAut
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     if (chat) window.open(chat, '_blank', 'noopener');
     setNote(t(chat ? 'shop.pdfSavedWa' : 'shop.pdfSaved'));
+    onSent?.();
   }
 
   async function go() {
@@ -78,7 +79,7 @@ export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAut
       setBusy(true);
       const r = await sendReceiptWhatsApp(locale, orderId).catch(() => ({ sent: false }));
       setBusy(false);
-      if (r.sent) { setNote(t('files.waAuto')); return; }
+      if (r.sent) { setNote(t('files.waAuto')); onSent?.(); return; }
     }
     const native = nativeShare();
     // file already prepared: open the share sheet right inside the tap
@@ -86,7 +87,7 @@ export function ReceiptShare({ locale, orderId, order, name, fileName, wa, waAut
     setBusy(true);
     try {
       const f = ready.current ?? await load();
-      if (native) { await native(f, text); setNote(sharedNote); return; }
+      if (native) { await native(f, text); setNote(sharedNote); onSent?.(); return; }
       if (canShareFile(f)) { share(f); return; }
       save(f);
     } catch { setNote(t('shop.pdfError')); }
