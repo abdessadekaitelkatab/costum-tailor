@@ -75,6 +75,32 @@ async function offlinePage(path) {
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
+/** The host sometimes answers 5xx for a moment (its Node process could not start): ask again before showing an error.
+ *  GET only, so asking twice changes nothing. A network failure is not retried: it goes straight to the offline screen. */
+const RETRY_AFTER = [500, 1500, 3000];
+async function fetchWithRetry(req) {
+  let r = await fetch(req);
+  for (const wait of RETRY_AFTER) {
+    if (r.status < 500) return r;
+    await new Promise((ok) => setTimeout(ok, wait));
+    r = await fetch(req);
+  }
+  return r;
+}
+
+const BUSY = {
+  fr: ['Le serveur redémarre…', 'La page se recharge toute seule dans quelques secondes.', 'Réessayer'],
+  ar: ['الخادم يعيد التشغيل…', 'ستُعاد تحميل الصفحة تلقائياً بعد بضع ثوانٍ.', 'إعادة المحاولة'],
+  en: ['The server is restarting…', 'The page reloads by itself in a few seconds.', 'Try again'],
+  de: ['Der Server startet neu…', 'Die Seite lädt in wenigen Sekunden von selbst neu.', 'Erneut versuchen'],
+};
+function busyPage(path) {
+  const l = LOCALES.includes(path.split('/')[1]) ? path.split('/')[1] : 'fr';
+  const [title, text, button] = BUSY[l];
+  return new Response(`<!doctype html><html lang="${l}" dir="${l === 'ar' ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>COSTUM TAILOR</title><body style="font-family:sans-serif;background:#F7F4EE;color:#111;padding:30vh 32px 0;text-align:center"><h1 style="font-size:22px">${title}</h1><p>${text}</p><button onclick="location.reload()" style="background:#111;color:#F5F2EC;border:0;border-radius:999px;padding:12px 28px;font-size:16px">${button}</button><script>setTimeout(()=>location.reload(),6000)</script>`,
+    { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -87,11 +113,13 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (req.mode === 'navigate') {
-    // the offline screen itself: the kept copy when there is no internet
-    e.respondWith(fetch(req).catch(() => offlinePage(p)));
+    // no internet: the kept offline screen. Host error (500…) that lasts: a waiting page that reloads by itself
+    e.respondWith(fetchWithRetry(req).then((r) => (r.status >= 500 ? busyPage(p) : r)).catch(() => offlinePage(p)));
+    return;
   }
-  // page data requests of the app (RSC) are not answered here: when they fail, the app reloads the page,
-  // which lands on the offline screen above
+  // page data requests of the app (RSC): same retries; when they still fail, the app reloads the page,
+  // which lands on the screens above
+  if (req.headers.get('rsc')) e.respondWith(fetchWithRetry(req));
 });
 
 // a reminder (fitting, deadline) tapped in the device's notifications: open the order in the app
