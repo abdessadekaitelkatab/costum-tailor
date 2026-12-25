@@ -1,5 +1,6 @@
 'use client';
-/** Reminders of fittings and deadlines while the staff platform is open: cards on screen + a bell.
+/** Reminders of fittings and deadlines while the staff platform is open: a bell, the number on the bell icon,
+ *  and one slim line above the page (never over it) that opens into the list.
  *  "Seen" and "already rung" are kept per device, so each iPad / computer rings once. */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +10,8 @@ import { Icon } from './lux-icons';
 import { toast } from './lux-ui';
 
 const FETCH_EVERY = 2 * 60 * 1000, TICK_EVERY = 20 * 1000, KEEP = 7 * 864e5;
+/** Window event carrying the number of unseen reminders, for the bell icon. */
+export const REMINDER_COUNT = 'ct-reminder-count';
 const STORE = 'ct-reminders', SOUND = 'ct-reminder-sound';
 interface Mark { at: number; seen?: boolean }
 type Marks = Record<string, Mark>;
@@ -48,7 +51,9 @@ async function deviceNotice(title: string, body: string, tag: string, url: strin
 export function ReminderAgent({ locale, area }: { locale: Locale; area: 'admin' | 'workshop' }) {
   const t = makeT(locale);
   const [cards, setCards] = useState<AgendaReminder[]>([]);
+  const [open, setOpen] = useState(false);
   const events = useRef<AgendaEvent[]>([]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(REMINDER_COUNT, { detail: cards.length })); }, [cards.length]);
 
   const tick = useCallback(() => {
     const due = agendaReminders(events.current);
@@ -105,26 +110,37 @@ export function ReminderAgent({ locale, area }: { locale: Locale; area: 'admin' 
     setCards((x) => x.filter((r) => !keys.includes(r.key)));
   };
 
-  if (!cards.length) return null;
+  const first = cards[0];
+  if (!first) return null;
+  const color = (r: AgendaReminder) => (r.event.kind === 'fitting' ? { edge: 'border-s-fit', text: 'text-fit', fill: 'bg-fit' } : { edge: 'border-s-due', text: 'text-due', fill: 'bg-due' });
   return (
-    <section role="alert" aria-label={t('rappel.title')} className="fixed z-[25] top-[76px] inset-x-3 sm:inset-x-auto sm:end-6 sm:w-[370px] rounded-[10px] bg-ink text-ivory border border-gold/50 shadow-[0_30px_60px_-24px_rgb(0_0_0/.75)] overflow-hidden" style={{ animation: 'toast-in .35s cubic-bezier(.2,.7,.2,1) both' }}>
-      <header className="flex items-center gap-2.5 ps-4 pe-2 h-11 border-b border-white/10">
-        <Icon name="bell" size={17} className="text-gold shrink-0" />
-        <h2 className="text-[13px] font-medium">{t('rappel.title')} · {cards.length}</h2>
-        {cards.length > 1 && <button type="button" onClick={() => seen(cards.map((r) => r.key))} className="ms-auto h-11 px-2 text-xs text-gold-soft underline underline-offset-4">{t('rappel.allSeen')}</button>}
-      </header>
-      <ul className="max-h-[min(38dvh,300px)] overflow-y-auto overscroll-contain divide-y divide-white/10">
-        {cards.map((r) => (
-          <li key={r.key} className={`flex items-center border-s-4 ${r.event.kind === 'fitting' ? 'border-s-[#3FA56A]' : 'border-s-[#D9483F]'}`}>
-            <Link href={`/${locale}${r.event.href}`} onClick={() => seen([r.key])} className="flex-1 min-w-0 ps-4 py-3 hover:bg-white/5">
-              <span className={`block text-xs font-medium ${r.event.kind === 'fitting' ? 'text-[#7FD3A2]' : 'text-[#FF9A90]'}`}>{titleOf(t, r)}</span>
-              <span className="block text-[15px] font-medium truncate">{r.event.client ?? r.event.order ?? '—'}</span>
-              <span className="block text-xs text-ivory/65 truncate">{metaOf(t, locale, r.event)}</span>
-            </Link>
-            <button type="button" onClick={() => seen([r.key])} className="shrink-0 mx-3 h-10 px-3 rounded-full border border-white/25 text-xs hover:bg-white/10">{t('rappel.seen')}</button>
-          </li>
-        ))}
-      </ul>
+    <section aria-label={t('rappel.title')} className={`card border-s-4 ${color(first).edge} mb-5 overflow-hidden`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2.5 min-h-12 ps-3.5 pe-3 text-start text-sm hover:bg-[#FBF7F0]">
+        <Icon name="bell" size={17} className={`shrink-0 ${color(first).text}`} />
+        <span role="status" className="min-w-0 flex-1 truncate"><span className={`font-medium ${color(first).text}`}>{titleOf(t, first)}</span> · <bdi>{first.event.client ?? first.event.order ?? '—'}</bdi></span>
+        {cards.length > 1 && <span className={`num shrink-0 inline-flex min-w-6 h-6 px-1.5 items-center justify-center rounded-full text-white text-xs font-semibold ${color(first).fill}`}>{cards.length}</span>}
+        <Icon name="down" size={16} className={`shrink-0 text-stone transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <>
+          <ul className="max-h-[60dvh] overflow-y-auto border-t border-line divide-y divide-line">
+            {cards.map((r) => (
+              <li key={r.key} className="flex items-center">
+                <Link href={`/${locale}${r.event.href}`} onClick={() => { setOpen(false); seen([r.key]); }} className="flex-1 min-w-0 flex gap-3 ps-4 py-3 hover:bg-[#FBF7F0]">
+                  <span className={`mt-[7px] w-2 h-2 rounded-full shrink-0 ${color(r).fill}`} aria-hidden />
+                  <span className="min-w-0">
+                    <span className={`block text-xs font-medium ${color(r).text}`}>{titleOf(t, r)}</span>
+                    <span className="block font-medium truncate">{r.event.client ?? r.event.order ?? '—'}</span>
+                    <span className="block text-xs text-stone truncate">{metaOf(t, locale, r.event)}</span>
+                  </span>
+                </Link>
+                <button type="button" onClick={() => seen([r.key])} className="shrink-0 mx-3 h-10 px-3.5 rounded-full border border-line bg-white text-xs hover:border-gold">{t('rappel.seen')}</button>
+              </li>
+            ))}
+          </ul>
+          {cards.length > 1 && <button type="button" onClick={() => { setOpen(false); seen(cards.map((r) => r.key)); }} className="block w-full h-11 border-t border-line text-xs text-gold-dark underline underline-offset-4 hover:bg-[#FBF7F0]">{t('rappel.allSeen')}</button>}
+        </>
+      )}
     </section>
   );
 }
