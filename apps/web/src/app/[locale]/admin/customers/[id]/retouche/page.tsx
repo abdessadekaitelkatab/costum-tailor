@@ -23,7 +23,7 @@ export default async function NewRetouche({ params }: { params: Promise<{ locale
       <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link></p>
       <h1 className="h-display text-4xl mt-1">{t('work.newRetouche')}</h1>
       <p className="text-stone mt-3 text-sm">{t('work.retoucheLead')}</p>
-      <RetoucheForm locale={locale} customerId={id} atelier={(intake as { atelier?: string | null } | null)?.atelier ?? ''} payments={pms.filter((p) => p.enabled).map((p) => p.code)} />
+      <RetoucheForm customerName={c.full_name ?? c.email ?? undefined} locale={locale} customerId={id} atelier={(intake as { atelier?: string | null } | null)?.atelier ?? ''} payments={pms.filter((p) => p.enabled).map((p) => p.code)} />
     </div>
   );
 }

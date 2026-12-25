@@ -12,7 +12,7 @@ export function ClientEditForm({ locale, customer, orderId, notes, idPrefix = 'c
   const id = (k: string) => `${idPrefix}-${k}`;
   const walkIn = customer.is_walk_in !== false;
   return (
-    <ActionForm action={updateClient} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4 space-y-4">
+    <ActionForm action={updateClient} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4 space-y-4" draft={{ id: `client-edit:${customer.id}`, label: t('edit.client'), detail: customer.full_name ?? undefined }}>
       <H locale={locale} /><input type="hidden" name="customer_id" value={customer.id} />
       {orderId && <input type="hidden" name="order_id" value={orderId} />}
       <div><label className="label" htmlFor={id('name')}>{t('shop.fullName')}</label><input id={id('name')} name="full_name" required maxLength={120} defaultValue={customer.full_name ?? ''} className="field" /></div>

@@ -46,7 +46,7 @@ export async function StaffFrame({ locale, v, nav, section, area, children }: { 
   const name = v.full_name || v.email || 'COSTUM TAILOR';
   const initials = name.split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, '')).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'CT';
   return (
-    <StaffShell locale={locale} nav={nav} alerts={alerts} alertsHref={area === 'admin' ? `/${locale}/admin/orders?${(late ?? []).length ? 'd=late' : 'status=received'}` : `/${locale}/workshop`}
+    <StaffShell locale={locale} userId={v.id} nav={nav} alerts={alerts} alertsHref={area === 'admin' ? `/${locale}/admin/orders?${(late ?? []).length ? 'd=late' : 'status=received'}` : `/${locale}/workshop`}
       user={{ name, role: lt(role?.name as LText, locale) || v.role, initials }} signOut={signOutAction} searchAction={`/${locale}/admin/search`}
       labels={{ search: t('common.search'), searchPh: t('shell.searchPh'), alerts: t('shell.alerts'), noAlerts: t('shell.noAlerts'), seeAll: t('shell.seeAll'), signOut: t('nav.signOut'), menu: t('nav.menu'), close: t('nav.close'), site: 'Site', account: t('nav.account'), tagline1: t('shell.tagline1'), tagline2: t('shell.tagline2'), section }}>
       <TableLabels />

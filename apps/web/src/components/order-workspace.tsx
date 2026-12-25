@@ -149,7 +149,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
                 <details className="card p-5" open={it.snapshot.status !== 'approved'}>
                   <summary className="cursor-pointer font-medium">{t('admin.measurementsReview')} · <span className="text-stone">{it.snapshot.profile_name}</span></summary>
                   <p className="text-xs text-stone mt-2">{t('admin.unitNote')}{it.snapshot.height_cm ? ` · ${t('measure.height')}: ${it.snapshot.height_cm}` : ''}{it.snapshot.fit_preference ? ` · ${t('measure.fit')}: ${it.snapshot.fit_preference}` : ''}</p>
-                  <ActionForm action={reviewMeasurements} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4">
+                  <ActionForm action={reviewMeasurements} submit={t('common.save')} pendingLabel={t('common.saving')} className="mt-4" draft={{ id: `review:${it.snapshot.id}`, label: t('admin.measurementsReview'), detail: o.order_number }}>
                     {ctx}<input type="hidden" name="snapshot_id" value={it.snapshot.id} />
                     {groupByMeasure(Object.entries(it.snapshot.values_cm).sort(([a], [b]) => dl.findIndex((d) => d.code === a) - dl.findIndex((d) => d.code === b)), ([k]) => k).map(({ group, items: rows }) => (
                     <div key={group} className="mb-4">
@@ -186,7 +186,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
 
           <section className="card p-6">
             <h2 className="font-serif text-2xl">{t('workshop.notes')}</h2>
-            <ActionForm action={addProductionNote} submit={t('workshop.addNote')} pendingLabel={t('common.saving')} className="mt-4" resetOnOk>
+            <ActionForm action={addProductionNote} submit={t('workshop.addNote')} pendingLabel={t('common.saving')} className="mt-4" resetOnOk draft={{ id: `note:${o.id}`, label: t('workshop.notes'), detail: o.order_number }}>
               {ctx}
               <div className="grid sm:grid-cols-[220px_1fr] gap-3">
                 <select name="kind" className="field" aria-label={t('admin.kind')}>
@@ -397,7 +397,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
 
           {area === 'admin' && can(viewer, 'orders.manage') && (
             <section className="card p-5">
-              <ActionForm action={saveOrderNotes} submit={t('common.save')} pendingLabel={t('common.saving')}>
+              <ActionForm action={saveOrderNotes} submit={t('common.save')} pendingLabel={t('common.saving')} draft={{ id: `order-notes:${o.id}`, label: t('admin.internalNotes'), detail: o.order_number }}>
                 {ctx}
                 <label className="label" htmlFor="ec">{t('account.estimated')}</label><input id="ec" type="date" name="estimated_completion" defaultValue={o.estimated_completion ?? ''} className="field" />
                 <label className="label mt-3" htmlFor="in">{t('admin.internalNotes')}</label><textarea id="in" name="internal_notes" rows={4} maxLength={4000} defaultValue={o.internal_notes ?? ''} className="field" />

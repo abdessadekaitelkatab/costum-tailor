@@ -6,6 +6,8 @@ import { ATELIERS, displayDual, formatDate, formatMoney, groupByMeasure, lt, mak
 import { announce, CHANGED, getSnapshot, listQueue, putQueued, removeQueued } from '@/lib/offline/db';
 import { isOnline, newId, refreshSnapshot, syncQueue } from '@/lib/offline/sync';
 import type { OfflineClient, OfflineOrder, QueuedOrder, Snapshot } from '@/lib/offline/types';
+import { DEVICE_SCOPE, useDraft } from '@/lib/drafts';
+import { DraftList, DraftNotice } from './drafts';
 import { Icon } from './lux-icons';
 
 type Tab = 'orders' | 'clients' | 'new' | 'queue';
@@ -79,6 +81,7 @@ export function OfflineApp({ locale }: { locale: Locale }) {
           ))}
         </nav>
 
+        {snap?.can.manage && tab !== 'new' && !open && <DraftList locale={locale} scope={DEVICE_SCOPE} onOpen={(d) => { const id = d.id.split(':')[1]; go('new'); setNewFor(id === 'new' ? undefined : id); }} />}
         {snap && tab === 'orders' && (open?.kind === 'order'
           ? <OrderDetail t={t} locale={locale} snap={snap} order={snap.orders.find((o) => o.id === open.id)} client={clients.get(snap.orders.find((o) => o.id === open.id)?.customer_id ?? '')} onBack={() => setOpen(null)} onClient={(id) => { setTab('clients'); setOpen({ kind: 'client', id }); }} />
           : <OrdersList t={t} locale={locale} snap={snap} clients={clients} queue={queue} onOpen={(id) => setOpen({ kind: 'order', id })} onQueue={() => go('queue')} />)}
@@ -317,6 +320,15 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
   const [notes, setNotes] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
+  const draft = useDraft({ id: `offline-order:${clientId ?? 'new'}`, scope: DEVICE_SCOPE, label: t('offline.tabNew'), detail: (mode === 'existing' ? picked?.full_name : fullName.trim()) || undefined,
+    value: { mode, picked: picked?.id ?? null, fullName, phone, consent, gender, atelier, service, productId, make, fabricRef, price, sheet, meas, mNotes, lines, fittingAt, dueAt, advance, payment, notes },
+    restore: (d) => {
+      setMode(d.mode); setPicked(snap.clients.find((c) => c.id === d.picked)); setFullName(d.fullName); setPhone(d.phone); setConsent(d.consent); setGender(d.gender); setAtelier(d.atelier); setService(d.service);
+      setProductId(snap.products.some((p) => p.id === d.productId) ? d.productId : ''); setMake(d.make); setFabricRef(d.fabricRef); setPrice(d.price);
+      setSheet(d.sheet === 'new' || snap.profiles.some((p) => p.id === d.sheet) ? d.sheet : ''); setMeas(d.meas); setMNotes(d.mNotes); setLines(d.lines);
+      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdvance(d.advance); setPayment(d.payment); setNotes(d.notes);
+    } });
+
   const num = (s: string) => { const n = Number(String(s).replace(',', '.').replace(/\s/g, '')); return Number.isFinite(n) && n > 0 ? n : 0; };
   const product = snap.products.find((p) => p.id === productId);
   const products = snap.products.filter((p) => p.gender === gender);
@@ -356,7 +368,7 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
       ...(service === 'retouche' ? { retouche: { lines: lines.filter((l) => l.label.trim()).map((l) => ({ label: l.label.trim(), price: num(l.price) })) } } : {}),
       fittingAt, dueAt, advance: snap.can.payments ? num(advance) : 0, payment, notes: notes.trim(), state: 'pending', tries: 0,
     };
-    await putQueued(q); announce();
+    await putQueued(q); announce(); draft.clear();
     try { localStorage.setItem('ct-offline-atelier', atelier); } catch { /* private mode */ }
     onSaved();
   }
@@ -364,6 +376,7 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
   const seg = (on: boolean) => `flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 border rounded-lg text-sm ${on ? 'bg-ink text-ivory border-ink' : 'hairline bg-white hover:border-gold'}`;
   return (
     <form onSubmit={save} className="max-w-3xl space-y-6">
+      <DraftNotice locale={locale} at={draft.restoredAt} onDiscard={draft.discard} />
       <section className="card !shadow-none p-5 sm:p-6 space-y-4">
         <h2 className="label flex items-center gap-2"><Icon name="customers" size={15} className="text-gold-dark" />{t('offline.client')}</h2>
         <div className="flex gap-2 max-w-md">

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import type { Fabric, Locale, Quote, Selections } from '@ct/shared';
 import { ATELIERS, MAKES, catalogueModel, cataloguePhoto, catalogueSetsButtons, catalogueTitle, errorKey, formatMoney, lt, makeT, type TKey, CLIENT_FABRIC_SKU } from '@ct/shared';
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
@@ -9,13 +9,15 @@ import { bag } from '@/lib/bag';
 import { ensureFabricRefAction, staffPlaceOrderAction } from '@/lib/actions/admin';
 import { agreedPrice } from '@/lib/agreed-price';
 import { addOrderPieceAction, updateOrderPieceAction } from '@/lib/actions/order-pieces';
+import { useDraft } from '@/lib/drafts';
+import { DraftNotice } from './drafts';
 import { GarmentArt, modelClosure, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
 import { startNavProgress } from './nav-progress';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
-export interface ShopMode { customerId: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
+export interface ShopMode { customerId: string; customerName?: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
   /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[];
   /** false while the database cannot take an agreed price yet */ priceReady?: boolean;
   /** rewrite this piece of a saved order instead of adding one */ edit?: { orderId: string; orderNumber: string; itemId: string; quantity: number; price: number | null; fabric?: Fabric | null; clientFabric?: { id: string; description: string; meters: number | null } | null } }
@@ -92,6 +94,31 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [fq, setFq] = useState('');
   const fnorm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const shownFabrics = fq.trim() ? fabrics.filter((f) => fnorm(`${f.sku} ${lt(f.name, locale)} ${f.composition ?? ''}`).includes(fnorm(fq.trim()))) : fabrics;
+  // staff: everything chosen or typed is kept on the device until the order is saved
+  const draft = useDraft({
+    id: shop ? `order:${shop.customerId}:${product.slug}:${model?.key ?? ''}:${shop.edit?.itemId ?? shop.addTo?.orderId ?? 'new'}` : null,
+    label: shop?.edit ? `${t('edit.piece')} ${shop.edit.orderNumber}` : shop?.addTo ? `${t('piece.add')} ${shop.addTo.orderNumber}` : t('shop.newOrder'),
+    detail: [shop?.customerName, model ? lt(catalogueTitle(model), locale) : lt(product.name, locale)].filter(Boolean).join(' · '),
+    value: { fabricId, extra, clientFab, cfDesc, cfMeters, chosen, texts, qty, profileId, payment, notes, delivery, address, city, fittingAt, dueAt, advance, agreed, atelier, make, group },
+    view: step, stamp: JSON.stringify([initial ?? null, editing?.quantity ?? null, editing?.price ?? null]),
+    restore: (d, at) => {
+      setExtra(d.extra); setClientFab(d.clientFab); setCfDesc(d.cfDesc); setCfMeters(d.cfMeters);
+      setFabricId([...fabricList, ...d.extra, ...(d.clientFab ? [d.clientFab] : [])].some((f) => f.id === d.fabricId) ? d.fabricId : '');
+      // a choice withdrawn since then falls back to what the form opened with
+      setChosen((c) => Object.fromEntries(options.map((o) => { const ok = (d.chosen[o.id] ?? []).filter((id) => o.values.some((v) => v.id === id)); return [o.id, ok.length || (o.input_type === 'multi' && d.chosen[o.id]) ? ok : c[o.id] ?? []]; })));
+      setTexts(d.texts); setQty(d.qty); setPayment((p) => (shop?.payments.includes(d.payment) ? d.payment : p)); setNotes(d.notes); setDelivery(d.delivery); setAddress(d.address); setCity(d.city);
+      // measurements taken in between come with the page's address and win over the draft
+      const asked = new URLSearchParams(location.search).get('profile');
+      setProfileId((p) => (!(asked && asked === p) && shop?.profiles.some((x) => x.id === d.profileId) ? d.profileId : p));
+      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdvance(d.advance); setAgreed(d.agreed); setAtelier(d.atelier); setMake(d.make); setGroup(d.group);
+      setStep(at && steps.includes(at) ? at : 'fabric');
+    },
+  });
+  // the server could not be reached: nothing is lost, and the message says to check before sending again
+  const cut = (e: unknown) => { setPlacing(false); setRefBusy(false); unstable_rethrow(e); return { error: t('draft.orderNotSent') }; };
+  const refCut = (e: unknown) => { setRefBusy(false); unstable_rethrow(e); return { error: t('draft.notSent'), id: undefined, sku: undefined }; };
+  const [again, setAgain] = useState(0);   // internet is back: ask for the price again
+  useEffect(() => { const on = () => setAgain((n) => n + 1); window.addEventListener('online', on); return () => window.removeEventListener('online', on); }, []);
   const typedRef = fq.trim().replace(/\s+/g, ' ').toUpperCase();
   const exactRef = typedRef ? fabrics.find((f) => f.sku.toUpperCase() === typedRef) : undefined;
   const [refBusy, setRefBusy] = useState(false);
@@ -100,7 +127,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     if (!shop || !typedRef) return;
     if (exactRef) { if (exactRef.available) setFabricId(exactRef.id); return; }
     setRefBusy(true); setRefErr(null);
-    const r = await ensureFabricRefAction(locale, typedRef, product.id);
+    const r = await ensureFabricRefAction(locale, typedRef, product.id).catch(refCut);
     setRefBusy(false);
     if (r.error || !r.id) { setRefErr(r.error ?? t('common.error')); return; }
     const sku = r.sku ?? typedRef;
@@ -111,7 +138,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     setRefErr(null);
     if (!on) { setClientFab(null); setFabricId(''); return; }
     setRefBusy(true);
-    const r = await ensureFabricRefAction(locale, CLIENT_FABRIC_SKU, product.id);
+    const r = await ensureFabricRefAction(locale, CLIENT_FABRIC_SKU, product.id).catch(refCut);
     setRefBusy(false);
     if (r.error || !r.id) { setRefErr(r.error ?? t('common.error')); return; }
     setClientFab(clientFabric(r.id));
@@ -134,7 +161,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
       else { setQErr(null); setQuote(data as Quote); }
     }, 250);
     return () => { live = false; clearTimeout(h); };
-  }, [fabricId, selections, product.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fabricId, selections, product.id, again]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fabric = clientFab && clientFab.id === fabricId ? clientFab : fabrics.find((f) => f.id === fabricId);
   const code = (optCode: string) => { const o = options.find((x) => x.code === optCode); const id = o && chosen[o.id]?.[0]; return o?.values.find((v) => v.id === id)?.code; };
@@ -159,24 +186,24 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     const piece = { product_id: product.id, fabric_id: fabricId, selections, quantity: qty, measurement_profile_id: profileId, agreed_price: agreedNum, catalogue: model?.key ?? null };
     const cf = clientFab ? { description: cfDesc.trim().slice(0, 200), meters: cfMetersNum } : null;
     if (shop.edit) {
-      const e = await updateOrderPieceAction({ locale, orderId: shop.edit.orderId, itemId: shop.edit.itemId, item: piece, clientFabric: cf });
+      const e = await updateOrderPieceAction({ locale, orderId: shop.edit.orderId, itemId: shop.edit.itemId, item: piece, clientFabric: cf }).catch((x) => ({ ...cut(x), measures: undefined, noNumber: undefined }));
       setPlacing(false);
       if (e.error) { setMsg(e.error); return; }
-      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.edit.orderId}?edited=${e.measures === 'updated' ? 'updated' : 'kept'}${e.noNumber ? '&nonum=1' : ''}`);
+      draft.clear(); startNavProgress(); router.push(`/${locale}/admin/orders/${shop.edit.orderId}?edited=${e.measures === 'updated' ? 'updated' : 'kept'}${e.noNumber ? '&nonum=1' : ''}`);
       return;
     }
     if (shop.addTo) {
-      const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf });
+      const a = await addOrderPieceAction({ locale, orderId: shop.addTo.orderId, item: piece, clientFabric: cf }).catch((x) => ({ ...cut(x), noNumber: undefined }));
       setPlacing(false);
       if (a.error) { setMsg(a.error); return; }
-      startNavProgress(); router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1${a.noNumber ? '&nonum=1' : ''}`);
+      draft.clear(); startNavProgress(); router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1${a.noNumber ? '&nonum=1' : ''}`);
       return;
     }
     const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: piece, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
-      clientFabric: cf, group });
+      clientFabric: cf, group }).catch((x) => ({ ...cut(x), orderId: undefined, waSent: undefined, noNumber: undefined }));
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
-    startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}${r.noNumber ? '&nonum=1' : ''}`);
+    draft.clear(); startNavProgress(); router.push(`/${locale}/admin/orders/${r.orderId}?new=1${r.waSent ? '&wa=1' : ''}${r.noNumber ? '&nonum=1' : ''}`);
   }
   async function saveDesign() {
     const sb = supabaseBrowser();
@@ -208,6 +235,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
         )}
       </div>
       <div>
+        <DraftNotice locale={locale} at={draft.restoredAt} onDiscard={draft.discard} />
         <nav className="flex gap-1 overflow-x-auto border-b hairline" aria-label={t('config.title')}>
           {steps.map((s, i) => (
             <button key={s} type="button" onClick={() => setStep(s)} className={`px-3 py-3 text-xs uppercase tracking-widest whitespace-nowrap border-b-2 -mb-px rtl:tracking-normal rtl:text-sm ${s === step ? 'border-ink' : 'border-transparent text-stone hover:text-ink'}`} aria-current={s === step ? 'step' : undefined}>
