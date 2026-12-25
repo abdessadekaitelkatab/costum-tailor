@@ -16,6 +16,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
   const nav: [string, string, string, boolean][] = [
     ['', t('admin.dashboard'), 'dashboard', true],
     ['/orders', t('admin.orders'), 'orders', can(v, 'orders.view_all')],
+    ['/drafts', t('draft.page'), 'edit', can(v, 'orders.manage') || can(v, 'measurements.manage')],
     ['/agenda', t('rappel.page'), 'clock', can(v, 'orders.view_all')],
     ['/planning', t('due.planning'), 'calendar', can(v, 'orders.view_all')],
     ['/cash', t('caisse.title'), 'wallet', can(v, 'payments.view')],
@@ -28,7 +29,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
     ['/reminders', t('remind.title'), 'bell', can(v, 'customers.view')],
     ['/appointments', t('admin.appointments'), 'appointments', can(v, 'appointments.manage')],
     ['/employees', t('admin.employees'), 'team', can(v, 'employees.manage')],
-    ['/journal', t('journal.title'), 'edit', can(v, 'employees.manage')],
+    ['/journal', t('journal.title'), 'clock', can(v, 'employees.manage')],
     ['/settings', t('admin.settings'), 'settings', can(v, 'settings.manage')],
   ];
   const items = [

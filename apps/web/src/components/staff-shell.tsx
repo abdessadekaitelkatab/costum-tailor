@@ -6,8 +6,8 @@ import type { Locale } from '@ct/shared';
 import { Icon } from './lux-icons';
 import { Toaster } from './lux-ui';
 import { startNavProgress } from './nav-progress';
-import { DraftScope } from '@/lib/drafts';
-import { StaffDrafts } from './drafts';
+import { DEVICE_SCOPE, DraftScope, useDrafts } from '@/lib/drafts';
+import { DraftsLine } from './drafts';
 import { REMINDER_COUNT, ReminderSettings } from './reminder-agent';
 
 export interface ShellNavItem { href: string; label: string; icon: string; exact?: boolean; badge?: number; accent?: boolean }
@@ -15,11 +15,14 @@ export interface ShellAlert { href: string; title: string; meta: string; tone?: 
 interface Labels { search: string; searchPh: string; alerts: string; noAlerts: string; seeAll: string; signOut: string; menu: string; close: string; site: string; account: string; tagline1: string; tagline2: string; section: string }
 
 /** Staff platform frame: dark sidebar with the house crest, glass top bar (search, alerts, language, profile). */
-export function StaffShell({ locale, userId, nav, user, alerts, alertsHref, labels, signOut, children, searchAction }: {
+export function StaffShell({ locale, userId, nav: items, user, alerts, alertsHref, labels, signOut, children, searchAction }: {
   locale: Locale; userId: string; nav: ShellNavItem[]; user: { name: string; role: string; initials: string };
   alerts: ShellAlert[]; alertsHref: string; labels: Labels; signOut: (fd: FormData) => Promise<void>; children: React.ReactNode; searchAction: string;
 }) {
   const path = usePathname() ?? '';
+  // drafts are on the device, so their number is only known here
+  const drafts = useDrafts(userId, DEVICE_SCOPE)?.length ?? 0;
+  const nav = items.map((i) => (i.href.endsWith('/drafts') ? { ...i, badge: drafts } : i));
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [open]);
@@ -99,7 +102,7 @@ export function StaffShell({ locale, userId, nav, user, alerts, alertsHref, labe
           </div>
         </div>
       </header>
-      <div className="px-4 sm:px-6 lg:px-10 pt-6 lg:pt-8 pb-20 max-w-[1500px]"><DraftScope.Provider value={userId}><StaffDrafts locale={locale} />{children}</DraftScope.Provider></div>
+      <div className="px-4 sm:px-6 lg:px-10 pt-6 lg:pt-8 pb-20 max-w-[1500px]"><DraftScope.Provider value={userId}><DraftsLine locale={locale} count={drafts} />{children}</DraftScope.Provider></div>
     </div>
   );
 }
