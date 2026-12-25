@@ -6,7 +6,7 @@ import type { Locale } from '@ct/shared';
 import { Icon } from './lux-icons';
 import { Toaster } from './lux-ui';
 import { startNavProgress } from './nav-progress';
-import { ReminderSettings } from './reminder-agent';
+import { REMINDER_COUNT, ReminderSettings } from './reminder-agent';
 
 export interface ShellNavItem { href: string; label: string; icon: string; exact?: boolean; badge?: number; accent?: boolean }
 export interface ShellAlert { href: string; title: string; meta: string; tone?: 'danger' | 'fitting' | 'due' }
@@ -133,11 +133,18 @@ const DOT = { danger: 'bg-danger', fitting: 'bg-fit', due: 'bg-due' } as const;
 function Alerts({ alerts, href, labels, locale }: { alerts: ShellAlert[]; href: string; labels: Labels; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const ref = useOutside(() => setOpen(false));
+  const [unseen, setUnseen] = useState(0);
+  useEffect(() => {
+    const on = (e: Event) => setUnseen((e as CustomEvent<number>).detail);
+    window.addEventListener(REMINDER_COUNT, on);
+    return () => window.removeEventListener(REMINDER_COUNT, on);
+  }, []);
   return (
     <div ref={ref} className="relative">
       <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label={labels.alerts} aria-expanded={open}>
         <Icon name="bell" size={21} />
-        {alerts.length > 0 && <span className="absolute top-2 end-2.5 w-2 h-2 rounded-full bg-[#C0533F] ring-2 ring-ivory" />}
+        {unseen > 0 ? <span className="num absolute top-0 -end-0.5 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-due text-white text-[10.5px] font-semibold ring-2 ring-ivory">{unseen > 99 ? '99+' : unseen}</span>
+          : alerts.length > 0 && <span className="absolute top-2 end-2.5 w-2 h-2 rounded-full bg-[#C0533F] ring-2 ring-ivory" />}
       </button>
       {open && (
         <div className="fixed inset-x-4 top-[70px] sm:absolute sm:inset-x-auto sm:top-auto sm:end-0 sm:mt-2 sm:w-[340px] card !shadow-[0_30px_60px_-30px_rgb(0_0_0/.45)] overflow-hidden" style={{ animation: 'toast-in .2s ease both' }}>
