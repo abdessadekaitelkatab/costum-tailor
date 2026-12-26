@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../.next-internal/server/app/%5Blocale%5D/admin/tailors/page/actions.mjs%20%28server%20actions%20loader%29"],"sourcesContent":["export {signOutAction as '40f7ecc2138696e41548829451664c28d1a7736602'} from 'ACTIONS_MODULE0'\nexport {signInAction as '60078398ab945b21dd1ad1fdb48de4485923643718'} from 'ACTIONS_MODULE0'\nexport {forgotAction as '601478ae1d323770a91b60d8c9e09e4d5f776f1ab3'} from 'ACTIONS_MODULE0'\nexport {resetAction as '6063ba4a2753fad5c232c4e49ef2840a2cc7deee85'} from 'ACTIONS_MODULE0'\nexport {signUpAction as '60813de2a0b1aabfd6d94df4926b1ccd5633cbcfc0'} from 'ACTIONS_MODULE0'\nexport {assignPieces as '6052e8028c5f1bd420d0d51379d6f98227173d8158'} from 'ACTIONS_MODULE1'\nexport {giveAdvance as '60732852050181257cb2b4c7e4b9020f8a37db2e79'} from 'ACTIONS_MODULE1'\nexport {payTailor as '60adb3158a8fcdafe4d3533281bbfe04eaa33a1091'} from 'ACTIONS_MODULE1'\nexport {saveRates as '60f713449cba37a1d2021253dc853f185409f1ea1f'} from 'ACTIONS_MODULE1'\n"],"names":[],"mappings":"AAAA,IAAA,EAAA,EAAA,CAAA,CAAA,OAKA,EAAA,EAAA,CAAA,CAAA"}},
+    {"offset": {"line": 0, "column": 521}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

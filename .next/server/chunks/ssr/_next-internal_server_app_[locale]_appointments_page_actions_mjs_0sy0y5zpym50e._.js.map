@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../.next-internal/server/app/%5Blocale%5D/appointments/page/actions.mjs%20%28server%20actions%20loader%29"],"sourcesContent":["export {markNotificationsRead as '40426cc69e2989b07332f869bb8e79a6c613e38774'} from 'ACTIONS_MODULE0'\nexport {deleteAddress as '4062fb250d1670a79821843f7e62f98ae01b69c48b'} from 'ACTIONS_MODULE0'\nexport {cancelAppointment as '40a7e115b15018f5cef3f7323e9df39fca154ec169'} from 'ACTIONS_MODULE0'\nexport {deleteMeasurementProfile as '40e1cf55953204504634993f76bdbbba5506a9f288'} from 'ACTIONS_MODULE0'\nexport {bookAppointment as '60101404d8e1b38b43425422eceb18df303f5a1356'} from 'ACTIONS_MODULE0'\nexport {createMeasurementProfile as '604ad9ed0a21cb781e3377fe5d57922adc8dac896f'} from 'ACTIONS_MODULE0'\nexport {requestAlteration as '609cfc4374af17739e12bed36e8d6752246c75fa8b'} from 'ACTIONS_MODULE0'\nexport {saveAddress as '60a16ee34aa9001ef610cd37ad157d7c37af45f9ed'} from 'ACTIONS_MODULE0'\nexport {claimWalkInRecord as '60cf3e1dbbaef7e039954d0413341bd8f4f6b6449d'} from 'ACTIONS_MODULE0'\nexport {updateProfile as '60e11a220614a02bc87ab4825b09a7fb9e75437f04'} from 'ACTIONS_MODULE0'\n"],"names":[],"mappings":"AAAA,IAAA,EAAA,EAAA,CAAA,CAAA"}},
+    {"offset": {"line": 0, "column": 522}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

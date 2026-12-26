@@ -1,0 +1,3 @@
+module.exports=[53626,a=>{"use strict";var b=a.i(26500),c=a.i(65453);a.s(["GET",0,async function(a,{params:d}){let{token:e}=await d;if(!/^[0-9a-f]{64}$/.test(e))return new Response("Not found",{status:404});let f=await (0,b.f)();if(!f)return new Response("Not configured",{status:503});let{data:g}=await f.rpc("order_receipt",{p_token:e});if(!g)return new Response("Not found",{status:404});let h=new URL(a.url).searchParams.get("locale");return(0,c.f)(g,"en"===h||"de"===h?h:"fr","1"===new URL(a.url).searchParams.get("dl"))}])}];
+
+//# sourceMappingURL=src_app_api_receipt_%5Btoken%5D_route_ts_0e1kajmy-3155._.js.map

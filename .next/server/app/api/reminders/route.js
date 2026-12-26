@@ -1,0 +1,13 @@
+var R=require("../../../chunks/[turbopack]_runtime.js")("server/app/api/reminders/route.js")
+R.c("server/chunks/shared_src_ateliers_ts_0wxpltbid3w8k._.js")
+R.c("server/chunks/[root-of-the-server]__0_4dcfi349zyl._.js")
+R.c("server/chunks/node_modules_next_dist_069-88u-glavv._.js")
+R.c("server/chunks/_0qab86a5buigr._.js")
+R.c("server/chunks/[root-of-the-server]__12uj0887q1ayr._.js")
+R.c("server/chunks/_1t2g0kyp2-5b5._.js")
+R.c("server/chunks/shared_src_index_ts_0jqtoqndsvt1f._.js")
+R.c("server/chunks/node_modules_next_dist_1ay2mbp3uhcgg._.js")
+R.c("server/chunks/_1uykih7ddsg-d._.js")
+R.c("server/chunks/_next-internal_server_app_api_reminders_route_actions_mjs_0c_4nbl89o81n._.js")
+R.m(23985)
+module.exports=R.m(23985).exports

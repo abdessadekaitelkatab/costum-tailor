@@ -1,0 +1,45 @@
+{
+  "node": {
+    "70a406981d5587b5fae4ef0883aa14d2be8ee97114": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "ensureFabricRefAction",
+      "filename": "src/lib/actions/admin.ts"
+    },
+    "40b67a569b2868957300d343587cb1ff7677772295": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "staffPlaceOrderAction",
+      "filename": "src/lib/actions/admin.ts"
+    },
+    "406a97568041d9fb6e30ed1d1851a8733eaccb5bc7": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "addOrderPieceAction",
+      "filename": "src/lib/actions/order-pieces.ts"
+    },
+    "408133d8023c7a9b6eaa7724cd75f91840a4e2796a": {
+      "workers": {
+        "app/[locale]/customize/[slug]/page": {
+          "moduleId": 29051,
+          "async": false
+        }
+      },
+      "exportedName": "updateOrderPieceAction",
+      "filename": "src/lib/actions/order-pieces.ts"
+    }
+  },
+  "edge": {}
+}

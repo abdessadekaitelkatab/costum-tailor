@@ -1,0 +1,75 @@
+{
+  "node": {
+    "40f7ecc2138696e41548829451664c28d1a7736602": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "signOutAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60078398ab945b21dd1ad1fdb48de4485923643718": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "signInAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "601478ae1d323770a91b60d8c9e09e4d5f776f1ab3": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "forgotAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "6063ba4a2753fad5c232c4e49ef2840a2cc7deee85": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "resetAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "60813de2a0b1aabfd6d94df4926b1ccd5633cbcfc0": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "signUpAction",
+      "filename": "src/lib/actions/auth.ts"
+    },
+    "603d00a7c5fc7c4cca7e5d1b2c66deff4c0b67cbc5": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "setRolePermissions",
+      "filename": "src/lib/actions/access.ts"
+    },
+    "6059023ccb7eaf0895c95bc7f48591790379f1bc8b": {
+      "workers": {
+        "app/[locale]/admin/roles/page": {
+          "moduleId": 48939,
+          "async": false
+        }
+      },
+      "exportedName": "firstPassword",
+      "filename": "src/lib/actions/access.ts"
+    }
+  },
+  "edge": {}
+}

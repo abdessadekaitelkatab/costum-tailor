@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../.next-internal/server/app/%5Blocale%5D/admin/drafts/page/actions.mjs%20%28server%20actions%20loader%29"],"sourcesContent":["export {signOutAction as '40f7ecc2138696e41548829451664c28d1a7736602'} from 'ACTIONS_MODULE0'\nexport {signInAction as '60078398ab945b21dd1ad1fdb48de4485923643718'} from 'ACTIONS_MODULE0'\nexport {forgotAction as '601478ae1d323770a91b60d8c9e09e4d5f776f1ab3'} from 'ACTIONS_MODULE0'\nexport {resetAction as '6063ba4a2753fad5c232c4e49ef2840a2cc7deee85'} from 'ACTIONS_MODULE0'\nexport {signUpAction as '60813de2a0b1aabfd6d94df4926b1ccd5633cbcfc0'} from 'ACTIONS_MODULE0'\n"],"names":[],"mappings":"AAAA,IAAA,EAAA,EAAA,CAAA,CAAA"}},
+    {"offset": {"line": 0, "column": 298}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

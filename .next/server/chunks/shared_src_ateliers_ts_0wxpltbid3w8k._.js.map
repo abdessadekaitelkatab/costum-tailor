@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../shared/src/ateliers.ts"],"sourcesContent":["/** The two workshops, the kind of work and how a suit is made. Labels: i18n work.<code>. */\nexport const ATELIERS = ['casablanca', 'agadir'] as const;\nexport type Atelier = (typeof ATELIERS)[number];\nexport const isAtelier = (x: unknown): x is Atelier => typeof x === 'string' && (ATELIERS as readonly string[]).includes(x);\n\nexport const SERVICES = ['costume', 'retouche'] as const;\nexport type Service = (typeof SERVICES)[number];\nexport const isService = (x: unknown): x is Service => typeof x === 'string' && (SERVICES as readonly string[]).includes(x);\n\nexport const MAKES = ['machine', 'handmade'] as const;\nexport type Make = (typeof MAKES)[number];\nexport const isMake = (x: unknown): x is Make => typeof x === 'string' && (MAKES as readonly string[]).includes(x);\n\n/** One alteration line stored on orders.retouche_lines. */\nexport type RetoucheLine = { label: string; price: number };\n"],"names":["ATELIERS","isAtelier","x","includes","SERVICES","isService","MAKES","isMake"],"mappings":"AACO,IAAMA,EAAW,CAAC,aAAc,SAAS,CAInCI,EAAW,CAAC,UAAW,WAAW,CAIlCE,EAAQ,CAAC,UAAW,WAAW,YAFnB,AAACJ,GAA0C,UAAb,OAAOA,GAAmBE,EAA+BD,QAAQ,CAACD,iBAInG,AAACA,GAAuC,UAAb,OAAOA,GAAmBI,EAA4BH,QAAQ,CAACD,SARvF,AAACA,GAA0C,UAAb,OAAOA,GAAmBF,EAA+BG,QAAQ,CAACD"}},
+    {"offset": {"line": 0, "column": 263}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}
