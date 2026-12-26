@@ -5,6 +5,7 @@ import type { Sb } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/auth';
 import { can } from '@/lib/auth';
 import { ReceiptShare } from '@/components/receipt-share';
+import { ReceiptAfterOrder } from '@/components/receipt-after-order';
 import { SendToClient } from '@/components/send-to-client';
 import { assignPieces } from '@/lib/actions/pay';
 import { ItemDetails, loadOrderItems, RetoucheLines, Timeline, WorkTags } from './order-parts';
@@ -106,6 +107,10 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
           {customer && <div className="basis-full"><ClientAccountCard locale={locale} orderId={o.id} wa={waNumber(customer.phone)} name={(customer.full_name ?? '').split(' ')[0]} order={o.order_number}
             receiptUrl={`${SITE_URL}/api/receipt/${o.receipt_token}`} loginUrl={`${SITE_URL}/${locale}/login`} hasEmail={Boolean(customer.email)} /></div>}
         </div>
+      )}
+      {fresh && area === 'admin' && customer && !waSent && can(viewer, 'orders.manage') && (
+        <ReceiptAfterOrder locale={locale} orderId={o.id} order={o.order_number} name={(customer.full_name ?? '').split(' ')[0]} fullName={customer.full_name ?? '—'} phone={customer.phone} fileName={receiptFileName(customer.full_name, o.order_number)}
+          wa={waNumber(customer.phone)} waAuto={waAuto} version={receiptVersion} paid={seeMoney && net > 0 ? formatMoney(net, locale) : null} balance={seeMoney ? formatMoney(Math.max(0, o.total - net), locale) : null} />
       )}
       {noNumber && area === 'admin' && <p className="card !border-danger text-danger px-5 py-4 mb-6 text-sm" role="alert">{t('cat.savedNoNumber')}</p>}
       {added && area === 'admin' && <p className="bg-ink text-ivory rounded-[10px] px-5 py-4 mb-6 text-sm" role="status">{t('piece.added')}</p>}
