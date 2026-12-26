@@ -4,7 +4,7 @@ import { withDueView } from '@/lib/deadlines';
 import { i18n } from '@/lib/i18n';
 import { can, requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { AreaChart, Bars, Kpi, StatusBadge } from '@/components/admin-bits';
+import { AreaChart, Bars, Figure, isLongFigure, Kpi, StatusBadge } from '@/components/admin-bits';
 import { Icon } from '@/components/lux-icons';
 import { SourceIcon } from '@/components/source-picker';
 import { ChipNav } from '@/components/chip-nav';
@@ -59,6 +59,9 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const s = statsRes.data as Stats | null;
   const ps = prevRes.data as Stats | null;
   const money = (n: number) => formatMoney(n, locale);
+  // side by side amounts take the same size
+  const cashFigures = [cash.value, cash.paid, cash.rest, cash.delivered].map(money);
+  const topFigures = s ? [money(s.revenue), money(s.avg_order_value)] : [];
   const pct = (n: number) => `${(n * 100).toLocaleString(locale, { maximumFractionDigits: 1 })} %`;
   const st = statuses ?? [];
 
@@ -162,11 +165,11 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
 
       {s && (
         <>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-            <Kpi icon="crown" label={t('admin.revenue')} value={money(s.revenue)} delta={delta(s.revenue, ps?.revenue)} spark={series.map((x) => x.value)} />
-            <Kpi icon="bag" label={t('admin.totalOrders')} value={String(s.orders)} delta={delta(s.orders, ps?.orders)} spark={series.map((x) => x.orders)} hint={`${t('admin.pending')} ${s.pending} · ${t('admin.inProduction')} ${s.in_production}`} />
-            <Kpi icon="hanger" label={t('admin.aov')} value={money(s.avg_order_value)} delta={delta(s.avg_order_value, ps?.avg_order_value)} />
-            <Kpi icon="users" label={t('admin.customersCount')} value={String(s.customers)} delta={delta(s.customers, ps?.customers)} hint={`${t('admin.returning')} : ${s.returning_customers}`} />
+          <div className="grid grid-flow-dense grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            <Kpi icon="crown" label={t('admin.revenue')} value={money(s.revenue)} group={topFigures} delta={delta(s.revenue, ps?.revenue)} spark={series.map((x) => x.value)} />
+            <Kpi icon="bag" label={t('admin.totalOrders')} value={String(s.orders)} group={topFigures} delta={delta(s.orders, ps?.orders)} spark={series.map((x) => x.orders)} hint={`${t('admin.pending')} ${s.pending} · ${t('admin.inProduction')} ${s.in_production}`} />
+            <Kpi icon="hanger" label={t('admin.aov')} value={money(s.avg_order_value)} group={topFigures} delta={delta(s.avg_order_value, ps?.avg_order_value)} />
+            <Kpi icon="users" label={t('admin.customersCount')} value={String(s.customers)} group={topFigures} delta={delta(s.customers, ps?.customers)} hint={`${t('admin.returning')} : ${s.returning_customers}`} />
           </div>
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mt-3 sm:mt-4">
             <Kpi icon="check" label={t('admin.completed')} value={String(s.completed)} delta={delta(s.completed, ps?.completed)} />
@@ -204,9 +207,9 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <p className="text-xs text-stone mt-1">{t('cash.lead', { from: formatDate(from, locale), to: formatDate(to, locale) })}</p></div>
             <span className="text-xs text-stone">{t('dash.collected')} <b className="text-ink font-semibold">{cash.value ? Math.round((cash.paid / cash.value) * 100) : 0} %</b></span></div>
           <div className="h-1.5 rounded-full bg-[#EFE8DC] overflow-hidden mt-4"><div className="h-full rounded-full bg-gradient-to-r from-[#9C7F52] to-gold" style={{ width: `${cash.value ? Math.min(100, (cash.paid / cash.value) * 100) : 0}%` }} /></div>
-          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden mt-5">
+          <dl className={`grid ${cashFigures.some(isLongFigure) ? 'sm:grid-cols-2' : 'grid-cols-2'} lg:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden mt-5`}>
             {[[t('cash.value'), money(cash.value), t('cash.ordersN', { n: mo.length })], [t('cash.paid'), money(cash.paid), ''], [t('cash.rest'), money(cash.rest), t('cash.restHint')], [t('cash.delivered'), money(cash.delivered), '']].map(([k, val, hint]) => (
-              <div key={k} className="bg-[#FFFEFC] p-4"><dt className="text-xs text-stone">{k}</dt><dd className="font-serif text-2xl mt-1 tabular-nums">{val}</dd>{hint && <dd className="text-[11px] text-stone mt-0.5">{hint}</dd>}</div>
+              <div key={k} className="bg-[#FFFEFC] p-4"><dt className="text-xs text-stone">{k}</dt><dd className="mt-1 [--fig-max:1.5rem]"><Figure value={val!} group={cashFigures} className="font-serif tabular-nums" /></dd>{hint && <dd className="text-[11px] text-stone mt-0.5">{hint}</dd>}</div>
             ))}
           </dl>
           {mo.length > 0 && (

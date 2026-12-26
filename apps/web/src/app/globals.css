@@ -110,6 +110,13 @@ html[dir="rtl"] .font-serif { font-family: var(--font-ar-serif); letter-spacing:
   .staff-side::after { content: ''; position: absolute; inset: auto 0 0 0; height: 42%; pointer-events: none; background: url('/models/fabric-herringbone.webp') center / 240px; filter: brightness(.32) sepia(.35); opacity: .7;
     mask-image: linear-gradient(180deg, transparent, #000 75%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 75%); }
   .kpi-value { font-family: var(--font-sans); font-weight: 300; letter-spacing: -.025em; font-variant-numeric: tabular-nums lining-nums; }
+  /* Big figures (components/admin-bits.tsx Figure): sized from the width of their box, so the symbol is never cut */
+  .figure { display: block; min-width: 0; container-type: inline-size; }
+  .figure-text { --fig-em: var(--fig-own); display: block; line-height: 1.1; overflow-wrap: anywhere; font-size: min(var(--fig-max, 1.9rem), calc(33vw / var(--fig-em))); }
+  @media (min-width: 640px) { .figure-text { --fig-em: var(--fig-group); } }
+  @media (min-width: 1024px) { .figure-text { font-size: min(var(--fig-max, 1.9rem), calc(13vw / var(--fig-em))); } }
+  /* the vw sizes above are only for Safari 15, which has no container units */
+  @supports (width: 1cqi) { .figure-text { font-size: clamp(.8rem, calc(100cqi / var(--fig-em)), var(--fig-max, 1.9rem)); } }
   /* solid: the page never shows through the top bar (person, 2026-12-17; the Android WebView ignored the blur) */
   .staff-top { background: var(--color-paper); box-shadow: 0 6px 18px -16px rgb(17 17 17 / .45); }
   .search-pill { display: flex; align-items: center; gap: .6rem; height: 42px; padding: 0 1rem; border-radius: 999px; background: #EFE8DC; border: 1px solid transparent; transition: background .2s, border-color .2s; }
