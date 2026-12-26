@@ -6,19 +6,34 @@ export function StatusBadge({ code, statuses, locale }: { code: string; statuses
   const tone = code === 'cancelled' ? '!text-danger !border-danger/40' : ['ready', 'shipped', 'delivered'].includes(code) ? '!text-ok !border-ok/40' : code === 'received' ? '!border-gold !text-gold-dark' : '';
   return <span className={`badge ${tone}`}>{lt(statuses.find((s) => s.code === code)?.name, locale) || code}</span>;
 }
-export function Kpi({ label, value, hint, icon, delta, spark, ring }: { label: string; value: string; hint?: string; icon?: string; delta?: { text: string; dir: 'up' | 'down' | 'flat'; good?: boolean }; spark?: number[]; ring?: number }) {
+/** Approximate width of a figure in em (tabular digits, spaces and punctuation, letters and symbols). */
+const figureEm = (text: string) => [...text].reduce((w, c) => w + (/\d/.test(c) ? .64 : /[\s.,]/.test(c) ? .3 : /[A-Z%€$]/.test(c) ? .8 : .62), 0);
+/** Too long for half a phone screen: the card takes the full width there. */
+export const isLongFigure = (text: string) => figureEm(text) > 7;
+/** A large figure that always shows in full with its symbol: it shrinks to the width of its box instead of being cut.
+ *  `group` = the figures shown side by side, so they all take the same size (phones: each its own). Maximum size: the --fig-max variable. */
+export function Figure({ value, group = [value], className = '' }: { value: string; group?: string[]; className?: string }) {
+  const em = (list: string[]) => Math.max(1, ...list.map(figureEm)).toFixed(2);
+  return <span className="figure"><span className={`figure-text ${className}`} style={{ '--fig-own': em([value]), '--fig-group': em([value, ...group]) } as React.CSSProperties}>{value}</span></span>;
+}
+export function Kpi({ label, value, group, hint, icon, delta, spark, ring }: { label: string; value: string; group?: string[]; hint?: string; icon?: string; delta?: { text: string; dir: 'up' | 'down' | 'flat'; good?: boolean }; spark?: number[]; ring?: number }) {
   const tone = !delta || delta.dir === 'flat' ? 'text-stone' : (delta.good ?? delta.dir === 'up') ? 'text-ok' : 'text-danger';
   return (
-    <div className="card kpi p-4 sm:p-5 flex items-start gap-3 sm:gap-4 min-w-0">
-      {icon && <span className="kpi-icon hidden sm:inline-flex"><Icon name={icon} size={20} /></span>}
-      <div className="min-w-0 flex-1">
-        <p className="text-[12.5px] sm:text-[13px] text-ink-2/80 leading-snug line-clamp-2">{label}</p>
-        <p className="kpi-value text-[1.5rem] sm:text-[1.9rem] leading-none mt-2 whitespace-nowrap">{value}</p>
-        {delta && <p className={`text-[11px] mt-2 leading-snug ${tone}`}><Icon name={delta.dir === 'down' ? 'down' : delta.dir === 'up' ? 'up' : 'arrow'} size={12} strokeWidth={2} className="inline -mt-0.5 me-1" />{delta.text}</p>}
-        {hint && <p className="text-[11.5px] text-stone mt-1 truncate">{hint}</p>}
+    <div className={`card kpi p-4 sm:p-5 min-w-0 ${isLongFigure(value) ? 'max-sm:col-span-2' : ''}`}>
+      <div className="flex items-center gap-3 sm:gap-4">
+        {icon && <span className="kpi-icon hidden sm:inline-flex"><Icon name={icon} size={20} /></span>}
+        <p className="min-w-0 flex-1 text-[12.5px] sm:text-[13px] text-ink-2/80 leading-snug line-clamp-2">{label}</p>
       </div>
-      {spark && spark.length > 1 && <Spark values={spark} />}
-      {ring != null && <Ring value={ring} />}
+      {/* the figure has the whole width of the card to itself */}
+      <p className="mt-2 sm:mt-4 [--fig-max:1.5rem] sm:[--fig-max:1.9rem]"><Figure value={value} group={group} className="kpi-value" /></p>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          {delta && <p className={`text-[11px] mt-2 leading-snug ${tone}`}><Icon name={delta.dir === 'down' ? 'down' : delta.dir === 'up' ? 'up' : 'arrow'} size={12} strokeWidth={2} className="inline -mt-0.5 me-1" />{delta.text}</p>}
+          {hint && <p className="text-[11.5px] text-stone mt-1 leading-snug">{hint}</p>}
+        </div>
+        {spark && spark.length > 1 && <Spark values={spark} />}
+        {ring != null && <Ring value={ring} />}
+      </div>
     </div>
   );
 }
@@ -98,19 +113,22 @@ export function AreaChart({ points }: { points: { label: string; value: number; 
         {grid.map((y) => <line key={y} x1={L} x2={W - R} y1={y} y2={y} stroke="#EDE6DA" strokeDasharray="3 5" />)}
         {xy.length > 1 && <path d={`${path} L${xy[xy.length - 1]![0]},${H - B} L${xy[0]![0]},${H - B} Z`} fill="url(#area)" />}
         <path d={path} fill="none" stroke="#9C7F52" strokeWidth="2" />
-        {xy.map(([x, y], i) => (
+        {xy.map(([x, y], i) => {
+          const tw = Math.max(124, points[i]!.display.length * 7.2 + 24); // wide enough for the whole amount
+          return (
           <g key={i} className="group/pt">
             <rect x={x - step / 2} y={T - 20} width={Math.max(step, 24)} height={H - T} fill="transparent" />
             <line x1={x} x2={x} y1={y} y2={H - B} stroke="#B69A6A" strokeOpacity="0" className="group-hover/pt:[stroke-opacity:.5]" strokeDasharray="2 3" />
             <circle cx={x} cy={y} r="3.6" fill="#FFFEFC" stroke="#9C7F52" strokeWidth="1.8" className="transition-all group-hover/pt:[r:5.5]" />
             <g className="opacity-0 group-hover/pt:opacity-100 transition-opacity pointer-events-none">
-              <rect x={Math.min(Math.max(x - 62, 0), W - 124)} y={Math.max(y - 52, 0)} width="124" height="40" rx="7" fill="#111" />
-              <text x={Math.min(Math.max(x, 62), W - 62)} y={Math.max(y - 52, 0) + 16} textAnchor="middle" fill="#D9C7A4" fontSize="10.5">{points[i]!.full}</text>
-              <text x={Math.min(Math.max(x, 62), W - 62)} y={Math.max(y - 52, 0) + 31} textAnchor="middle" fill="#F7F4EE" fontSize="12.5" fontWeight="600">{points[i]!.display}</text>
+              <rect x={Math.min(Math.max(x - tw / 2, 0), W - tw)} y={Math.max(y - 52, 0)} width={tw} height="40" rx="7" fill="#111" />
+              <text x={Math.min(Math.max(x, tw / 2), W - tw / 2)} y={Math.max(y - 52, 0) + 16} textAnchor="middle" fill="#D9C7A4" fontSize="10.5">{points[i]!.full}</text>
+              <text x={Math.min(Math.max(x, tw / 2), W - tw / 2)} y={Math.max(y - 52, 0) + 31} textAnchor="middle" fill="#F7F4EE" fontSize="12.5" fontWeight="600">{points[i]!.display}</text>
             </g>
             <text x={x} y={H - 8} textAnchor="middle" fill="#857F75" fontSize="11">{points[i]!.label}</text>
           </g>
-        ))}
+          );
+        })}
       </svg>
     </div>
   );
