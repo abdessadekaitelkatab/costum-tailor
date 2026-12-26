@@ -9,6 +9,7 @@ import type { OfflineClient, OfflineOrder, QueuedOrder, Snapshot } from '@/lib/o
 import { DEVICE_SCOPE, useDraft } from '@/lib/drafts';
 import { DraftList, DraftNotice } from './drafts';
 import { Icon } from './lux-icons';
+import { emptyPay, PayAmount, payIncomplete, payInput } from './pay-amount';
 
 type Tab = 'orders' | 'clients' | 'new' | 'queue';
 type T = ReturnType<typeof makeT>;
@@ -334,18 +335,18 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
   const [lines, setLines] = useState([{ label: '', price: '' }]);
   const [fittingAt, setFittingAt] = useState('');
   const [dueAt, setDueAt] = useState('');
-  const [advance, setAdvance] = useState('');
+  const [adv, setAdv] = useState(emptyPay);
   const [payment, setPayment] = useState(snap.payments[0] ?? 'in_store');
   const [notes, setNotes] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
   const draft = useDraft({ id: `offline-order:${clientId ?? 'new'}`, scope: DEVICE_SCOPE, label: t('offline.tabNew'), detail: (mode === 'existing' ? picked?.full_name : fullName.trim()) || undefined,
-    value: { mode, picked: picked?.id ?? null, fullName, phone, consent, gender, atelier, service, productId, make, fabricRef, price, sheet, meas, mNotes, lines, fittingAt, dueAt, advance, payment, notes },
+    value: { mode, picked: picked?.id ?? null, fullName, phone, consent, gender, atelier, service, productId, make, fabricRef, price, sheet, meas, mNotes, lines, fittingAt, dueAt, advance: adv.amount, advCurrency: adv.currency, advRate: adv.rate, payment, notes },
     restore: (d) => {
       setMode(d.mode); setPicked(snap.clients.find((c) => c.id === d.picked)); setFullName(d.fullName); setPhone(d.phone); setConsent(d.consent); setGender(d.gender); setAtelier(d.atelier); setService(d.service);
       setProductId(snap.products.some((p) => p.id === d.productId) ? d.productId : ''); setMake(d.make); setFabricRef(d.fabricRef); setPrice(d.price);
       setSheet(d.sheet === 'new' || snap.profiles.some((p) => p.id === d.sheet) ? d.sheet : ''); setMeas(d.meas); setMNotes(d.mNotes); setLines(d.lines);
-      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdvance(d.advance); setPayment(d.payment); setNotes(d.notes);
+      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdv({ amount: d.advance, currency: d.advCurrency ?? 'MAD', rate: d.advRate ?? '' }); setPayment(d.payment); setNotes(d.notes);
     } });
 
   const num = (s: string) => { const n = Number(String(s).replace(',', '.').replace(/\s/g, '')); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -375,6 +376,8 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
     if (badMeas.length) missing.push(badMeas.map((c) => lt(snap.definitions.find((d) => d.code === c)?.name, locale)).join(', '));
   } else if (!lines.some((l) => l.label.trim())) missing.push(t('offline.lines'));
 
+  if (snap.can.payments && payIncomplete(adv)) missing.push(t('fx.ratesTitle'));
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (missing.length) { setMsg(t('offline.missing', { fields: missing.join(', ') })); return; }
@@ -385,7 +388,7 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
       ...(service === 'costume' && product ? { costume: { productId: product.id, productName: lt(product.name, locale), make, fabricRef: fabricRef.trim().replace(/\s+/g, ' ').toUpperCase(), price: num(price),
         measurements: useSheet === 'new' ? Object.fromEntries(typed) : {}, measurementNotes: useSheet === 'new' ? mNotes.trim() : '', ...(useSheet !== 'new' ? { useProfileId: useSheet } : {}) } } : {}),
       ...(service === 'retouche' ? { retouche: { lines: lines.filter((l) => l.label.trim()).map((l) => ({ label: l.label.trim(), price: num(l.price) })) } } : {}),
-      fittingAt, dueAt, advance: snap.can.payments ? num(advance) : 0, payment, notes: notes.trim(), state: 'pending', tries: 0,
+      fittingAt, dueAt, advance: snap.can.payments ? payInput(adv).amount : 0, advanceCurrency: adv.currency, advanceRate: payInput(adv).rate, payment, notes: notes.trim(), state: 'pending', tries: 0,
     };
     await putQueued(q); announce(); draft.clear();
     try { localStorage.setItem('ct-offline-atelier', atelier); } catch { /* private mode */ }
@@ -491,7 +494,7 @@ function NewOrder({ t, locale, snap, clientId, online, onSaved }: { t: T; locale
         <div><label className="label" htmlFor="o-fit">{t('offline.fittingAt')}</label><input id="o-fit" type="datetime-local" className="field" value={fittingAt} onChange={(e) => setFittingAt(e.target.value)} /></div>
         <div><label className="label" htmlFor="o-due">{t('offline.dueAt')}</label><input id="o-due" type="datetime-local" className="field" value={dueAt} onChange={(e) => setDueAt(e.target.value)} /></div>
         {snap.can.payments && <>
-          <div><label className="label" htmlFor="o-adv">{t('offline.advance')}</label><input id="o-adv" className="field text-end" inputMode="decimal" value={advance} onChange={(e) => setAdvance(e.target.value)} placeholder="0" /></div>
+          <PayAmount id="o-adv" locale={locale} label={t('shop.advance')} rates={snap.rates ?? {}} value={adv} onChange={setAdv} />
           <div><label className="label" htmlFor="o-pay">{t('offline.payment')}</label>
             <select id="o-pay" className="field" value={payment} onChange={(e) => setPayment(e.target.value)}>{(snap.payments.length ? snap.payments : ['in_store']).map((c) => <option key={c} value={c}>{t(`payment.${c}` as TKey)}</option>)}</select></div>
         </>}

@@ -4,7 +4,7 @@ import { CLIENT_FABRIC_SKU, catalogueModel, catalogueNo, cataloguePreset, catalo
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { getPaymentMethods, getProduct } from '@/lib/catalog';
+import { getFxRates, getPaymentMethods, getProduct } from '@/lib/catalog';
 import { Configurator } from '@/components/configurator';
 import { agreedPriceReady } from '@/lib/price-ready';
 import { catalogueKeys } from '@/lib/catalogue-order';
@@ -18,7 +18,7 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const v = await requirePermission(locale, 'orders.manage');
   const sb = (await supabaseServer())!;
-  const [d, { data: c }, pms] = await Promise.all([getProduct(slug), sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getPaymentMethods()]);
+  const [d, { data: c }, pms, rates] = await Promise.all([getProduct(slug), sb.from('profiles').select('id,full_name,email').eq('id', id).eq('role', 'customer').maybeSingle(), getPaymentMethods(), getFxRates()]);
   if (!d || !c) notFound();
   const [{ data: profiles }, { data: intake }, { data: target }, { data: recent }, { data: editRow }] = await Promise.all([
     sb.from('measurement_profiles').select('id,name').eq('user_id', id).eq('gender', d.product.gender).order('created_at'),
@@ -105,7 +105,7 @@ export default async function ShopOrderConfigure({ params, searchParams }: { par
       : <p className="eyebrow"><Link className="link-u" href={`/${locale}/admin/customers/${id}`}>{c.full_name ?? c.email}</Link> · {addTo ? <Link className="link-u" dir="ltr" href={`/${locale}/admin/orders/${addTo.orderId}`}>{addTo.orderNumber}</Link> : null}{addTo && ' · '}<Link className="link-u" href={`/${locale}/admin/customers/${id}/order${sub}`}>{addTo ? t('piece.add') : t('shop.newOrder')}</Link></p>}
       <h1 className="h-display text-4xl mt-1 mb-8">{editMode && <span className="block text-base font-sans text-gold-dark tracking-normal mb-1">{t('edit.piece')}</span>}{model ? <><span dir="ltr" className="text-gold-dark">{catalogueNo(model)}</span> {lt(catalogueTitle(model), locale)}</> : lt(d.product.name, locale)}</h1>
       <Configurator locale={locale} product={d.product} fabrics={d.fabrics} options={options} catalogue={model?.key} signedIn initial={initial}
-        shop={{ priceReady: await agreedPriceReady(sb), customerId: id, customerName: c.full_name ?? c.email ?? undefined, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : (profiles ?? []).some((x) => x.id === editProfile) ? editProfile : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), newProfileHref: editId ? `/${locale}/admin/customers/${id}/measurements/new` : measureHref, atelier: ik?.atelier, make: ik?.make_request, addTo, groups, edit: editMode }} />
+        shop={{ priceReady: await agreedPriceReady(sb), customerId: id, customerName: c.full_name ?? c.email ?? undefined, profiles: profiles ?? [], profileId: (profiles ?? []).some((x) => x.id === wanted) ? wanted : (profiles ?? []).some((x) => x.id === editProfile) ? editProfile : undefined, payments: pms.filter((p) => p.enabled).map((p) => p.code), rates, newProfileHref: editId ? `/${locale}/admin/customers/${id}/measurements/new` : measureHref, atelier: ik?.atelier, make: ik?.make_request, addTo, groups, edit: editMode }} />
     </div>
   );
 }

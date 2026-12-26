@@ -1,4 +1,4 @@
-import { ATELIERS, lt, type LText } from '@ct/shared';
+import { ATELIERS, lt, type FxRates, type LText } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -22,6 +22,7 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
   const pms = get<PM[]>('payment_methods', []);
   const deposit = get<{ percent: number }>('deposit', { percent: 50 });
   const fee = get<{ amount: number }>('delivery_fee', { amount: 0 });
+  const rates = get<FxRates>('fx_rates', {});
   const contact = get<Record<string, string>>('contact', {});
   const bank = get<Record<string, string>>('bank_details', {});
   const company = get<Record<string, string>>('company', {});
@@ -50,6 +51,10 @@ export default async function AdminSettings({ params }: { params: Promise<{ loca
             <div><label className="label" htmlFor="dep">{t('admin.depositPercent')}</label><input id="dep" name="deposit" type="number" min={0} max={100} defaultValue={deposit.percent} className="field" /></div>
             <div><label className="label" htmlFor="fee">{t('admin.deliveryFee')}</label><input id="fee" name="delivery_fee" type="number" min={0} step="0.01" defaultValue={fee.amount} className="field" /></div>
           </div>
+          <h3 id="taux" className="label mt-6 scroll-mt-24">{t('fx.ratesTitle')}</h3>
+          <div className="grid grid-cols-2 gap-4 max-w-md">{([['EUR', '€'], ['USD', '$']] as const).map(([c, sign]) => (
+            <div key={c}><label className="label" htmlFor={`fx_${c}`}><span dir="ltr">1 {sign} = … DH</span></label><input id={`fx_${c}`} name={`fx_${c}`} inputMode="decimal" maxLength={8} autoComplete="off" defaultValue={rates[c] ?? ''} className="field" dir="ltr" /></div>))}</div>
+          <p className="text-xs text-stone mt-2">{t('fx.ratesHint')}</p>
         </section>
         <section className="card p-6 grid md:grid-cols-2 gap-8">
           <div className="space-y-3">

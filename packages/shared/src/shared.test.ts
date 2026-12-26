@@ -3,6 +3,7 @@ import { qcChecks } from './stock';
 import { addDays, daysBetween, isDueView, shopDay, shopDayStartIso, weekStart } from './deadlines';
 import { agendaReminders, agendaStage, type AgendaEvent } from './agenda';
 import { describe, it, expect } from 'vitest';
+import { formatForeign, toMad, typedAmount, validRate } from './finance';
 import { CATALOGUE, catalogueModel, cataloguePreset, catalogueSlugs, catalogueTitle, findCatalogueModel, receiptFileName, checkMeasurement, parseInput, parseDual, displayDual, displayValue, definitionsFor, missingFor, errorKey, makeT, formatMoney, lt, progressIndex, dictionaries } from './index';
 import type { MeasurementDefinition } from './types';
 
@@ -159,5 +160,21 @@ describe('fitting and deadline reminders', () => {
     expect(key(ev({}))).not.toBe(key(ev({ at: '2026-12-24T14:15:00Z' })));
     expect(key(ev({}))).toBe(key(ev({}), at('2026-12-24T14:05:00Z')));
     expect(agendaReminders([ev({ id: 'x', at: null, day: '2026-12-25', kind: 'due' }), ev({})], now).map((r) => r.stage)).toEqual(['soon', 'tomorrow']);
+  });
+});
+
+describe('payments in euro or dollar', () => {
+  it('converts to dirhams and rounds a small excess to the balance', () => {
+    expect(toMad(100, 'MAD', 0)).toBe(100);
+    expect(toMad(100, 'EUR', 10.7, 3000)).toBe(1070);
+    expect(toMad(234, 'EUR', 10.7, 2500)).toBe(2500);   // 2503.80, less than 1 € over
+    expect(toMad(240, 'EUR', 10.7, 2500)).toBe(2568);   // too much: the database refuses it
+  });
+  it('reads and shows amounts', () => {
+    expect(typedAmount('1 250,50')).toBe(1250.5);
+    expect(typedAmount('')).toBe(0);
+    expect(formatForeign(200, 'EUR')).toBe('200 €');
+    expect(formatForeign(50.5, 'USD')).toBe('50,50 $');
+    expect(validRate(0.093)).toBe(false);
   });
 });

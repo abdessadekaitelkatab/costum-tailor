@@ -49,7 +49,7 @@ export async function POST(req: Request) {
   const keep: Record<string, string> = { customerId };
 
   const common = { locale, customerId, payment: str(q.payment, 20) || 'cash', notes: str(q.notes, 2000), delivery: 'pickup' as const, address: '', city: '',
-    fittingAt: str(q.fittingAt, 16), dueAt: str(q.dueAt, 16), advance: money(q.advance) };
+    fittingAt: str(q.fittingAt, 16), dueAt: str(q.dueAt, 16), advance: money(q.advance), advanceCurrency: str(q.advanceCurrency, 3) || 'MAD', advanceRate: Number(q.advanceRate) || null };
   let res: { error?: string; orderId?: string };
 
   if (q.service === 'retouche') {

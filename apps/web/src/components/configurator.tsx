@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
-import type { Fabric, Locale, Quote, Selections } from '@ct/shared';
+import type { Fabric, FxRates, Locale, Quote, Selections } from '@ct/shared';
 import { ATELIERS, MAKES, catalogueModel, cataloguePhoto, catalogueSetsButtons, catalogueTitle, errorKey, formatMoney, lt, makeT, type TKey, CLIENT_FABRIC_SKU } from '@ct/shared';
 import type { OptionWithValues, ProductCard } from '@/lib/catalog';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -15,9 +15,10 @@ import { GarmentArt, modelClosure, type GarmentStyle } from './garment-art';
 import { hasOptionArt, OptionArt } from './option-art';
 import { fabricTexture, imageSrc, isCheck } from './ui';
 import { startNavProgress } from './nav-progress';
+import { emptyPay, PayAmount, payIncomplete, payInput, payMad } from './pay-amount';
 
 /** In-shop order mode: staff configure a garment for a client and save the order directly (server prices it). */
-export interface ShopMode { customerId: string; customerName?: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; newProfileHref: string; atelier?: string | null; make?: string | null;
+export interface ShopMode { customerId: string; customerName?: string; profiles: { id: string; name: string }[]; profileId?: string; payments: string[]; rates?: FxRates; newProfileHref: string; atelier?: string | null; make?: string | null;
   /** add the piece to this saved order instead of opening a new one */ addTo?: { orderId: string; orderNumber: string }; groups?: string[];
   /** false while the database cannot take an agreed price yet */ priceReady?: boolean;
   /** rewrite this piece of a saved order instead of adding one */ edit?: { orderId: string; orderNumber: string; itemId: string; quantity: number; price: number | null; fabric?: Fabric | null; clientFabric?: { id: string; description: string; meters: number | null } | null } }
@@ -79,12 +80,13 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
   const [city, setCity] = useState('');
   const [fittingAt, setFittingAt] = useState('');
   const [dueAt, setDueAt] = useState('');
-  const [advance, setAdvance] = useState('');
+  const [adv, setAdv] = useState(emptyPay);
   const [agreed, setAgreed] = useState(editing?.price != null ? String(editing.price) : '');   // price agreed with this client (staff), empty = catalogue price
   // in the shop there is no catalogue price: staff type the price agreed with each client
   const shopPrice = !!shop && shop.priceReady !== false;
   const agreedNum = shopPrice ? agreedPrice(agreed) : null;
   const needPrice = shopPrice && agreedNum === null;
+  const orderTotal = quote && !needPrice ? (agreedNum ?? quote.unit_price) * qty : undefined;
   const [atelier, setAtelier] = useState(shop?.atelier ?? '');
   const [make, setMake] = useState(shop?.make ?? '');
   const [group, setGroup] = useState('');
@@ -99,7 +101,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
     id: shop ? `order:${shop.customerId}:${product.slug}:${model?.key ?? ''}:${shop.edit?.itemId ?? shop.addTo?.orderId ?? 'new'}` : null,
     label: shop?.edit ? `${t('edit.piece')} ${shop.edit.orderNumber}` : shop?.addTo ? `${t('piece.add')} ${shop.addTo.orderNumber}` : t('shop.newOrder'),
     detail: [shop?.customerName, model ? lt(catalogueTitle(model), locale) : lt(product.name, locale)].filter(Boolean).join(' · '),
-    value: { fabricId, extra, clientFab, cfDesc, cfMeters, chosen, texts, qty, profileId, payment, notes, delivery, address, city, fittingAt, dueAt, advance, agreed, atelier, make, group },
+    value: { fabricId, extra, clientFab, cfDesc, cfMeters, chosen, texts, qty, profileId, payment, notes, delivery, address, city, fittingAt, dueAt, advance: adv.amount, advCurrency: adv.currency, advRate: adv.rate, agreed, atelier, make, group },
     view: step, stamp: JSON.stringify([initial ?? null, editing?.quantity ?? null, editing?.price ?? null]),
     restore: (d, at) => {
       setExtra(d.extra); setClientFab(d.clientFab); setCfDesc(d.cfDesc); setCfMeters(d.cfMeters);
@@ -110,7 +112,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
       // measurements taken in between come with the page's address and win over the draft
       const asked = new URLSearchParams(location.search).get('profile');
       setProfileId((p) => (!(asked && asked === p) && shop?.profiles.some((x) => x.id === d.profileId) ? d.profileId : p));
-      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdvance(d.advance); setAgreed(d.agreed); setAtelier(d.atelier); setMake(d.make); setGroup(d.group);
+      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdv({ amount: d.advance, currency: d.advCurrency ?? 'MAD', rate: d.advRate ?? '' }); setAgreed(d.agreed); setAtelier(d.atelier); setMake(d.make); setGroup(d.group);
       setStep(at && steps.includes(at) ? at : 'fabric');
     },
   });
@@ -199,7 +201,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
       draft.clear(); startNavProgress(); router.push(`/${locale}/admin/orders/${shop.addTo.orderId}?added=1${a.noNumber ? '&nonum=1' : ''}`);
       return;
     }
-    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: piece, payment, notes, delivery, address, city, fittingAt, dueAt, advance: Number(advance.replace(',', '.')) || 0, atelier, make,
+    const r = await staffPlaceOrderAction({ locale, customerId: shop.customerId, item: piece, payment, notes, delivery, address, city, fittingAt, dueAt, advance: payInput(adv).amount, advanceCurrency: adv.currency, advanceRate: payInput(adv).rate, atelier, make,
       clientFabric: cf, group }).catch((x) => ({ ...cut(x), orderId: undefined, waSent: undefined, noNumber: undefined }));
     setPlacing(false);
     if (r.error) { setMsg(r.error); return; }
@@ -381,9 +383,8 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                     <div><label className="label" htmlFor="shop-due">{t('shop.dueAt')}</label><input id="shop-due" type="datetime-local" className="field" value={dueAt} min={fittingAt || undefined} onChange={(e) => setDueAt(e.target.value)} /></div>
                   </div>
                   <div>
-                    <label className="label" htmlFor="shop-adv">{t('shop.advance')} (DH)</label>
-                    <input id="shop-adv" inputMode="decimal" className="field max-w-[200px]" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" aria-describedby="shop-adv-h" />
-                    <p id="shop-adv-h" className="text-xs text-stone mt-1">{t('shop.advanceHint')}{quote && !needPrice && ` · ${t('account.remaining')} : ${formatMoney(Math.max(0, (agreedNum ?? quote.unit_price) * qty - (Number(advance.replace(',', '.')) || 0)), locale)}`}</p>
+                    <div className="max-w-xs"><PayAmount id="shop-adv" locale={locale} label={t('shop.advance')} rates={shop.rates ?? {}} value={adv} onChange={setAdv} room={orderTotal} /></div>
+                    <p className="text-xs text-stone mt-1">{t('shop.advanceHint')}{quote && !needPrice && ` · ${t('account.remaining')} : ${formatMoney(Math.max(0, (orderTotal ?? 0) - payMad(adv, orderTotal)), locale)}`}</p>
                   </div>
                   <div>
                     <label className="label" htmlFor="shop-notes">{t('shop.orderNotes')}</label>
@@ -423,7 +424,7 @@ export function Configurator({ locale, product, fabrics: allFabrics, options, si
                   ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || placing || cfInvalid || needPrice} onClick={placeShopOrder}>{placing ? t('common.saving') : t('edit.save')}</button>
                   : shop.addTo
                   ? <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || placing || cfInvalid || needPrice} onClick={placeShopOrder}>{placing ? t('common.saving') : t('piece.addTo', { order: shop.addTo.orderNumber })}</button>
-                  : <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || placing || cfInvalid || needPrice || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
+                  : <button type="button" className="btn btn-primary flex-1" disabled={!quote || !profileId || !payment || !atelier || !make || payIncomplete(adv) || placing || cfInvalid || needPrice || (delivery === 'delivery' && (!address.trim() || !city.trim()))} onClick={placeShopOrder}>{placing ? t('common.saving') : t('shop.placeOrder')}</button>
                 : <button type="button" className="btn btn-primary flex-1" disabled={!quote} onClick={addToBag}>{t('config.addToBag')}</button>}
             {!shop && <button type="button" className="btn btn-ghost" disabled={!quote} onClick={saveDesign}>{t('config.saveDesign')}</button>}
           </div>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ATELIERS, EXPENSE_CATEGORIES, addDays, formatDate, formatMoney, isAtelier, shopDay, shopDayStartIso, type TKey } from '@ct/shared';
+import { ATELIERS, EXPENSE_CATEGORIES, addDays, formatDate, formatForeign, formatMoney, isAtelier, shopDay, shopDayStartIso, type TKey } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { can, requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -11,11 +11,12 @@ import { ConfirmButton } from '@/components/forms';
 import { deleteExpense } from '@/lib/actions/cash';
 import { ChipNav } from '@/components/chip-nav';
 import { NavForm } from '@/components/lux-ui';
+import { Received } from '@/components/pay-amount';
 
-type Pay = { id: string; kind: string; method: string; amount: number; created_at: string; order: { id: string; order_number: string; customer: { full_name: string | null } | null } | null; by: { full_name: string | null } | null };
+type Pay = { id: string; kind: string; method: string; amount: number; received_currency?: string | null; received_amount?: number | null; fx_rate?: number | null; created_at: string; order: { id: string; order_number: string; customer: { full_name: string | null } | null } | null; by: { full_name: string | null } | null };
 type Exp = { id: string; category: string; label: string; amount: number; method: string; spent_on: string; note: string | null; receipt_path: string | null; by: { full_name: string | null } | null };
 type Closing = { id: string; day: string; expected_cash: number; counted_cash: number; difference: number; note: string | null; closed_at: string; by: { full_name: string | null } | null };
-type Summary = { in: Record<string, number>; in_total: number; refunds: number; payments: number; out: Record<string, number>; out_total: number; expected_cash: number };
+type Summary = { in: Record<string, number>; in_total: number; refunds: number; payments: number; out: Record<string, number>; out_total: number; expected_cash: number; /** euro and dollar notes of the day, in their own currency */ foreign_cash?: Record<string, number> };
 type Finance = { income: number; expenses: number; profit: number; by_category: Record<string, number> };
 const BUCKET: Record<string, TKey> = { cash: 'caisse.cash', card_terminal: 'caisse.card', bank_transfer: 'caisse.transfer', cheque: 'caisse.cheque', other: 'caisse.other' };
 const PAY_BUCKET = (m: string) => (['cash', 'in_store', 'cash_on_delivery'].includes(m) ? 'cash' : ['card_terminal', 'bank_transfer', 'cheque'].includes(m) ? m : 'other');
@@ -87,13 +88,14 @@ export default async function Cash({ params, searchParams }: { params: Promise<{
   const fromIso = shopDayStartIso(day), toIso = shopDayStartIso(addDays(day, 1));
   const [{ data: sum }, { data: pays }, { data: ex }, { data: closing }, { data: hist }] = await Promise.all([
     sb.rpc('cash_summary', { p_atelier: at, p_day: day }),
-    sb.from('payments').select('id,kind,method,amount,created_at,order:orders!inner(id,order_number,atelier,customer:profiles!orders_customer_id_fkey(full_name)),by:profiles!payments_recorded_by_fkey(full_name)')
+    sb.from('payments').select('*,order:orders!inner(id,order_number,atelier,customer:profiles!orders_customer_id_fkey(full_name)),by:profiles!payments_recorded_by_fkey(full_name)')
       .eq('order.atelier', at).eq('status', 'succeeded').gte('created_at', fromIso).lt('created_at', toIso).order('created_at').limit(500),
     sb.from('expenses').select('id,category,label,amount,method,spent_on,note,receipt_path,by:profiles!expenses_created_by_fkey(full_name)').eq('atelier', at).eq('spent_on', day).order('created_at'),
     sb.from('cash_closings').select('id,day,expected_cash,counted_cash,difference,note,closed_at,by:profiles!cash_closings_closed_by_fkey(full_name)').eq('atelier', at).eq('day', day).maybeSingle(),
     sb.from('cash_closings').select('id,day,expected_cash,counted_cash,difference,note,closed_at,by:profiles!cash_closings_closed_by_fkey(full_name)').eq('atelier', at).order('day', { ascending: false }).limit(8),
   ]);
   const s = (sum ?? { in: {}, in_total: 0, refunds: 0, payments: 0, out: {}, out_total: 0, expected_cash: 0 }) as Summary;
+  const foreign = Object.entries(s.foreign_cash ?? {}).map(([cur, n]) => formatForeign(n, cur)).join(' · ');
   const c = closing as unknown as Closing | null;
   const tiles: [TKey, number][] = [['caisse.cash', s.in.cash ?? 0], ['caisse.card', s.in.card_terminal ?? 0], ['caisse.transfer', s.in.bank_transfer ?? 0], ['caisse.cheque', s.in.cheque ?? 0]];
   return (
@@ -113,7 +115,7 @@ export default async function Cash({ params, searchParams }: { params: Promise<{
       <div className="grid gap-3 sm:grid-cols-3 mb-6">
         <div className="card p-4 sm:p-5"><p className="text-sm text-stone">{t('caisse.inTotal')}</p><p className="num text-2xl mt-1">{money(s.in_total)}</p>{Number(s.refunds) > 0 && <p className="text-xs text-stone mt-1">{t('caisse.refunds')} : {money(s.refunds)}</p>}</div>
         <div className="card p-4 sm:p-5"><p className="text-sm text-stone">{t('caisse.outTotal')}</p><p className="num text-2xl mt-1">{money(s.out_total)}</p></div>
-        <div className="card p-4 sm:p-5 !border-gold"><p className="text-sm text-stone">{t('caisse.expected')}</p><p className="num text-2xl mt-1 text-gold-dark">{money(s.expected_cash)}</p><p className="text-xs text-stone mt-1">{t('caisse.expectedHint')}</p></div>
+        <div className="card p-4 sm:p-5 !border-gold"><p className="text-sm text-stone">{t('caisse.expected')}</p><p className="num text-2xl mt-1 text-gold-dark">{money(s.expected_cash)}</p>{foreign && <p className="text-sm mt-1">{t('fx.apart', { list: foreign })}</p>}<p className="text-xs text-stone mt-1">{t('caisse.expectedHint')}</p></div>
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-6 min-w-0">
@@ -125,7 +127,7 @@ export default async function Cash({ params, searchParams }: { params: Promise<{
                     <td data-label={t('admin.customer')} className="min-w-0"><span className="block truncate">{p.order?.customer?.full_name ?? '—'}</span>{p.order && <Link href={`/${locale}/admin/orders/${p.order.id}`} className="text-xs link-u text-stone" dir="ltr">{p.order.order_number}</Link>}</td>
                     <td data-label={t('caisse.kind')} className="hidden sm:table-cell">{KIND[p.kind] ? t(KIND[p.kind]!) : p.kind}</td>
                     <td data-label={t('caisse.method')}>{t(BUCKET[PAY_BUCKET(p.method)]!)}</td>
-                    <td data-label={t('caisse.amount')} className={`num ${p.kind === 'refund' ? 'text-danger' : ''}`}>{p.kind === 'refund' ? '−' : ''}{money(p.amount)}</td></tr>
+                    <td data-label={t('caisse.amount')} className={`num ${p.kind === 'refund' ? 'text-danger' : ''}`}><span className="block min-w-0">{p.kind === 'refund' ? '−' : ''}{money(p.amount)}<Received p={p} /></span></td></tr>
                 ))}</tbody></table>)}
           </section>
           <ExpenseTable rows={(ex ?? []) as unknown as Exp[]} />
@@ -138,6 +140,7 @@ export default async function Cash({ params, searchParams }: { params: Promise<{
               <p className={`flex justify-between font-medium ${Number(c.difference) === 0 ? 'text-ok' : 'text-danger'}`}><span>{Number(c.difference) === 0 ? t('caisse.exact') : t('caisse.difference')}</span><span className="num">{Number(c.difference) > 0 ? '+' : ''}{money(c.difference)}</span></p>
               <p className="text-xs text-stone pt-1">{t('caisse.closedBy', { name: c.by?.full_name ?? '—', time: formatDate(c.closed_at, locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }) })}{c.note ? ` · ${c.note}` : ''}</p>
             </div>}
+            {foreign && <p className="text-sm mt-2">{t('fx.apart', { list: foreign })}</p>}
             {manage && <CloseCashForm locale={locale} atelier={at} day={day} again={!!c} />}
           </section>
           {manage && <section className="card p-6"><h2 className="font-serif text-2xl mb-4">{t('caisse.addExpense')}</h2><ExpenseForm locale={locale} atelier={at} day={day} /></section>}

@@ -14,6 +14,9 @@ import { H, StatusBadge } from './admin-bits';
 import { addProductionNote, issueInvoice, recordPayment, reviewMeasurements, saveOrderNotes, setOrderSchedule, setOrderWork, transitionOrder, updateAlteration, updateOrderDetails, updateTask } from '@/lib/actions/admin';
 import { HandoverFields, RetoucheEdit } from './order-edit';
 import { AdvanceEdit } from './advance-edit';
+import { Received } from './pay-amount';
+import { PaymentAmountFields } from './record-payment-fields';
+import { getFxRates } from '@/lib/catalog';
 import { SITE_URL } from '@/lib/supabase/env';
 import { ClientAccountCard } from './client-account-card';
 import { ClientEditForm } from './client-edit';
@@ -78,6 +81,7 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
   const { data: fitting } = await sb.from('appointments').select('starts_at').eq('order_id', o.id).eq('kind', 'fitting').in('status', ['booked', 'confirmed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle();
   const st = (statuses ?? []) as OrderStatus[];
   const dl = (defs ?? []) as MeasurementDefinition[];
+  const rates = area === 'admin' && can(viewer, 'payments.manage') ? await getFxRates() : {};
   const net = o.amount_paid - o.amount_refunded;
   const canReview = can(viewer, 'measurements.manage') || area === 'workshop';
   const ctx = <><H locale={locale} /><input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="area" value={area} /></>;
@@ -372,18 +376,18 @@ export async function OrderWorkspace({ sb, orderId, viewer, locale, area, fresh 
               <div className="flex justify-between"><span>{t('account.paid')}</span><span className="num">{formatMoney(net, locale)}</span></div>
               <div className="flex justify-between font-medium border-t hairline pt-2"><span>{t('account.remaining')}</span><span className="num">{formatMoney(Math.max(0, o.total - net), locale)}</span></div>
               <p className="text-xs text-stone">{t('checkout.payment')}: {t(`payment.${o.payment_method}` as 'payment.in_store')}</p>
-              {(pay.data ?? []).map((p) => <p key={p.id} className="flex justify-between text-xs border-t hairline pt-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')} · {t(`payment.${p.method}` as 'payment.cash')}{p.provider_reference ? ` · ${p.provider_reference}` : ''}</span><span className="num">{p.kind === 'refund' ? '−' : ''}{formatMoney(p.amount, locale)}</span></p>)}
+              {(pay.data ?? []).map((p) => <p key={p.id} className="flex justify-between gap-3 text-xs border-t hairline pt-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')} · {t(`payment.${p.method}` as 'payment.cash')}{p.provider_reference ? ` · ${p.provider_reference}` : ''}</span><span className="num text-end shrink-0">{p.kind === 'refund' ? '−' : ''}{formatMoney(p.amount, locale)}<Received p={p} /></span></p>)}
               {can(viewer, 'payments.manage') && area === 'admin' && (
                 <>
-                  <AdvanceEdit locale={locale} orderId={o.id} today={shopDay()} defaultMethod={o.payment_method}
-                    rows={(pay.data ?? []).filter(isAdvance).map((p) => ({ id: p.id, amount: Number(p.amount), method: p.method, day: shopDay(new Date(p.created_at)) }))} />
+                  <AdvanceEdit locale={locale} orderId={o.id} today={shopDay()} defaultMethod={o.payment_method} rates={rates} due={Math.max(0, o.total - net)}
+                    rows={(pay.data ?? []).filter(isAdvance).map((p) => ({ id: p.id, amount: Number(p.amount), method: p.method, day: shopDay(new Date(p.created_at)), received_currency: p.received_currency, received_amount: p.received_amount, fx_rate: p.fx_rate }))} />
                   <ActionForm action={recordPayment} submit={t('admin.recordPayment')} pendingLabel={t('common.saving')} className="border-t hairline pt-3" resetOnOk>
                     {ctx}
                     <div className="grid grid-cols-2 gap-2">
                       <select name="kind" className="field" aria-label={t('admin.kind')}><option value="deposit">{t('admin.deposit')}</option><option value="balance">{t('admin.balancePay')}</option><option value="full">{t('admin.full')}</option><option value="refund">{t('admin.refund')}</option></select>
                       <select name="method" className="field" aria-label={t('admin.method')}>{['cash', 'card_terminal', 'bank_transfer', 'cheque', 'cash_on_delivery'].map((m) => <option key={m} value={m}>{t(`payment.${m}` as 'payment.cash')}</option>)}</select>
                     </div>
-                    <input name="amount" required inputMode="decimal" placeholder={t('admin.amount')} className="field mt-2" />
+                    <div className="mt-2"><PaymentAmountFields locale={locale} rates={rates} label={t('admin.amount')} /></div>
                     <input name="reference" maxLength={100} placeholder={t('admin.reference')} className="field mt-2" />
                   </ActionForm>
                   <div className="border-t hairline pt-3 space-y-2">

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatDate, formatMoney, lt, type LText, type TKey } from '@ct/shared';
+import { formatDate, formatForeign, formatMoney, lt, type LText, type TKey } from '@ct/shared';
 import { i18n } from '@/lib/i18n';
 import { requirePermission } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -41,7 +41,7 @@ export default async function Journal({ params, searchParams }: { params: Promis
     switch (l.table_name) {
       case 'orders': return str(d.order_number);
       case 'order_items': return str(d.product_snapshot && (d.product_snapshot as { name?: LText }).name);
-      case 'payments': return [money(d.amount), str(d.method)].filter(Boolean).join(' · ');
+      case 'payments': return [money(d.amount), d.received_currency ? formatForeign(Number(d.received_amount), String(d.received_currency)) : '', str(d.method)].filter(Boolean).join(' · ');
       case 'expenses': return [str(d.label), money(d.amount)].filter(Boolean).join(' · ');
       case 'fabrics': return str(d.sku);
       case 'products': case 'customization_options': case 'customization_values': case 'order_statuses': return str(d.name);

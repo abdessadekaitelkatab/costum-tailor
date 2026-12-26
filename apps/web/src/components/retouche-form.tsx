@@ -1,17 +1,18 @@
 'use client';
 import { useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
-import { ATELIERS, formatMoney, makeT, type Locale, type TKey } from '@ct/shared';
+import { ATELIERS, formatMoney, makeT, type FxRates, type Locale, type TKey } from '@ct/shared';
 import { staffPlaceRetoucheAction } from '@/lib/actions/admin';
 import { useDraft } from '@/lib/drafts';
 import { DraftNotice } from './drafts';
 import { Icon } from '@/components/lux-icons';
 import { startNavProgress } from './nav-progress';
+import { emptyPay, PayAmount, payIncomplete, payInput, payMad } from './pay-amount';
 
 const num = (x: string) => { const v = Number(x.replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
 
 /** Alteration taken at the counter: one line per job with its price, dates, advance and handover. */
-export function RetoucheForm({ locale, customerId, customerName, atelier: initialAtelier, payments }: { locale: Locale; customerId: string; customerName?: string; atelier: string; payments: string[] }) {
+export function RetoucheForm({ locale, customerId, customerName, atelier: initialAtelier, payments, rates }: { locale: Locale; customerId: string; customerName?: string; atelier: string; payments: string[]; rates: FxRates }) {
   const t = makeT(locale);
   const router = useRouter();
   const [lines, setLines] = useState([{ label: '', price: '' }]);
@@ -22,24 +23,25 @@ export function RetoucheForm({ locale, customerId, customerName, atelier: initia
   const [city, setCity] = useState('');
   const [fittingAt, setFittingAt] = useState('');
   const [dueAt, setDueAt] = useState('');
-  const [advance, setAdvance] = useState('');
+  const [adv, setAdv] = useState(emptyPay);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const draft = useDraft({ id: `retouche-new:${customerId}`, label: t('work.newRetouche'), detail: customerName,
-    value: { lines, atelier, payment, delivery, address, city, fittingAt, dueAt, advance, notes },
+    value: { lines, atelier, payment, delivery, address, city, fittingAt, dueAt, advance: adv.amount, advCurrency: adv.currency, advRate: adv.rate, notes },
     restore: (d) => { setLines(d.lines); setAtelier(d.atelier); setPayment(payments.includes(d.payment) ? d.payment : payments[0] ?? ''); setDelivery(d.delivery); setAddress(d.address); setCity(d.city);
-      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdvance(d.advance); setNotes(d.notes); } });
+      setFittingAt(d.fittingAt); setDueAt(d.dueAt); setAdv({ amount: d.advance, currency: d.advCurrency ?? 'MAD', rate: d.advRate ?? '' }); setNotes(d.notes); } });
   const filled = lines.filter((l) => l.label.trim());
   const total = filled.reduce((a, l) => a + num(l.price), 0);
   const set = (i: number, k: 'label' | 'price', v: string) => setLines((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: k === 'price' ? v.replace(/[^\d.,]/g, '') : v } : x)));
-  const ok = filled.length > 0 && atelier && payment && !(delivery === 'delivery' && (!address.trim() || !city.trim()));
+  const paid = payInput(adv);
+  const ok = !payIncomplete(adv) && filled.length > 0 && atelier && payment && !(delivery === 'delivery' && (!address.trim() || !city.trim()));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!ok) return;
     setBusy(true); setMsg(null);
-    const r = await staffPlaceRetoucheAction({ locale, customerId, lines: filled.map((l) => ({ label: l.label.trim(), price: num(l.price) })), atelier, payment, notes, delivery, address, city, fittingAt, dueAt, advance: num(advance) })
+    const r = await staffPlaceRetoucheAction({ locale, customerId, lines: filled.map((l) => ({ label: l.label.trim(), price: num(l.price) })), atelier, payment, notes, delivery, address, city, fittingAt, dueAt, advance: paid.amount, advanceCurrency: paid.currency, advanceRate: paid.rate })
       .catch((x: unknown) => { setBusy(false); unstable_rethrow(x); return { error: t('draft.orderNotSent'), orderId: undefined, waSent: undefined }; });
     setBusy(false);
     if (r.error) { setMsg(r.error); return; }
@@ -77,9 +79,8 @@ export function RetoucheForm({ locale, customerId, customerName, atelier: initia
       <div className="grid sm:grid-cols-2 gap-4">
         <div><label className="label" htmlFor="r-pay">{t('shop.payment')}</label>
           <select id="r-pay" className="field" value={payment} onChange={(e) => setPayment(e.target.value)}>{payments.map((c) => <option key={c} value={c}>{t(`payment.${c}` as TKey)}</option>)}</select></div>
-        <div><label className="label" htmlFor="r-adv">{t('shop.advance')} (DH)</label>
-          <input id="r-adv" inputMode="decimal" className="field" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" />
-          <p className="text-xs text-stone mt-1">{t('account.remaining')} : {formatMoney(Math.max(0, total - num(advance)), locale)}</p></div>
+        <div><PayAmount id="r-adv" locale={locale} label={t('shop.advance')} rates={rates} value={adv} onChange={setAdv} room={total} />
+          <p className="text-xs text-stone mt-1">{t('account.remaining')} : {formatMoney(Math.max(0, total - payMad(adv, total)), locale)}</p></div>
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div><label className="label" htmlFor="r-fit">{t('shop.fittingAt')}</label><input id="r-fit" type="datetime-local" className="field" value={fittingAt} onChange={(e) => setFittingAt(e.target.value)} /></div>
