@@ -1,7 +1,7 @@
 /**
  * Where the platform is running, seen from the browser. The "app shells" have no address bar or back button,
  * so a file opened in them would replace the platform's own screen:
- *  - Mac app (Electron, desktop/main.js)
+ *  - Mac and Windows apps (Electron, desktop/main.js)
  *  - Android app (WebView, apps/mobile, user agent "CostumTailorApp")
  *  - the home-screen app on iPad / iPhone / Android (display-mode standalone)
  */

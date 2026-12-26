@@ -1,0 +1,52 @@
+name: Windows app
+# Builds the Windows app (desktop/, Electron, 64-bit) as an installer (.exe), installs and opens it on the runner,
+# and attaches it to the GitHub release "windows-latest". Not signed with a code-signing certificate yet.
+# Pull requests from this repository update the release too, so a build can be tried before merging.
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows-app.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/windows-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: 'windows-app-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build
+        working-directory: desktop
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist:win
+          ls -la dist
+      - name: Install and open the app
+        shell: pwsh
+        working-directory: desktop
+        run: |
+          $setup = (Get-ChildItem dist/*-windows.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'COSTUM TAILOR.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'The app was not installed' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\COSTUM TAILOR.lnk")) { throw 'No desktop shortcut' }
+          Start-Process $exe.FullName -ArgumentList '--remote-debugging-port=9222'
+          node smoke-test.mjs dist/screenshot.png
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: costum-tailor-windows, path: "desktop/dist/*-windows.exe\ndesktop/dist/screenshot.png" }
+      - name: Publish to the windows-latest release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env: { GH_TOKEN: '${{ github.token }}', SHA: '${{ github.event.pull_request.head.sha || github.sha }}' }
+        run: |
+          gh release delete windows-latest --yes --cleanup-tag || true
+          gh release create windows-latest desktop/dist/*-windows.exe desktop/dist/screenshot.png --target "$SHA" --title "Windows app (latest build)" \
+            --notes "Built from ${SHA::7}. Not yet signed: if Windows SmartScreen appears, choose More info, then Run anyway." --prerelease

@@ -2,12 +2,13 @@
   "name": "costum-tailor-desktop",
   "productName": "COSTUM TAILOR",
   "version": "1.0.0",
-  "description": "COSTUM TAILOR for macOS: the website (admin, workshop and customer areas) in its own window.",
+  "description": "COSTUM TAILOR for macOS and Windows: the website (admin, workshop and customer areas) in its own window.",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+    "dist:mac": "electron-builder --mac dmg --universal --publish never",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^39.0.0",
@@ -19,6 +20,8 @@
     "files": ["main.js", "config.json"],
     "mac": { "category": "public.app-category.business", "icon": "build/icon.png", "identity": "-", "target": ["dmg"] },
     "dmg": { "title": "COSTUM TAILOR" },
+    "win": { "icon": "build/icon.png", "target": ["nsis"], "artifactName": "COSTUM-TAILOR-${version}-windows.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "createStartMenuShortcut": true, "shortcutName": "COSTUM TAILOR" },
     "artifactName": "COSTUM-TAILOR-${version}-mac.${ext}"
   }
 }
