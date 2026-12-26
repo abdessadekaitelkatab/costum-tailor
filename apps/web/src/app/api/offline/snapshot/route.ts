@@ -2,7 +2,7 @@
 // Read as the signed-in staff member, so Row Level Security decides what is included. Never cached by the server.
 import { getViewer, can } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
-import { getPaymentMethods } from '@/lib/catalog';
+import { getFxRates, getPaymentMethods } from '@/lib/catalog';
 import type { OfflineClient, OfflineOrder, OfflineProfile, Snapshot } from '@/lib/offline/types';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,7 @@ export async function GET() {
     const since = new Date(Date.now() - 120 * 864e5).toISOString();
     type ORow = Omit<OfflineOrder, 'paid' | 'items'> & { amount_paid: number; amount_refunded: number; items: { product_snapshot: { name?: unknown } | null; fabric_snapshot: { sku?: string; name?: unknown } | null; quantity: number; line_total: number }[] };
     const sel = 'id,order_number,status,customer_id,created_at,fitting_at,due_at,estimated_completion,total,amount_paid,amount_refunded,atelier,service,make,retouche_lines,customer_notes,items:order_items(product_snapshot,fabric_snapshot,quantity,line_total)';
-    const [open, recent, clients, profiles, values, defs, products, statuses, pms] = await Promise.all([
+    const [open, recent, clients, profiles, values, defs, products, statuses, pms, rates] = await Promise.all([
       c.orders ? all<ORow>((a, b) => sb.from('orders').select(sel).not('status', 'in', '(delivered,cancelled)').order('created_at', { ascending: false }).range(a, b)) : [],
       c.orders ? all<ORow>((a, b) => sb.from('orders').select(sel).in('status', ['delivered', 'cancelled']).gte('created_at', since).order('created_at', { ascending: false }).range(a, b)) : [],
       c.clients ? all<OfflineClient>((a, b) => sb.from('profiles').select('id,full_name,phone,email,created_at,atelier,service_request,make_request').eq('role', 'customer').order('created_at', { ascending: false }).range(a, b)) : [],
@@ -44,7 +44,7 @@ export async function GET() {
       sb.from('measurement_definitions').select('code,genders,parts,name,sort').eq('active', true).order('sort'),
       sb.from('products').select('id,slug,gender,name,parts').eq('active', true).order('slug'),
       sb.from('order_statuses').select('code,name,sort').order('sort'),
-      getPaymentMethods(),
+      getPaymentMethods(), getFxRates(),
     ]);
     const byProfile = new Map<string, Record<string, [number, number | null]>>();
     for (const x of values) {
@@ -60,7 +60,7 @@ export async function GET() {
       version: 1, userId: v.id, userName: v.full_name || v.email || '', at: new Date().toISOString(), can: c,
       orders, clients, profiles: profiles.map((p) => ({ ...p, values: byProfile.get(p.id) ?? {} })),
       definitions: (defs.data ?? []) as Snapshot['definitions'], products: (products.data ?? []) as Snapshot['products'], statuses: (statuses.data ?? []) as Snapshot['statuses'],
-      payments: pms.filter((p) => p.enabled).map((p) => p.code),
+      payments: pms.filter((p) => p.enabled).map((p) => p.code), rates,
     };
     return json(snap);
   } catch (e) {

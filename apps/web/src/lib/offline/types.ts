@@ -1,5 +1,5 @@
 /** Offline mode: what the iPad keeps locally (snapshot) and what it queues while there is no internet. */
-import type { LText } from '@ct/shared';
+import type { FxRates, LText, PayCurrency } from '@ct/shared';
 
 export interface OfflineOrder {
   id: string; order_number: string; status: string; customer_id: string; created_at: string;
@@ -22,7 +22,7 @@ export interface Snapshot {
   userId: string; userName: string; at: string;
   can: { orders: boolean; clients: boolean; measurements: boolean; manage: boolean; payments: boolean };
   orders: OfflineOrder[]; clients: OfflineClient[]; profiles: OfflineProfile[];
-  definitions: OfflineDefinition[]; products: OfflineProduct[]; statuses: OfflineStatus[]; payments: string[];
+  definitions: OfflineDefinition[]; products: OfflineProduct[]; statuses: OfflineStatus[]; payments: string[]; /** missing on data kept before 2026-12-26 */ rates?: FxRates;
 }
 
 /** A client + order typed while offline. Sent to /api/offline/sync when the internet is back. */
@@ -33,7 +33,7 @@ export interface QueuedOrder {
   service: 'costume' | 'retouche';
   costume?: { productId: string; productName: string; make: string; fabricRef: string; price: number; measurements: Record<string, string>; measurementNotes: string; useProfileId?: string };
   retouche?: { lines: { label: string; price: number }[] };
-  fittingAt: string; dueAt: string; advance: number; payment: string; notes: string;
+  fittingAt: string; dueAt: string; advance: number; advanceCurrency?: PayCurrency; advanceRate?: number | null; payment: string; notes: string;
   // progress kept between attempts
   customerId?: string; profileId?: string; orderId?: string; orderNumber?: string;
   state: 'pending' | 'syncing' | 'done' | 'error'; error?: string; tries: number;

@@ -1,8 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { ATELIERS, errorKey, parseDual, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, makeT, productSchema, type Locale, type TKey } from '@ct/shared';
-import { supabaseServer } from '../supabase/server';
+import { ATELIERS, errorKey, parseDual, isAtelier, isClientSource, isMake, isService, MAIN_PATH, fabricSchema, isForeignCurrency, makeT, productSchema, typedAmount, validRate, type Locale, type TKey } from '@ct/shared';
+import { supabaseServer, type Sb } from '../supabase/server';
 import { notifyOrder } from '../notify';
 import { orderErrorMessage } from '../order-errors';
 import { agreedPrice } from '../agreed-price';
@@ -99,19 +99,21 @@ export async function assignOrder(_: AdminState, fd: FormData): Promise<AdminSta
   const { error } = await sb.rpc('assign_order', { p_order: s(fd, 'order_id'), p_tailor: s(fd, 'tailor'), p_due: s(fd, 'due') || null });
   return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
 }
+/** Extra arguments of a payment in euro or dollar; none in dirhams. The database checks the rate. */
+const fxArgs = (p: { currency?: string | null; rate?: number | null }) => (isForeignCurrency(p.currency) ? { p_currency: p.currency, p_rate: p.rate || null } : {});
 export async function recordPayment(_: AdminState, fd: FormData): Promise<AdminState> {
   const { locale, t, sb } = await ctx(fd); if (!sb) return err(t);
-  const { error } = await sb.rpc('record_payment', { p_order: s(fd, 'order_id'), p_kind: s(fd, 'kind'), p_method: s(fd, 'method'), p_amount: Number(s(fd, 'amount').replace(',', '.')), p_reference: s(fd, 'reference') || null, p_note: s(fd, 'note') || null });
+  const { error } = await sb.rpc('record_payment', { p_order: s(fd, 'order_id'), p_kind: s(fd, 'kind'), p_method: s(fd, 'method'), p_amount: typedAmount(s(fd, 'amount')), p_reference: s(fd, 'reference') || null, p_note: s(fd, 'note') || null, ...fxArgs({ currency: s(fd, 'currency'), rate: typedAmount(s(fd, 'rate')) }) });
   return error ? err(t, error.message) : done(t, `/${locale}/admin/orders/${s(fd, 'order_id')}`);
 }
 /** Adds the advance of an order, or corrects one already recorded (amount, method, day; 0 removes it). Any status, checked in the database. */
-export async function saveAdvance(input: { locale: Locale; orderId: string; paymentId: string | null; amount: string; method: string; day: string }): Promise<{ error?: string; ok?: string }> {
+export async function saveAdvance(input: { locale: Locale; orderId: string; paymentId: string | null; amount: string; method: string; day: string; currency?: string; rate?: number | null }): Promise<{ error?: string; ok?: string }> {
   const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale, t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const raw = String(input.amount).trim().replace(',', '.'), amount = Number(raw);
   if (!raw || !Number.isFinite(amount) || amount < 0) return err(t, 'invalid_amount');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day)) return err(t, 'invalid_date');
-  const { error } = await sb.rpc('staff_save_advance', { p_order: input.orderId, p_amount: amount, p_method: input.method, p_day: input.day, p_payment: input.paymentId });
+  const { error } = await sb.rpc('staff_save_advance', { p_order: input.orderId, p_amount: amount, p_method: input.method, p_day: input.day, p_payment: input.paymentId, ...fxArgs(input) });
   if (error) return err(t, error.message);
   revalidatePath(`/${locale}/admin/orders/${input.orderId}`);
   return { ok: t(amount === 0 ? 'advance.removed' : 'advance.saved') };
@@ -297,6 +299,8 @@ export async function saveSettings(_: AdminState, fd: FormData): Promise<AdminSt
   const { data: pm } = await sb.from('settings').select('value').eq('key', 'payment_methods').single();
   const methods = ((pm?.value ?? []) as { code: string; enabled: boolean; online: boolean; requires_configuration?: boolean }[])
     .map((m) => ({ ...m, enabled: m.requires_configuration ? m.enabled && fd.get(`pm_${m.code}`) === 'on' : fd.get(`pm_${m.code}`) === 'on' }));
+  const rates = { EUR: typedAmount(s(fd, 'fx_EUR')), USD: typedAmount(s(fd, 'fx_USD')) };
+  if (Object.values(rates).some((r) => r && !validRate(r))) return err(t, 'invalid_rate');
   const ups = [
     { key: 'payment_methods', value: methods, is_public: true },
     { key: 'deposit', value: { percent: Math.min(100, Math.max(0, Number(s(fd, 'deposit')) || 0)) }, is_public: true },
@@ -304,6 +308,7 @@ export async function saveSettings(_: AdminState, fd: FormData): Promise<AdminSt
     { key: 'contact', value: { email: s(fd, 'c_email'), phone: s(fd, 'c_phone'), whatsapp: s(fd, 'c_whatsapp'), address: s(fd, 'c_address') }, is_public: true },
     { key: 'company', value: { legal_name: s(fd, 'co_name'), address: s(fd, 'co_address'), ice: s(fd, 'co_ice'), if_number: s(fd, 'co_if'), rc: s(fd, 'co_rc'), patente: s(fd, 'co_patente') }, is_public: true },
     { key: 'bank_details', value: { holder: s(fd, 'b_holder'), bank: s(fd, 'b_bank'), iban: s(fd, 'b_iban') }, is_public: true },
+    { key: 'fx_rates', value: Object.fromEntries((['EUR', 'USD'] as const).map((c) => [c, rates[c] || null])) as never, is_public: false },
     { key: 'qc_required', value: { enabled: fd.get('qc_required') === 'on' }, is_public: false },
   ];
   // Google review page of each workshop, sent to clients after delivery
@@ -429,22 +434,29 @@ export async function ensureFabricRefAction(locale: Locale, sku: string, product
   revalidatePath(`/${locale}/admin/fabrics`);
   return { id: data as string, sku: String(sku).trim().replace(/\s+/g, ' ').toUpperCase() };
 }
-export async function staffPlaceRetoucheAction(input: { locale: Locale; customerId: string; lines: { label: string; price: number }[]; atelier: string; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
+/** Saves an order with its advance. In euro or dollar both go through one database call, so nothing is half saved. */
+async function placeWithAdvance(sb: Sb, service: 'costume' | 'retouche', args: Record<string, unknown>, a: { advance: number; advanceCurrency?: string; advanceRate?: number | null }) {
+  const advance = Number.isFinite(a.advance) && a.advance > 0 ? Math.round(a.advance * 100) / 100 : 0;
+  if (advance && isForeignCurrency(a.advanceCurrency)) return sb.rpc('staff_place_with_foreign_advance', { p_service: service, p_args: args, p_advance: advance, p_currency: a.advanceCurrency, p_rate: a.advanceRate || null });
+  return sb.rpc(service === 'retouche' ? 'staff_place_retouche' : 'staff_place_order', { ...args, p_advance: advance });
+}
+export async function staffPlaceRetoucheAction(input: { locale: Locale; customerId: string; lines: { label: string; price: number }[]; atelier: string; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; advanceCurrency?: string; advanceRate?: number | null }): Promise<{ error?: string; orderId?: string; waSent?: boolean }> {
   const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
   const lines = (input.lines ?? []).slice(0, 20).map((l) => ({ label: String(l.label ?? '').slice(0, 200), price: Number.isFinite(l.price) && l.price > 0 ? Math.round(l.price * 100) / 100 : 0 }));
-  const { data, error } = await sb.rpc('staff_place_retouche', { p_customer: input.customerId, p_lines: lines, p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
+  const args = { p_customer: input.customerId, p_lines: lines, p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
     p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
-    p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0,
-    p_atelier: isAtelier(input.atelier) ? input.atelier : null });
+    p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt),
+    p_atelier: isAtelier(input.atelier) ? input.atelier : null };
+  const { data, error } = await placeWithAdvance(sb, 'retouche', args, input);
   if (error) return err(t, error.message);
   const orderId = (data as { order_id: string }).order_id;
   revalidatePath(`/${locale}/admin/customers/${input.customerId}`);
   const wa = await notifyOrder(sb, orderId, 'receipt', locale);
   return { orderId, waSent: wa.sent };
 }
-export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string; agreed_price?: number | null; catalogue?: string | null }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null; group?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean; noNumber?: boolean }> {
+export async function staffPlaceOrderAction(input: { locale: Locale; customerId: string; item: { product_id: string; fabric_id: string; selections: unknown; quantity: number; measurement_profile_id: string; agreed_price?: number | null; catalogue?: string | null }; payment: string; notes: string; delivery: 'pickup' | 'delivery'; address: string; city: string; fittingAt: string; dueAt: string; advance: number; advanceCurrency?: string; advanceRate?: number | null; atelier?: string; make?: string; clientFabric?: { description: string; meters: number | null } | null; group?: string }): Promise<{ error?: string; orderId?: string; waSent?: boolean; noNumber?: boolean }> {
   const locale = (['fr', 'ar', 'en', 'de'].includes(input.locale) ? input.locale : 'fr') as Locale;
   const t = makeT(locale);
   const sb = await supabaseServer(); if (!sb) return { error: t('common.notConfigured') };
@@ -454,9 +466,10 @@ export async function staffPlaceOrderAction(input: { locale: Locale; customerId:
   if (ready && agreedPrice(input.item.agreed_price) === null) return { error: t('err.price_required') };
   const { catalogue, ...item } = input.item;
   if (catalogue && !(await catalogueReady(sb))) return { error: t('cat.notReady') };
-  const { data, error } = await sb.rpc('staff_place_order', { p_customer: input.customerId, p_items: [{ ...item, agreed_price: agreedPrice(input.item.agreed_price) }], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
+  const args = { p_customer: input.customerId, p_items: [{ ...item, agreed_price: agreedPrice(input.item.agreed_price) }], p_payment_method: input.payment, p_notes: input.notes.slice(0, 2000) || null, p_locale: locale,
     p_delivery_method: input.delivery === 'delivery' ? 'delivery' : 'pickup', p_delivery_address: input.address.slice(0, 300) || null, p_delivery_city: input.city.slice(0, 80) || null,
-    p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt), p_advance: Number.isFinite(input.advance) && input.advance > 0 ? Math.round(input.advance * 100) / 100 : 0 });
+    p_fitting_at: casablancaIso(input.fittingAt), p_due_at: casablancaIso(input.dueAt) };
+  const { data, error } = await placeWithAdvance(sb, 'costume', args, input);
   if (error) return { error: await orderErrorMessage(sb, locale, error.message) };
   const orderId = (data as { order_id: string }).order_id;
   const group = (input.group ?? '').trim().slice(0, 80);

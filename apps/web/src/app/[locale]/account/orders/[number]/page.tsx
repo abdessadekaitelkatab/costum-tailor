@@ -5,6 +5,7 @@ import { i18n } from '@/lib/i18n';
 import { requireViewer } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase/server';
 import { ItemDetails, loadOrderItems, RetoucheLines, Timeline, WorkTags } from '@/components/order-parts';
+import { Received } from '@/components/pay-amount';
 import { LiveRefresh } from '@/components/live-refresh';
 import { TryOnGallery } from '@/components/try-on-card';
 import { ActionForm } from '@/components/forms';
@@ -54,7 +55,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
             <div className="flex justify-between"><span>{t('account.paid')}</span><span className="num">{formatMoney(net, locale)}</span></div>
             <div className="flex justify-between font-medium border-t hairline pt-2"><span>{t('account.remaining')}</span><span className="num">{formatMoney(Math.max(0, o.total - net), locale)}</span></div>
             <p className="text-xs text-stone">{t('checkout.payment')}: {t(`payment.${o.payment_method}` as 'payment.in_store')}</p>
-            {payments?.length ? <ul className="pt-2 border-t hairline">{payments.map((p) => <li key={p.id} className="flex justify-between text-xs py-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')}</span><span className="num">{formatMoney(p.amount, locale)}</span></li>)}</ul> : null}
+            {payments?.length ? <ul className="pt-2 border-t hairline">{payments.map((p) => <li key={p.id} className="flex justify-between text-xs py-1"><span>{formatDate(p.created_at, locale)} · {t(`admin.${p.kind === 'balance' ? 'balancePay' : p.kind}` as 'admin.deposit')}</span><span className="num text-end">{formatMoney(p.amount, locale)}<Received p={{ ...p, fx_rate: null }} /></span></li>)}</ul> : null}
             {invoices?.map((inv) => <a key={inv.id} href={`/api/invoices/${inv.id}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm w-full mt-2">{t('account.invoice')} {inv.invoice_number}</a>)}
           </section>
           <Link href={`/${locale}/appointments?order=${o.id}`} className="btn btn-primary w-full">{t('checkout.bookFitting')}</Link>

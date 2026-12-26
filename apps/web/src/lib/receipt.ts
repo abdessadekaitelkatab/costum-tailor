@@ -1,5 +1,5 @@
 import 'server-only';
-import { catalogueModel, catalogueNo, catalogueTitle, formatDate, lt, receiptFileName, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
+import { catalogueModel, catalogueNo, catalogueTitle, formatDate, formatForeign, lt, receiptFileName, type Locale, type LText, CLIENT_FABRIC_SKU } from '@ct/shared';
 import { rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { CREST_JPG_BASE64, CREST_JPG_HEIGHT, CREST_JPG_WIDTH } from '@/lib/receipt-logo';
@@ -15,7 +15,7 @@ export interface ReceiptData {
   items: { product: L; parts: string[]; fabric: L; sku: string | null; quantity: number; line_total: number; /** number of the printed catalogue ("v2-33") */ catalog_model?: string | null; profile: string | null; details: { part: string; code?: string; option: L; value: L; text: string | null }[] }[];
   company: Record<string, string>; contact: Record<string, string>;
   /** staff member who took the order */ taken_by?: string | null;
-  /** payments received (advance, balance), oldest first */ payments?: { amount: number; method: string; kind: string; at: string }[];
+  /** payments received (advance, balance), oldest first */ payments?: { amount: number; method: string; kind: string; at: string; /** what was given, when not in dirhams */ received_currency?: string | null; received_amount?: number | null }[];
   /** address / phone of the order's workshop (Réglages) */ atelier_contact?: { address?: string; phone?: string; whatsapp?: string };
 }
 
@@ -160,7 +160,8 @@ export async function receiptPdf(d: ReceiptData, locale: Locale, download = fals
   if (extra) { txt(extra, M, y - 4, 7.5, w.font, STONE); y -= 10; }
   const pays = (d.payments ?? []).map((pm) => {
     const m = METHOD[pm.method]; const how = m ? (de ? m[2] : fr ? m[0] : m[1]) : pm.method;
-    return `${money(pm.amount)}${how ? ` ${how}` : ''} ${tr('le', 'on', 'am')} ${formatDate(pm.at, loc, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' })}`;
+    const got = pm.received_currency && pm.received_amount != null ? `${formatForeign(pm.received_amount, pm.received_currency).replace(/\s/g, ' ')} (${money(pm.amount)})` : money(pm.amount);
+    return `${got}${how ? ` ${how}` : ''} ${tr('le', 'on', 'am')} ${formatDate(pm.at, loc, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' })}`;
   });
   if (pays.length) {
     label(pays.length > 1 ? tr('Paiements reçus', 'Payments received', 'Erhaltene Zahlungen') : tr('Avance payée', 'Advance paid', 'Anzahlung bezahlt'), M, y - 4);

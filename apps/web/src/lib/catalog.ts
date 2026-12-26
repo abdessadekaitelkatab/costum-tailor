@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Category, CustomizationOption, CustomizationValue, Fabric, Gender, MeasurementDefinition, PaymentMethodSetting, Product, ProductImage } from '@ct/shared';
+import type { Category, CustomizationOption, CustomizationValue, Fabric, FxRates, Gender, MeasurementDefinition, PaymentMethodSetting, Product, ProductImage } from '@ct/shared';
 import { supabaseServer } from './supabase/server';
 
 export async function getCategories(gender?: Gender): Promise<Category[]> {
@@ -48,4 +48,6 @@ export async function getSetting<T = unknown>(key: string): Promise<T | null> {
   const sb = await supabaseServer(); if (!sb) return null;
   const { data } = await sb.from('settings').select('value').eq('key', key).maybeSingle(); return (data?.value ?? null) as T | null;
 }
+/** Usual euro and dollar rates (Réglages), empty until they are filled in. */
+export const getFxRates = async () => (await getSetting<FxRates>('fx_rates')) ?? {};
 export const getPaymentMethods = async () => (await getSetting<PaymentMethodSetting[]>('payment_methods')) ?? [];

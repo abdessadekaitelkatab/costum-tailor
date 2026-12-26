@@ -1303,3 +1303,71 @@ select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, fal
 set role authenticated;
 select pg_temp.expect_error(format('select public.staff_save_advance(%L, 10, %L)', current_setting('ct.advorder'), 'cash'), 'not_allowed');
 reset role;
+
+\echo '-- euro / dollar payments: MAD value for the accounts, original amount and rate kept, notes apart in the till'
+select set_config('request.jwt.claims', json_build_object('sub', :ad)::text, false) \g /dev/null
+set role authenticated;
+do $$
+declare w uuid; o uuid; pid uuid; r jsonb; c0 jsonb; c1 jsonb; d date := (now() at time zone 'Africa/Casablanca')::date; args jsonb;
+begin
+  w := public.create_walk_in_client('Client Devise', '+212677777777', null, 'men', null, true);
+  c0 := public.cash_summary('agadir', d);
+  args := jsonb_build_object('p_customer', w, 'p_lines', '[{"label":"Veste","price":3000}]'::jsonb, 'p_payment_method', 'in_store', 'p_locale', 'fr', 'p_delivery_method', 'pickup', 'p_atelier', 'agadir');
+  r := public.staff_place_with_foreign_advance('retouche', args, 100, 'EUR', 10.7);
+  o := (r->>'order_id')::uuid;
+  select id into pid from public.payments where order_id = o;
+  assert (select kind || '|' || amount || '|' || received_amount || received_currency || '|' || fx_rate from public.payments where id = pid) = 'deposit|1070.00|100.00EUR|10.7000', 'euro advance';
+  assert (select amount_paid from public.orders where id = o) = 1070, 'balance in MAD';
+  c1 := public.cash_summary('agadir', d);
+  assert (c1->>'in_total')::numeric - (c0->>'in_total')::numeric = 1070, 'counted in the income';
+  assert c1->>'expected_cash' = c0->>'expected_cash', 'no dirhams expected in the till';
+  assert (c1->'foreign_cash'->>'EUR')::numeric = 100, 'euros listed apart';
+  r := public.order_receipt((select receipt_token from public.orders where id = o));
+  assert r->'payments'->0->>'received_currency' = 'EUR' and (r->'payments'->0->>'received_amount')::numeric = 100, 'on the receipt';
+  -- corrected: other currency, then dirhams
+  r := public.staff_save_advance(o, 200, 'cash', null, pid, 'USD', 9.1);
+  assert (r->>'paid')::numeric = 1820, 'dollar value';
+  r := public.staff_save_advance(o, 500, 'cash', null, pid);
+  assert (select received_currency is null and received_amount is null and fx_rate is null from public.payments where id = pid), 'back to MAD';
+  -- balance: a few dirhams over because of the rate is the balance, more is refused
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, 240, null, null, %L, 10.7)', o, 'balance', 'cash', 'EUR'), 'amount_exceeds_balance');
+  perform public.record_payment(o, 'balance', 'cash', 234, null, null, 'EUR', 10.7);
+  assert (select amount_paid = total from public.orders where id = o), 'settled exactly';
+  perform public.record_payment(o, 'refund', 'cash', 34, null, null, 'EUR', 10.7);
+  assert (public.cash_summary('agadir', d)->'foreign_cash'->>'EUR')::numeric = 200, 'refund leaves the till';
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, 1, null, null, %L, 10)', o, 'balance', 'cash', 'GBP'), 'invalid_currency');
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, 1, null, null, %L)', o, 'balance', 'cash', 'EUR'), 'invalid_rate');
+  perform pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, 1, null, null, %L, 0.093)', o, 'balance', 'cash', 'EUR'), 'invalid_rate');
+  -- too much: neither the order nor the payment is kept
+  perform pg_temp.expect_error(format('select public.staff_place_with_foreign_advance(%L, %L, 400, %L, 10.7)', 'retouche', args, 'EUR'), 'amount_exceeds_balance');
+  assert (select count(*) from public.orders where customer_id = w) = 1, 'nothing half saved';
+  -- delivered order: the line of the delivery gives way
+  o := (public.staff_place_retouche(w, '[{"label":"Veste","price":1000}]'::jsonb)->>'order_id')::uuid;
+  perform set_config('ct.fxorder', o::text, false);
+end $$;
+do $$
+declare w uuid; p uuid; f uuid; mp uuid; r jsonb;
+begin
+  w := public.create_walk_in_client('Client Dollar', '+212688888888', null, 'men', null, true);
+  select id into p from public.products where slug = 'two-button-suit';
+  select coalesce((select fabric_id from public.product_fabrics where product_id = p limit 1), (select id from public.fabrics where active and available limit 1)) into f;
+  insert into public.measurement_profiles(user_id, name, gender) values (w, 'Usd', 'men') returning id into mp;
+  insert into public.measurement_values(profile_id, definition_code, value_cm) select mp, d.code, 50 from public.required_measurements(p) d;
+  r := public.staff_place_with_foreign_advance('costume', jsonb_build_object('p_customer', w, 'p_items', jsonb_build_array(jsonb_build_object('product_id', p, 'fabric_id', f, 'measurement_profile_id', mp, 'agreed_price', 5000)),
+    'p_payment_method', 'in_store', 'p_locale', 'fr', 'p_delivery_method', 'pickup'), 200, 'USD', 9.15);
+  assert (select amount_paid || '/' || total from public.orders where id = (r->>'order_id')::uuid) = '1830.00/5000.00', 'suit with a dollar advance';
+end $$;
+reset role;
+update public.orders set status = 'delivered' where id = current_setting('ct.fxorder')::uuid;
+set role authenticated;
+do $$
+declare o uuid := current_setting('ct.fxorder')::uuid; r jsonb;
+begin
+  r := public.staff_save_advance(o, 50, 'cash', null, null, 'EUR', 10.7);
+  assert (r->>'paid')::numeric = 1000 and (select amount from public.payments where order_id = o and note = 'Reste payé à la livraison') = 465, 'rest follows the MAD value';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', :c1)::text, false) \g /dev/null
+set role authenticated;
+select pg_temp.expect_error(format('select public.record_payment(%L, %L, %L, 1, null, null, %L, 10)', current_setting('ct.fxorder'), 'balance', 'cash', 'EUR'), 'not_allowed');
+reset role;
